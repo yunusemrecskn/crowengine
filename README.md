@@ -17,16 +17,16 @@ sprite'lar) oynanışın içinde kullanır.
 
 **Sürüm 5.2.0** · macOS 12+ (Apple Silicon / Intel) · Windows 10/11 x64 · [Paketlerin doğrulama durumu](docs/DURUM.md)
 
-**Bitirme Projesi II (Aralık 2026)** · Fatih Sultan Mehmet Vakıf Üniversitesi, Bilgisayar Mühendisliği
+**Bitirme Projesi II (Aralık 2026)** · Fatih Sultan Mehmet Vakıf Üniversitesi, Bilgisayar Mühendisliği<br>
 Yunus Emre Coşkun · Mehmet Fatih Okur · Danışman: Dr. Öğr. Üyesi Kadir Aram
 
-**İçindekiler:** [Tanıtım videosu](#tanıtım-videosu) · [Örnek oyunlar](#örnek-oyunlar) · [Öne çıkanlar](#öne-çıkanlar) · [Bitirme I'den II'ye](#bitirme-iden-iiye) · [Test ve ölçüm sonuçları](#test-ve-ölçüm-sonuçları) · [Rapor, sunum ve poster](#rapor-sunum-ve-poster) · [Kurulum](#indir-ve-kur) · [Kaynaktan derleme](#kaynaktan-derleme) · [Belgeler](#belgeler)
+**İçindekiler:** [Tanıtım videosu](#tanıtım-videosu) · [Örnek oyunlar](#örnek-oyunlar) · [Öne çıkanlar](#öne-çıkanlar) · [Bitirme I'den II'ye](#bitirme-iden-iiye) · [Test ve ölçüm sonuçları](#test-ve-ölçüm-sonuçları) · [Rapor, sunum ve poster](#rapor-sunum-ve-poster) · [Kurulum](#i%CC%87ndir-ve-kur) · [Kaynaktan derleme](#kaynaktan-derleme) · [Belgeler](#belgeler)
 
 ## Tanıtım videosu
 
-[![Tanıtım videosundan kesitler](docs/video/onizleme.gif)](docs/video/CrowEngine_Tanitim_60sn.mp4)
+https://github.com/user-attachments/assets/12c02cf2-9456-405f-94be-2ffca026592b
 
-**[Videonun tamamını izle (60 sn, 1080p, sesli)](docs/video/CrowEngine_Tanitim_60sn.mp4)** · [doğrudan indir](https://github.com/yunusemrecskn/myengine2d/raw/gelistirme/docs/video/CrowEngine_Tanitim_60sn.mp4)
+Yüksek kaliteli sürüm (1080p60, 35 MB): **[videoyu indir](https://github.com/yunusemrecskn/myengine2d/raw/gelistirme/docs/video/CrowEngine_Tanitim_60sn.mp4)**
 
 Videodaki oyun, editör ve fizik görüntüleri motorun kendisiyle çizildi.
 
