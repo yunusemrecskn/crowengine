@@ -14,7 +14,7 @@ void fuzzSeeds(std::vector<std::string>& out) {
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     static const fs::path dir = fs::temp_directory_path() /
-        ("myengine_fuzz_project_" + std::to_string(reinterpret_cast<std::uintptr_t>(&dir)));
+        ("crowengine_fuzz_project_" + std::to_string(reinterpret_cast<std::uintptr_t>(&dir)));
     static const bool made = [] { std::error_code ec; fs::create_directories(dir, ec); return true; }();
     (void)made;
     const std::string text(reinterpret_cast<const char*>(data), size);

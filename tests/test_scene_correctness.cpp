@@ -1,4 +1,5 @@
 #include "Gameplay/ScriptRegistry.h"
+#include "Core/Log.h"
 #include "TestHarness.h"
 #include "Runtime/DefaultSystems.h"
 #include "Scene/Scene.h"
@@ -7,6 +8,7 @@
 #include "Runtime/RuntimeScene.h"
 #include "Scene/GameData.h"
 #include "Scene/ProjectSettings.h"
+#include "RHI/SpriteOrder.h"
 #include "Editor/Panels/AssetPanel.h"
 #include "Editor/Content/AssetTypes.h"
 #include "Editor/Tools/CodeCompletion.h"
@@ -15,6 +17,7 @@
 #include "Scene/Autotile.h"
 #include "Editor/Viewport/Picking.h"
 #include "Editor/App/Selection.h"
+#include "Editor/Tools/ScriptBuilder.h"
 #include "Editor/Tools/TextSearch.h"
 #include "Editor/Tools/AssetRefactor.h"
 #include "Editor/Viewport/Snapping.h"
@@ -27,6 +30,8 @@
 #include "Runtime/GameSession.h"
 #include "Core/Localization.h"
 #include "Editor/Content/EntityTemplates.h"
+#include "Physics/PhysicsWorld3D.h"
+#include "Scene/Transform3D.h"
 #include "Editor/Panels/ProjectManager.h"
 #include "Editor/Project/ProjectTrust.h"
 #include "Editor/Content/SpriteSheet.h"
@@ -58,13 +63,6 @@
 #include "Gameplay/Script.h"
 #include "Core/Signal.h"
 #include "Systems/ParticleSystem.h"
-#include "Scene/SystemPipeline.h"
-#include "Core/JobSystem.h"
-#include "Systems/TwoBoneIK.h"
-#include "Audio/Reverb.h"
-#include <atomic>
-#include <stdexcept>
-#include <thread>
 #include "Systems/UISystem.h"
 #include "Systems/UITheme.h"
 #include "Systems/Navigation.h"
@@ -341,7 +339,7 @@ int main() {
     {
         namespace fs = std::filesystem;
         const fs::path path = fs::temp_directory_path()
-                            / "myengine_scene_correctness.json";
+                            / "crowengine_scene_correctness.json";
         Scene scene("Atomic");
         scene.createEntity("Saved");
         CHECK(SceneSerializer::serialize(scene, path.string()),
@@ -409,7 +407,7 @@ int main() {
     std::puts("\n[8] File-based scene transitions");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_scene_transitions";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_scene_transitions";
         fs::remove_all(dir);
         fs::create_directories(dir);
         auto makeScene = [&](const char* name) {
@@ -486,7 +484,7 @@ int main() {
     std::puts("\n[9] Project settings");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_project_settings";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_project_settings";
         fs::remove_all(dir);
         fs::create_directories(dir / "levels");
         auto writeFile = [&](const fs::path& rel, const char* text) {
@@ -512,6 +510,17 @@ int main() {
               "configured start scene wins");
         CHECK(ProjectSettings::findSceneFiles(root).size() == 2,
               "project.json itself is not listed as a scene");
+        CHECK(!ProjectSettings::setStartScene("../other.json", root) &&
+              ProjectSettings::startScene(root) == "levels/a.json", "start scene cannot escape the project");
+        for (const std::string& contents : {std::string("{ broken"), std::string("[]")}) {
+            writeFile("project.json", contents.c_str());
+            std::string error;
+            CHECK(!ProjectSettings::save(root, ProjectInfo{}, &error) && !error.empty() &&
+                  !ProjectSettings::setStartScene("b.json", root), "invalid project blocks both save paths");
+            std::ifstream input(dir / "project.json");
+            const std::string after((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+            CHECK(after == contents, "failed settings update preserves the original bytes");
+        }
         fs::remove_all(dir);
     }
 
@@ -519,7 +528,7 @@ int main() {
     {
         namespace fs = std::filesystem;
         using EntityTemplates::SceneKind;
-        const fs::path dir = fs::temp_directory_path() / "myengine_scene_templates";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_scene_templates";
         fs::remove_all(dir);
         fs::create_directories(dir);
         bool allHaveCamera = true, allRoundTrip = true;
@@ -533,10 +542,59 @@ int main() {
             allRoundTrip &= ok &&
                 loaded.getRegistry().view<TagComponent>().size() ==
                 built.getRegistry().view<TagComponent>().size();
-            allHaveCamera &= ok && loaded.getPrimaryCamera() != entt::null;
+            allHaveCamera &= ok && loaded.hasCamera();
         }
         CHECK(allRoundTrip, "every scene template saves and loads with the same entities");
         CHECK(allHaveCamera, "every scene template has a primary camera");
+        {
+            Scene world("World3D");
+            EntityTemplates::buildScene(world, SceneKind::World3D);
+            auto& wr = world.getRegistry();
+            const entt::entity cam3 = world.getPrimaryCamera3D();
+            bool sunShadows = false;
+            wr.view<Light3DComponent>().each([&](const Light3DComponent& l) {
+                sunShadows |= l.type == LightType3D::Directional && l.castShadows;
+            });
+            CHECK(cam3 != entt::null && world.getPrimaryCamera() == entt::null,
+                  "3D world template has a primary 3D camera and no 2D camera");
+            CHECK(sunShadows && wr.view<MeshRendererComponent>().size() == 2,
+                  "3D world template has a shadow-casting sun, ground and a cube");
+            // Şekil şablonu zemine oturur: kutusunun altı verilen noktada.
+            {
+                Scene shapes("Sekiller");
+                const entt::entity cube = EntityTemplates::create(shapes, EntityTemplates::Kind::Cube3D, glm::vec3(0.f));
+                CHECK(std::abs(shapes.getRegistry().get<TransformComponent>(cube).position.y - 0.5f) < 1e-4f,
+                      "3D shape templates sit on the ground point");
+            }
+            // Sahnedeki küp fizik küpüdür: havada başlar, oyunda zemine düşüp durur.
+            entt::entity falling = entt::null;
+            wr.view<RigidBody3DComponent, Collider3DComponent>().each(
+                [&](entt::entity e, const RigidBody3DComponent&, const Collider3DComponent&) { falling = e; });
+            bool groundCollides = false;
+            wr.view<MeshRendererComponent, Collider3DComponent>().each(
+                [&](entt::entity e, const MeshRendererComponent& m, const Collider3DComponent&) {
+                    groundCollides |= m.primitive == PrimitiveShape::Plane && !wr.all_of<RigidBody3DComponent>(e);
+                });
+            CHECK(falling != entt::null && groundCollides, "3D world template has a physics cube and a colliding ground");
+            if (falling != entt::null) {
+                world.enablePhysics3D(world.settings().gravity3D);
+                const float startY = Transform3D::worldPosition(wr, falling).y;
+                for (int i = 0; i < 240; ++i) world.getPhysicsWorld3D()->step(1.f / 60.f);
+                const float y = Transform3D::worldPosition(wr, falling).y;
+                CHECK(startY > 2.f && y > 0.45f && y < 0.9f, "3D world template's cube falls onto the ground and rests there");
+            }
+
+            Scene iso("Iso25D");
+            EntityTemplates::buildScene(iso, SceneKind::Iso25D);
+            const entt::entity isoCam = iso.getPrimaryCamera3D();
+            int billboards = 0;
+            iso.getRegistry().view<Sprite3DComponent, SpriteComponent>().each(
+                [&](const Sprite3DComponent&, const SpriteComponent&) { ++billboards; });
+            CHECK(isoCam != entt::null &&
+                  iso.getRegistry().get<Camera3DComponent>(isoCam).projection == Projection3D::Orthographic &&
+                  billboards == 1,
+                  "2.5D template has an orthographic 3D camera and a billboard sprite");
+        }
 
         Scene platformer("Platformer");
         EntityTemplates::buildScene(platformer, SceneKind::Platformer);
@@ -650,7 +708,7 @@ int main() {
     std::puts("\n[12] Prefab instances (nested scenes)");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_prefabs";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_prefabs";
         fs::remove_all(dir);
         fs::create_directories(dir);
         const std::string enemyPath = (dir / "enemy.prefab.json").string();
@@ -808,13 +866,21 @@ int main() {
               ProjectTemplates::validateName("Uzay Macerası").empty(),
               "project names are validated");
 
-        const fs::path templatesDir = fs::path(MYENGINE_TEST_SOURCE_DIR) / "templates";
+        const fs::path templatesDir = fs::path(CROWENGINE_TEST_SOURCE_DIR) / "templates";
         const auto templates = ProjectTemplates::list(templatesDir);
         CHECK(templates.size() >= 2 && templates[0].id == "sonfener" &&
               !templates[0].name.empty() && !templates[0].description.empty(),
               "templates are listed in order with names");
+        {
+            // "Örnek oyunu dene" listesi: her örneğin türü yazılı (2D, 3D, 2.5D).
+            std::vector<std::string> sampleKinds;
+            for (const auto& t : templates)
+                if (t.sample) sampleKinds.push_back(t.kind);
+            CHECK(sampleKinds == std::vector<std::string>({ "2D", "3D", "2.5D" }),
+                  "sample games are listed in order, each with its kind");
+        }
 
-        const fs::path dir = fs::temp_directory_path() / "myengine_projects_test";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_projects_test";
         fs::remove_all(dir);
         fs::path root;
         std::string error;
@@ -825,7 +891,7 @@ int main() {
         CHECK(created && loaded && info.name == "Uzay Macerası" &&
               info.formatVersion == ProjectSettings::kFormatVersion &&
               info.engineVersion == ProjectSettings::engineVersion() &&
-              info.game.bundleId == "com.myengine.uzay-macerasi" &&
+              info.game.bundleId == "com.crowengine.uzay-macerasi" &&
               info.game.title == "Uzay Macerası" && info.startScene == "Menu.json",
               "new project from template gets its own identity and keeps the start scene");
         CHECK(created && fs::exists(root / "Scripts" / "PlayerScript.cpp") &&
@@ -834,6 +900,26 @@ int main() {
         fs::path again;
         CHECK(!ProjectTemplates::create(templates[0], dir, "Uzay Macerası", again, error) &&
               !error.empty(), "creating into a non-empty folder is refused");
+
+        {
+            // Paketlenmiş şablon: hazır modül, hangi script'lerden derlendiğiyle birlikte kopyalanır.
+            ProjectTemplates::Template packaged = templates[0];
+            packaged.dir = dir / "hazir-sablon";
+            const auto scripts = packaged.dir / "Scripts";
+            const auto module = ScriptBuilder::defaultModulePath(packaged.dir, ScriptBuilder::Config::Debug);
+            fs::create_directories(scripts);
+            fs::create_directories(module.parent_path());
+            std::ofstream(scripts / "Oyuncu.cpp") << "// kod\n";
+            std::ofstream(module) << "modul";
+            ScriptBuilder::writeModuleEngineVersion(module);
+            std::ofstream(ScriptBuilder::moduleInputsFile(module), std::ios::binary)
+                << ScriptBuilder::inputManifest(packaged.dir);
+            fs::path made;
+            const bool ok = ProjectTemplates::create(packaged, dir, "Hazir", made, error);
+            const auto copied = ScriptBuilder::defaultModulePath(made, ScriptBuilder::Config::Debug);
+            CHECK(ok && ScriptBuilder::moduleCompatible(copied) && ScriptBuilder::moduleMatchesInputs(copied, made),
+                  "the template's prebuilt script module is still valid in the new project");
+        }
 
         // Sürümsüz eski proje: yedeklenir, taşınır, bilinmeyen alan korunur.
         const fs::path legacy = dir / "eski";
@@ -847,7 +933,7 @@ int main() {
         FileUtil::readFile(legacy / "project.json", text);
         bool backedUp = false;
         std::error_code ec;
-        for (const auto& e : fs::directory_iterator(legacy / ".myengine" / "yedek", ec))
+        for (const auto& e : fs::directory_iterator(legacy / ".crowengine" / "yedek", ec))
             backedUp |= e.path().filename().string().rfind("project-v0-", 0) == 0;
         CHECK(first == ProjectSettings::OpenResult::Upgraded && backedUp &&
               migrated.formatVersion == ProjectSettings::kFormatVersion &&
@@ -936,7 +1022,7 @@ int main() {
     std::puts("\n[Tarama] Project settings: renderer, collision layer names");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_settings_test";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_settings_test";
         std::error_code ec;
         fs::remove_all(dir, ec);
         fs::create_directories(dir, ec);
@@ -946,18 +1032,57 @@ int main() {
         ProjectInfo info;
         ProjectSettings::load(dir.string(), info);
         CHECK(info.layers.scriptUnits == "meters", "projects without the setting keep meter velocities");
-        CHECK(info.game.renderer == "auto" && info.layers.displayName(1) == "Oyuncu" &&
+        CHECK(info.game.renderer() == "auto" && info.game.renderers.uniform() &&
+              info.layers.displayName(1) == "Oyuncu" &&
               info.layers.displayName(9) == "Katman 10", "defaults: auto renderer, named first layers");
-        info.game.renderer = "opengl";
+        info.game.renderers.setAll("opengl");
         info.layers.names[9] = "Su";
         CHECK(ProjectSettings::save(dir.string(), info), "settings are saved");
         ProjectInfo again;
         ProjectSettings::load(dir.string(), again);
-        std::ifstream raw(dir / "project.json");
-        const std::string text((std::istreambuf_iterator<char>(raw)), std::istreambuf_iterator<char>());
-        CHECK(again.game.renderer == "opengl" && again.layers.names[9] == "Su" &&
-              text.find("\"keep\"") != std::string::npos,
-              "renderer and layer names round-trip; unknown fields kept");
+        auto readText = [&] {
+            std::ifstream raw(dir / "project.json");
+            return std::string((std::istreambuf_iterator<char>(raw)), std::istreambuf_iterator<char>());
+        };
+        std::string text = readText();
+        CHECK(again.game.renderer() == "opengl" && again.layers.names[9] == "Su" &&
+              text.find("\"keep\"") != std::string::npos && text.find("\"renderer\": \"opengl\"") != std::string::npos,
+              "renderer and layer names round-trip; one choice for all platforms stays a plain string");
+
+        // Platform başına seçim: Mac'te Metal, Windows'ta OpenGL. Nesne olarak
+        // yazılır, "auto" olan platform yazılmaz; geri okununca aynıdır.
+        again.game.renderers.macos = "metal";
+        again.game.renderers.windows = "opengl";
+        CHECK(ProjectSettings::save(dir.string(), again), "per-platform renderers are saved");
+        text = readText();
+        ProjectInfo split;
+        ProjectSettings::load(dir.string(), split);
+        CHECK(split.game.renderers.macos == "metal" && split.game.renderers.windows == "opengl" &&
+              text.find("\"macos\": \"metal\"") != std::string::npos &&
+              text.find("\"linux\"") == std::string::npos,
+              "per-platform renderers round-trip as an object without auto entries");
+        CHECK(split.game.renderer() == split.game.renderers[RHI::hostPlatform()],
+              "the host platform's choice drives play-in-window and export");
+
+        // Eski tek dizge her platforma uygulanır; o platformda olmayan API
+        // (Windows'ta Metal) ve bilinmeyen ad "auto" olur, bozuk alan çökertmez.
+        const std::pair<const char*, PlatformRenderers> legacy[] = {
+            { R"({"name":"L","game":{"renderer":"metal"}})", PlatformRenderers{ "metal", "auto" } },
+            { R"({"name":"L","game":{"renderer":"VK"}})", PlatformRenderers{ "vulkan", "vulkan" } },
+            { R"({"name":"L","game":{"renderer":"directx"}})", PlatformRenderers{} },
+            { R"({"name":"L","game":{"renderer":{"windows":"metal","macos":"gl"}}})", PlatformRenderers{ "opengl", "auto" } },
+            // Eski sürümün yazdığı Linux seçimi yok sayılır.
+            { R"({"name":"L","game":{"renderer":{"linux":"opengl","windows":"vulkan"}}})", PlatformRenderers{ "auto", "vulkan" } },
+            { R"({"name":"L","game":{"renderer":42}})", PlatformRenderers{} },
+        };
+        bool legacyOk = true;
+        for (const auto& [json, expected] : legacy) {
+            std::ofstream(dir / "project.json", std::ios::trunc) << json;
+            ProjectInfo old;
+            ProjectSettings::load(dir.string(), old);
+            legacyOk &= old.game.renderers == expected;
+        }
+        CHECK(legacyOk, "legacy and malformed renderer values migrate per platform");
         fs::remove_all(dir, ec);
 
         const auto backends = RHI::availableBackends();
@@ -968,13 +1093,82 @@ int main() {
                         parsed == b && *RHI::backendDescription(b) != '\0';
         }
         CHECK(allKnown, "available backends: default first, keys parse back, described");
+
+        // Platform modeli (RHI/RenderCaps.h): editörün Grafik sayfasındaki
+        // macOS/Windows sekmeleri ve "Otomatik"in deneme sırası buradan gelir.
+        using RB = RenderBackend;
+        const auto& mac = RHI::platformBackends(RenderPlatform::MacOS);
+        const auto& win = RHI::platformBackends(RenderPlatform::Windows);
+        const std::vector<RB> macOrder{ RB::Metal, RB::OpenGL, RB::Vulkan };
+        const std::vector<RB> winOrder{ RB::Vulkan, RB::OpenGL };
+        CHECK(mac == macOrder && win == winOrder &&
+              RHI::platformDefault(RenderPlatform::MacOS) == RB::Metal &&
+              RHI::platformDefault(RenderPlatform::Windows) == RB::Vulkan,
+              "platform API order: macOS Metal, OpenGL, Vulkan; Windows Vulkan, OpenGL");
+        std::vector<RB> hostOrder;
+        for (RB b : RHI::platformBackends(RHI::hostPlatform()))
+            if (RHI::isBackendAvailable(b)) hostOrder.push_back(b);
+        CHECK(!hostOrder.empty() && RHI::defaultBackend() == hostOrder.front() && backends.size() >= hostOrder.size() &&
+              std::equal(hostOrder.begin(), hostOrder.end(), backends.begin()),
+              "Automatic tries this platform's compiled APIs in the platform order");
+        RenderPlatform parsedPlatform{};
+        bool platformKeys = true;
+        for (RenderPlatform p : { RenderPlatform::MacOS, RenderPlatform::Windows })
+            platformKeys &= RHI::parsePlatform(RHI::platformKey(p), parsedPlatform) && parsedPlatform == p &&
+                            RHI::parsePlatform(RHI::platformName(p), parsedPlatform) && parsedPlatform == p;
+        CHECK(platformKeys && !RHI::parsePlatform("amiga", parsedPlatform) && !RHI::parsePlatform("linux", parsedPlatform),
+              "platform keys and names parse back; only macOS and Windows are platforms");
+        CHECK(!RHI::validRendererChoice(RenderPlatform::Windows, "metal") &&
+              RHI::normalizedRendererChoice(RenderPlatform::Windows, "metal") == "auto" &&
+              RHI::normalizedRendererChoice(RenderPlatform::MacOS, "MTL") == "metal" &&
+              RHI::normalizedRendererChoice(RenderPlatform::Windows, "VK") == "vulkan" &&
+              RHI::normalizedRendererChoice(RenderPlatform::Windows, "") == "auto" &&
+              RHI::validRendererChoice(RenderPlatform::Windows, "auto"),
+              "renderer choices are validated per platform");
+
+        // Özellik tablosu: Metal ve Vulkan motorun aynı hızlandırma yollarını
+        // taşır; OpenGL uyumluluk alt kümesidir. Çalışan cihazla tutarlılığı
+        // GPU testi (render_correctness.cpp, renderCapsChecks) denetler.
+        using RF = RHI::RenderFeature;
+        using FL = RHI::FeatureLevel;
+        bool table = true;
+        for (int f = 0; f < static_cast<int>(RF::COUNT); ++f) {
+            const auto feature = static_cast<RF>(f);
+            const RHI::FeatureCell metal = RHI::featureSupport(feature, RB::Metal);
+            const RHI::FeatureCell vulkan = RHI::featureSupport(feature, RB::Vulkan);
+            table &= metal.level == vulkan.level && metal.value == vulkan.value && *RHI::featureKey(feature) &&
+                     metal.level != FL::None;
+        }
+        table &= RHI::featureSupport(RF::TexturesPerDraw, RB::OpenGL).value == static_cast<int>(RHI::kMaxBatchTextures) &&
+                 RHI::featureSupport(RF::TexturesPerDraw, RB::Metal).value == 256 &&
+                 RHI::featureSupport(RF::TiledLights, RB::OpenGL).level == FL::None &&
+                 RHI::featureSupport(RF::GpuCulling, RB::OpenGL).level == FL::None &&
+                 RHI::featureSupport(RF::FrameQueue, RB::OpenGL).level == FL::Driver &&
+                 RHI::featureSupport(RF::FrameQueue, RB::Vulkan).value == 3 &&
+                 RHI::featureSupport(RF::DirectSprites, RB::OpenGL).level == FL::None &&
+                 RHI::featureSupport(RF::DirectSprites, RB::Metal).level == FL::Yes;
+        CHECK(table, "feature table: Metal and Vulkan carry the same paths, OpenGL the compatibility subset");
+        // GPU sırası varsayılan açıktır; yalnız CROWENGINE_GPU_ORDER=0 kapatır.
+        CHECK(std::getenv("CROWENGINE_GPU_ORDER") != nullptr || SpriteOrder::enabled(),
+              "GPU sprite order is on by default");
+        CHECK(std::string(RHI::backendVersion(RenderPlatform::MacOS, RB::OpenGL)) == "4.1 Core" &&
+              std::string(RHI::backendVersion(RenderPlatform::Windows, RB::OpenGL)) == "3.3 Core",
+              "OpenGL version per platform matches the context the window requests");
+
+        // Açık istek (--rhi, ortam, kayıtlı API) bildirilir; "Otomatik" sessizce
+        // sıradakine geçer (Vulkan sürücüsü olmayan Windows'ta OpenGL).
+        const RHI::BackendSelection automatic = RHI::selectBackend("auto", "", "");
+        const RHI::BackendSelection explicitChoice = RHI::selectBackend("opengl", "", "");
+        CHECK(automatic.automatic && automatic.backend == RHI::defaultBackend() && !explicitChoice.automatic &&
+              explicitChoice.backend == RB::OpenGL && explicitChoice.error.empty(),
+              "automatic selection is marked so fallback stays silent; explicit choices are not");
     }
 
     std::puts("\n[Tarama 3] Robustness: corrupt files, throwing callbacks, re-entrancy");
     {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path dir = fs::temp_directory_path() / "myengine_tarama3";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_tarama3";
         fs::remove_all(dir, ec);
         fs::create_directories(dir, ec);
 
@@ -1177,7 +1371,7 @@ int main() {
 
         // Ses: OGG çözülür (cihaz gerekmez); Ses Kaynağı oyunda çalar.
         {
-            const std::string ogg = std::string(MYENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
+            const std::string ogg = std::string(CROWENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
             const float seconds = AudioEngine::duration(ogg);
             CHECK(seconds > 0.25f && seconds < 0.35f, "OGG Vorbis decodes (duration ~0.3 s)");
             CHECK(AudioEngine::duration(ogg + ".yok") < 0.f, "missing audio file reports -1");
@@ -1268,7 +1462,7 @@ int main() {
         }
 
         // Oyunun başlığı klasör adı olur: geçersiz karakterler temizlenir
-        // (Windows'ta .../MyEngine/<ad>/Cache, diğerlerinde .../<ad>).
+        // (Windows'ta .../CrowEngine/<ad>/Cache, diğerlerinde .../<ad>).
         const fs::path cache = PlatformPaths::cacheDirectory("Tarama:Test/1?");
         fs::path appDir;
         for (fs::path p = cache; p.has_filename() && p != p.parent_path(); p = p.parent_path())
@@ -1310,7 +1504,7 @@ int main() {
             CHECK(g_triggerHits >= 1, "onCollision sees contacts present on the first frame");
         }
         {   // Temas halinde spawn edilen mermi kendi onCollision'ını alır.
-            const fs::path dir = fs::temp_directory_path() / "myengine_a2_spawn";
+            const fs::path dir = fs::temp_directory_path() / "crowengine_a2_spawn";
             fs::remove_all(dir);
             fs::create_directories(dir);
             const std::string bulletPath = (dir / "mermi.prefab.json").string();
@@ -1414,7 +1608,7 @@ int main() {
             CHECK(first == 2 && added == 1 && signal.size() == 2, "signal: added listener runs on the next emit");
         }
         {   // Durdur: kapanan sahnenin onDestroy'u yeni sahne açamaz.
-            const fs::path dir = fs::temp_directory_path() / "myengine_a2_teardown";
+            const fs::path dir = fs::temp_directory_path() / "crowengine_a2_teardown";
             fs::remove_all(dir);
             fs::create_directories(dir);
             const std::string path = (dir / "level.json").string();
@@ -1530,7 +1724,7 @@ int main() {
             const auto oldDir = GameData::saveDirectory();
             {
                 GameSession::Options options;
-                options.saveDirectory = "/tmp/myengine-oturum-kayit";
+                options.saveDirectory = "/tmp/crowengine-oturum-kayit";
                 GameSession session;
                 CHECK(!GameData::has("editorDegeri"), "a game session starts with empty GameData");
                 {
@@ -1602,7 +1796,7 @@ int main() {
             SceneManager::clear();
             SceneManager::processPending();
         }
-        const std::string ogg = std::string(MYENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
+        const std::string ogg = std::string(CROWENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
         if (AudioEngine::init()) {
             Scene scene("Ses");
             Entity e = scene.createEntity("Hoparlor");
@@ -1656,7 +1850,7 @@ int main() {
     std::printf("\n[A5] Serializer, prefab, hiyerarsi\n");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_a5";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_a5";
         fs::remove_all(dir);
         fs::create_directories(dir);
         const std::string orcPath = (dir / "orc.prefab.json").string();
@@ -1828,7 +2022,7 @@ int main() {
         CHECK(rock.at(1, 1) == 12, "an extra full tile is re-picked once a neighbour is gone (E|W|N)");
 
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_autotile_test";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_autotile_test";
         fs::create_directories(dir);
         const std::string image = (dir / "karolar.png").string();
         Autotile::Tileset set;
@@ -1894,7 +2088,7 @@ int main() {
         namespace fs = std::filesystem;
         std::error_code ec;
         const fs::path startDir = fs::current_path();
-        const fs::path dir = fs::temp_directory_path() / "myengine_prefab_overrides";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_prefab_overrides";
         fs::remove_all(dir, ec);
         fs::create_directories(dir);
         fs::current_path(dir, ec);   // kaynak yolları proje köküne göre
@@ -2160,8 +2354,8 @@ int main() {
     {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path dir = fs::temp_directory_path() / "myengine_settings_test";
-        const fs::path other = fs::temp_directory_path() / "myengine_settings_other";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_settings_test";
+        const fs::path other = fs::temp_directory_path() / "crowengine_settings_other";
         fs::remove_all(dir, ec);
         fs::remove_all(other, ec);
         const fs::path previous = GameData::saveDirectory();
@@ -2217,7 +2411,7 @@ int main() {
         namespace fs = std::filesystem;
         std::error_code ec;
         const fs::path startDir = fs::current_path();
-        const fs::path dir = fs::temp_directory_path() / "myengine_burst_prefab";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_burst_prefab";
         fs::create_directories(dir);
         fs::current_path(dir, ec);
         Scene author("Yazar");
@@ -2421,7 +2615,7 @@ int main() {
     {
         namespace fs = std::filesystem;
         std::error_code ec;
-        const fs::path dir = fs::temp_directory_path() / "myengine_asset_meta";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_asset_meta";
         fs::create_directories(dir);
         const std::string image = (dir / "oyuncu.png").generic_string();
         AssetMeta::Meta meta;
@@ -2453,7 +2647,7 @@ int main() {
         namespace fs = std::filesystem;
         std::error_code ec;
         const fs::path startDir = fs::current_path();
-        const fs::path dir = fs::temp_directory_path() / "myengine_async_load";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_async_load";
         fs::remove_all(dir, ec);
         fs::create_directories(dir / "art");
         fs::current_path(dir, ec);
@@ -2528,49 +2722,10 @@ int main() {
         const AudioBusSettings clean = AudioBuses::sanitized(wild);
         CHECK(clean.volume == 1.f && clean.echoAmount == 0.9f && clean.lowPassHz == 20.f,
               "bus settings are sanitized (NaN, runaway feedback, tiny cutoff)");
-        AudioBusSettings wildRoom;
-        wildRoom.reverbAmount = 7.f;
-        wildRoom.reverbRoom = std::nanf("");
-        const AudioBusSettings cleanRoom = AudioBuses::sanitized(wildRoom);
-        CHECK(cleanRoom.reverbAmount == 1.f && cleanRoom.reverbRoom == AudioBusSettings{}.reverbRoom,
-              "reverb settings are sanitized");
-
-        // Oda yankısı DSP'si (aygıtsız): dürtüye sönümlü bir kuyruk.
-        {
-            const std::uint32_t rate = 48000, ch = 2, frames = rate;   // 1 sn
-            auto impulse = [&](float room, float wet) {
-                Reverb fx(rate, ch);
-                fx.setParams(room, 0.5f, wet);
-                std::vector<float> buf(static_cast<std::size_t>(frames) * ch, 0.f);
-                buf[0] = buf[1] = 1.f;
-                fx.process(buf.data(), buf.data(), frames);
-                return buf;
-            };
-            auto energy = [&](const std::vector<float>& b, double from, double to) {
-                double e = 0.0;
-                for (std::size_t i = std::size_t(from * rate) * ch; i < std::size_t(to * rate) * ch && i < b.size(); ++i)
-                    e += double(b[i]) * b[i];
-                return e;
-            };
-            const auto dry = impulse(0.6f, 0.f);
-            bool silent = dry[0] == 1.f && dry[1] == 1.f;
-            for (std::size_t i = 2; i < dry.size(); ++i) silent = silent && dry[i] == 0.f;
-            CHECK(silent, "reverb with amount 0 passes the dry signal unchanged");
-            const auto hall = impulse(0.9f, 0.5f);
-            const double early = energy(hall, 0.03, 0.2), late = energy(hall, 0.6, 1.0);
-            CHECK(early > 1e-6 && late > 0.0 && late < early, "an impulse leaves a tail that decays");
-            const auto small = impulse(0.1f, 0.5f);
-            CHECK(energy(small, 0.6, 1.0) < late, "a bigger room rings longer");
-            bool finite = true;
-            for (const float v : hall) finite = finite && std::isfinite(v) && std::fabs(v) < 4.f;
-            CHECK(finite, "the reverb output stays finite and bounded");
-            CHECK(std::fabs(hall[2 * 1200] - hall[2 * 1200 + 1]) > 0.f || std::fabs(hall[2 * 2000] - hall[2 * 2000 + 1]) > 0.f,
-                  "left and right tails differ (stereo spread)");
-        }
 
         // project.json: yalnız varsayılandan farklılar yazılır, geri okunur.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_c14_audio";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_c14_audio";
         fs::remove_all(dir);
         fs::create_directories(dir);
         ProjectInfo info;
@@ -2582,8 +2737,6 @@ int main() {
         info.audio[size_t(AudioBus::Music)].volume = 0.5f;
         info.audio[size_t(AudioBus::Ambient)].lowPassHz = 900.f;
         info.audio[size_t(AudioBus::Ambient)].echoAmount = 0.3f;
-        info.audio[size_t(AudioBus::Ambient)].reverbAmount = 0.4f;
-        info.audio[size_t(AudioBus::Ambient)].reverbRoom = 0.9f;
         info.audio[size_t(AudioBus::UI)].muted = true;
         ProjectSettings::save(dir.string(), info);
         ProjectInfo loaded;
@@ -2633,7 +2786,7 @@ int main() {
 
         // Cihaz varsa: kamera dinleyicidir, konumsal kaynak uzaklıkla kısılır;
         // efektler ve yol değişimi çalarken uygulanır.
-        const std::string ogg = std::string(MYENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
+        const std::string ogg = std::string(CROWENGINE_TEST_SOURCE_DIR) + "/tests/data/tone.ogg";
         if (AudioEngine::init()) {
             Scene scene("Konumsal");
             Entity cam = scene.createEntity("Kamera");
@@ -2666,15 +2819,6 @@ int main() {
             AudioEngine::setBusLowPass(AudioBus::Ambient, 0.f);
             AudioEngine::setBusEcho(AudioBus::Ambient, 0.35f, 0.f);
             CHECK(AudioSource::isPlaying(src), "effects and bus moves apply while playing");
-            // Oda yankısı özel düğümü çalarken kurulur, ayarlanır ve sökülür.
-            AudioEngine::setBusReverb(AudioBus::SFX, 0.8f, 0.4f);
-            scene.onUpdate(1.f / 60.f);
-            AudioEngine::setBusReverb(AudioBus::SFX, 0.3f, 0.6f);
-            scene.onUpdate(1.f / 60.f);
-            const bool reverbOn = AudioEngine::busSettings(AudioBus::SFX).reverbAmount == 0.6f;
-            AudioEngine::setBusReverb(AudioBus::SFX, 0.3f, 0.f);
-            scene.onUpdate(1.f / 60.f);
-            CHECK(reverbOn && AudioSource::isPlaying(src), "the reverb node joins and leaves a playing bus");
             AudioEngine::playSoundAt(ogg, { 99999.f, 0.f });
             CHECK(AudioEngine::activeOneShots() == 0, "a one-shot out of hearing range never starts");
             AudioEngine::playSoundAt(ogg, { 0.f, 0.f }, 0.5f);
@@ -2736,7 +2880,7 @@ int main() {
 
         // project.json: varsayılanlar yazılmaz; ayarlar geri okunur.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_c16_screen";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_c16_screen";
         fs::remove_all(dir);
         fs::create_directories(dir);
         ProjectInfo info;
@@ -2906,6 +3050,9 @@ int main() {
         UI::focus(reg, box.getHandle());
         frame({ key(SDLK_RETURN) });
         frame({ key(SDLK_RETURN, false) });
+        le.text = "ab";   // script yazı sürerken metni kısalttı; imleç 4'te kaldı
+        frame({ text("c") });
+        CHECK(le.text == "abc" && le.caret == 3, "text shortened by a script while typing: the caret stays inside");
         scene.destroyEntity(box);
         frame({});
         CHECK(!UI::isEditingText(reg) && !Input::isKeyboardCaptured(), "deleting the box gives the keyboard back");
@@ -3017,7 +3164,7 @@ int main() {
     std::printf("\n[C1.8d] UI theme\n");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_c18d_theme";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_c18d_theme";
         fs::remove_all(dir);
         fs::create_directories(dir);
         const std::string path = (dir / "oyun.theme.json").string();
@@ -3148,6 +3295,60 @@ int main() {
         CHECK(off.first < 5.f, "without avoidance two head-on agents walk through each other");
         CHECK(on.first > 24.f * 0.85f && on.second, "with avoidance they keep apart and both arrive");
         std::printf("    (en yakın: kaçınmasız %.1f px, kaçınmalı %.1f px)\n", off.first, on.first);
+    }
+
+    std::printf("\n[Navigation stop] cancellation and body motion\n");
+    {
+        Script unbound;unbound.stopNavigation();
+        CHECK(unbound.navigationFinished(),"navigation helpers tolerate an unbound script");
+    }
+    {
+        Scene scene("Stop moving agent");
+        Entity e=scene.createEntity("Agent");
+        auto& rb=e.addComponent<RigidBodyComponent>();rb.gravityScale=0.f;
+        e.addComponent<BoxColliderComponent>();
+        auto& agent=e.addComponent<NavigationAgentComponent>();agent.navigateTo({300.f,0.f});
+        scene.enablePhysics({0.f,0.f});scene.onUpdate(1.f/60.f);
+        CHECK(Physics::getLinearVelocity(rb).x>0.f,"navigation gives the dynamic body a velocity");
+        Script script;script.scene=&scene;script.registry=&scene.getRegistry();script.entity=e.getHandle();
+        const auto before=Hierarchy::world(scene.getRegistry(),e.getHandle()).position;
+        script.stopNavigation();
+        CHECK(Physics::getLinearVelocity(rb)==glm::vec2(0.f),"stopNavigation immediately stops a freely moving dynamic body");
+        scene.onUpdate(1.f/60.f);
+        CHECK(glm::distance(before,Hierarchy::world(scene.getRegistry(),e.getHandle()).position)<1e-4f,
+              "a stopped dynamic agent does not drift on the next physics step");
+        CHECK(!agent.active && agent.velocity==glm::vec2(0.f),"stopped agent no longer advertises motion to avoidance");
+        script.navigateTo({300.f,0.f});scene.onUpdate(1.f/60.f);
+        CHECK(Physics::getLinearVelocity(rb).x>0.f,"a stopped agent can navigate again");
+        Physics::setLinearVelocity(rb,{2.f,-3.f});rb.gravityScale=1.f;
+        scene.getPhysicsWorld()->setGravity({0.f,-800.f});
+        script.stopNavigation();
+        CHECK(Physics::getLinearVelocity(rb)==glm::vec2(0.f,-3.f),"stopping a platform body preserves its physical fall velocity");
+        agent.autoMove=false;Physics::setLinearVelocity(rb,{2.f,-3.f});
+        script.stopNavigation();
+        CHECK(Physics::getLinearVelocity(rb)==glm::vec2(2.f,-3.f),"manual movement is not overwritten when autoMove is disabled");
+        scene.getRegistry().remove<NavigationAgentComponent>(e.getHandle());
+        script.stopNavigation();
+        CHECK(Physics::getLinearVelocity(rb)==glm::vec2(2.f,-3.f),"stopNavigation without an agent leaves unrelated body movement alone");
+        scene.destroyEntity(e);script.stopNavigation();
+        CHECK(script.navigationFinished(),"navigation helpers tolerate a destroyed entity");
+    }
+    {
+        Scene scene("Stop following agent");
+        auto target=scene.createEntity("Target");target.getComponent<TransformComponent>().position.x=200.f;
+        auto e=scene.createEntity("Follower");auto& agent=e.addComponent<NavigationAgentComponent>();
+        agent.followTarget="Target";Navigation::updateAgents(scene,1.f/60.f);
+        CHECK(agent.active,"follow target starts navigation");
+        agent.finished=true;agent.stop();Navigation::updateAgents(scene,1.f);
+        CHECK(!agent.active && agent.path.empty() && agent.followTarget.empty(),"explicit stop cancels automatic target following");
+        CHECK(!agent.finished && !agent.pathDirty,"cancelled navigation is not retried as an unreachable finished path");
+        auto& cb=e.addComponent<CharacterBodyComponent>();cb.gravityScale=0.f;cb.velocity={90.f,40.f};
+        Script script;script.scene=&scene;script.registry=&scene.getRegistry();script.entity=e.getHandle();
+        script.stopNavigation();CHECK(cb.velocity==glm::vec2(0.f),"a freely moving character stops both axes");
+        cb.gravityScale=1.f;cb.velocity={90.f,-40.f};script.stopNavigation();
+        CHECK(cb.velocity==glm::vec2(0.f,-40.f),"a platform character retains vertical physics velocity");
+        agent.autoMove=false;cb.velocity={90.f,-40.f};script.stopNavigation();
+        CHECK(cb.velocity==glm::vec2(90.f,-40.f),"stopping a manual character only cancels its path");
     }
 
     std::printf("\n[C1.10a] Y-sort, light layer masks, 32 lights\n");
@@ -3311,6 +3512,14 @@ int main() {
 
     std::printf("\n[C1.10d] SubViewport\n");
     {
+        unsigned errors = 0;
+        Log::setSink([&](Log::Level level, const std::string&) {
+            if (level == Log::Level::Error) ++errors;
+        });
+        const bool headless = !AssetManager::loadFont("headless.ttf", 24.f) &&
+                              !AssetManager::loadTexture("headless.png");
+        Log::setSink(nullptr);
+        CHECK(headless && errors == 0, "headless loading defers GPU-only assets without recording failures");
         CHECK(AssetManager::isVirtualPath("viewport:Mini Harita") && !AssetManager::isVirtualPath("C:/oyun/a.png") &&
               !AssetManager::isVirtualPath("art/a.png") && !AssetManager::isVirtualPath("art/x:y.png"),
               "virtual texture paths are told apart from files (Windows drives too)");
@@ -3375,7 +3584,7 @@ int main() {
 
         // Kalıcılık: kayıt klasöründe player.input.json, sonraki açılışta uygulanır.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_player_input";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_player_input";
         fs::remove_all(dir);
         const fs::path oldSaveDir = GameData::saveDirectory();
         GameData::setSaveDirectory(dir);
@@ -3460,7 +3669,7 @@ int main() {
     std::printf("\n[C1.12] Save v2\n");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_save_v2";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_save_v2";
         fs::remove_all(dir);
         auto session = GameData::beginSession(dir);
         GameData::setVersion(2);
@@ -3556,7 +3765,8 @@ int main() {
     std::puts("\n[B6] SystemPipeline");
     {
         Scene scene("Boru");
-        CHECK(scene.systems().stages().size() == 23 && scene.systems().contains("scripts.update"),
+        CHECK(scene.systems().stages().size() == 24 && scene.systems().contains("scripts.update") &&
+                  scene.systems().contains("animation3d") && scene.systems().contains("particles3d"),
               "a new scene gets the default systems");
         std::vector<std::string> trace;
         int custom = 0;
@@ -3580,138 +3790,6 @@ int main() {
         CHECK(timed, "every system records its last duration for the profiler");
     }
 
-    std::puts("\n[IP-13] Paralel sistem zamanlaması");
-    {
-        using Access = SystemPipeline::Access;
-        // Dalga planı: çakışmayanlar aynı dalgada, çakışanlar kayıt sırasıyla.
-        const std::vector<Access> plan = {
-            Access::shared({}, { "X" }),          // 0
-            Access::shared({ "Y" }, { "Z" }),     // 0: X'e dokunmaz
-            Access::shared({ "X" }, {}),          // 1: X'i okur, ilki yazıyor
-            Access::shared({ "Z" }, { "W" }),     // 1: Z'yi okur, ikinci yazıyor
-            Access::shared({ "Q" }, {}),          // 0: kimseyle çakışmaz
-        };
-        CHECK(SystemPipeline::planWaves(plan) == std::vector<int>({ 0, 0, 1, 1, 0 }),
-              "non-conflicting systems share a wave, conflicting ones keep their order");
-        CHECK(Access{}.conflictsWith(Access::shared({}, {})) && !Access::shared({ "A" }, {}).conflictsWith(Access::shared({ "A" }, {})),
-              "an undeclared system is exclusive; two readers of the same data do not conflict");
-
-        const bool wasParallel = SystemPipeline::parallelEnabled();
-        SystemPipeline::setParallel(true);
-        SystemPipeline pipe;
-        const std::thread::id mainId = std::this_thread::get_id();
-        std::thread::id mainStageThread{};
-        std::atomic<int> ran{ 0 };
-        int serialAfter = -1;
-        pipe.add("once", [&](Scene&, float) { serialAfter = 0; });
-        pipe.add("a", [&](Scene&, float) { ++ran; }, Access::shared({ "T" }, { "A" }));
-        pipe.add("b", [&](Scene&, float) { ++ran; }, Access::shared({ "T" }, { "B" }));
-        pipe.add("ana", [&](Scene&, float) { ++ran; mainStageThread = std::this_thread::get_id(); },
-                 Access::shared({ "T" }, { "C" }, /*mainThread=*/true));
-        pipe.add("sonra", [&](Scene&, float) { serialAfter = ran.load(); });
-        Scene dummy("Paralel");
-        std::vector<std::string> trace;
-        pipe.run(dummy, 1.f / 60.f, &trace);
-        CHECK(ran == 3 && serialAfter == 3, "a parallel wave finishes before the next exclusive system");
-        CHECK(trace == std::vector<std::string>({ "once", "a", "b", "ana", "sonra" }),
-              "the trace keeps registration order in a parallel wave");
-        CHECK(mainStageThread == mainId, "a main-thread system runs on the calling thread");
-        if (JobSystem::get().workerCount() > 1)
-            CHECK(pipe.stages()[1].lastWave == 0 && pipe.stages()[3].lastWave == 0 && pipe.stages()[0].lastWave == -1,
-                  "declared systems are reported in their wave for the profiler");
-
-        // Havuzda atılan istisna dalga bittikten sonra çağırana ulaşır.
-        SystemPipeline failing;
-        failing.add("ok", [](Scene&, float) {}, Access::shared({}, { "A" }));
-        failing.add("patla", [](Scene&, float) { throw std::runtime_error("x"); }, Access::shared({}, { "B" }));
-        bool caught = false;
-        try { failing.run(dummy, 0.f, nullptr); } catch (const std::runtime_error&) { caught = true; }
-        CHECK(caught, "an exception thrown in a parallel wave reaches the caller");
-
-        // Varsayılan boru hattında sprite/parçacık/ses aynı dalgada; sonuç seri ile aynı.
-        auto runScene = [](bool parallel) {
-            SystemPipeline::setParallel(parallel);
-            Scene scene("Dalga");
-            for (int i = 0; i < 64; ++i) {
-                Entity e = scene.createEntity("Kare " + std::to_string(i));
-                e.addComponent<SpriteComponent>();
-                auto& anim = e.addComponent<SpriteAnimationComponent>();
-                anim.columns = 4; anim.rows = 1; anim.frameCount = 4; anim.fps = 10.f + i; anim.playing = true;
-            }
-            const entt::entity fx = ParticleSystem::spawnBurst(scene, { 0.f, 0.f }, 10, glm::vec4(1.f), glm::vec4(0.f));
-            for (int f = 0; f < 90; ++f) scene.onUpdate(1.f / 30.f);
-            std::vector<int> frames;
-            scene.getRegistry().view<SpriteAnimationComponent>().each(
-                [&](const SpriteAnimationComponent& a) { frames.push_back(a.currentFrame); });
-            return std::make_pair(frames, scene.getRegistry().valid(fx));
-        };
-        const auto serial = runScene(false);
-        const auto parallel = runScene(true);
-        CHECK(serial == parallel && !parallel.second,
-              "the default pipeline gives the same result serial and parallel; bursts are still collected");
-        SystemPipeline::setParallel(wasParallel);
-    }
-
-    std::puts("\n[IK] İki kemikli ters kinematik");
-    {
-        // Saf çözüm: 3-4-5 üçgeni. Omuz (0,0), kemikler 3 ve 4, hedef (5,0).
-        const auto sol = TwoBoneIK::solve({ 0.f, 0.f }, 3.f, 4.f, { 5.f, 0.f }, false);
-        CHECK(sol.reached && std::fabs(glm::length(sol.elbow) - 3.f) < 1e-3f &&
-              std::fabs(glm::length(sol.tip - sol.elbow) - 4.f) < 1e-3f && glm::length(sol.tip - glm::vec2(5.f, 0.f)) < 1e-3f,
-              "the solver keeps both bone lengths and touches a reachable target");
-        const auto flipped = TwoBoneIK::solve({ 0.f, 0.f }, 3.f, 4.f, { 5.f, 0.f }, true);
-        CHECK(sol.elbow.y * flipped.elbow.y < 0.f, "flip bends the joint the other way");
-        const auto far = TwoBoneIK::solve({ 0.f, 0.f }, 3.f, 4.f, { 0.f, 100.f }, false);
-        CHECK(!far.reached && glm::length(far.tip - glm::vec2(0.f, 7.f)) < 1e-3f,
-              "an unreachable target stretches the arm straight towards it");
-
-        // Sahnede: Omuz → Dirsek → El; ebeveyn döndürülmüş ve ölçeklenmiş.
-        Scene scene("Kol");
-        auto& reg = scene.getRegistry();
-        Entity body = scene.createEntity("Govde");
-        body.getComponent<TransformComponent>().position = { 100.f, 50.f, 0.f };
-        body.getComponent<TransformComponent>().rotation.z = 30.f;
-        body.getComponent<TransformComponent>().scale = { 2.f, 2.f, 1.f };
-        Entity shoulder = scene.createEntity("Omuz");
-        Entity elbow = scene.createEntity("Dirsek");
-        Entity hand = scene.createEntity("El");
-        Hierarchy::setParent(reg, shoulder.getHandle(), body.getHandle(), /*keepWorld=*/false);
-        Hierarchy::setParent(reg, elbow.getHandle(), shoulder.getHandle(), false);
-        Hierarchy::setParent(reg, hand.getHandle(), elbow.getHandle(), false);
-        elbow.getComponent<TransformComponent>().position = { 30.f, 0.f, 0.f };   // dünyada 60 px
-        hand.getComponent<TransformComponent>().position = { 25.f, 0.f, 0.f };    // dünyada 50 px
-        Entity target = scene.createEntity("Hedef");
-        target.getComponent<TransformComponent>().position = { 150.f, 120.f, 0.f };
-        auto& ik = shoulder.addComponent<TwoBoneIKComponent>();
-        ik.target = "Hedef";
-        scene.onUpdate(1.f / 60.f);
-        const glm::vec2 tipWorld = Hierarchy::world(reg, hand.getHandle()).position;
-        CHECK(ik.reached && glm::length(tipWorld - glm::vec2(150.f, 120.f)) < 0.05f,
-              "the hand reaches the named target through a rotated, scaled parent");
-        CHECK(std::fabs(ik.reach - 110.f) < 0.05f, "bone lengths come from the child offsets in world space");
-
-        // weight 0: animasyonun pozu kalır; enabled kapalı: dokunulmaz.
-        shoulder.getComponent<TransformComponent>().rotation.z = 0.f;
-        elbow.getComponent<TransformComponent>().rotation.z = 0.f;
-        ik.weight = 0.f;
-        scene.onUpdate(1.f / 60.f);
-        CHECK(shoulder.getComponent<TransformComponent>().rotation.z == 0.f &&
-              elbow.getComponent<TransformComponent>().rotation.z == 0.f, "weight 0 leaves the pose alone");
-
-        // Kaydet/yükle: alanlar korunur, çalışma durumu yazılmaz.
-        ik.weight = 0.5f;
-        ik.flip = true;
-        std::string text;
-        CHECK(SceneSerializer::serializeToString(scene, text) && text.find("\"TwoBoneIK\"") != std::string::npos &&
-              text.find("\"reached\"") == std::string::npos, "TwoBoneIK is saved without its runtime state");
-        Scene back("Geri");
-        CHECK(SceneSerializer::deserializeFromString(back, text), "a scene with TwoBoneIK loads");
-        const entt::entity s2 = back.findByTag("Omuz");
-        const auto* ik2 = s2 == entt::null ? nullptr : back.getRegistry().try_get<TwoBoneIKComponent>(s2);
-        CHECK(ik2 && ik2->target == "Hedef" && ik2->flip && std::fabs(ik2->weight - 0.5f) < 1e-6f,
-              "TwoBoneIK fields round-trip");
-    }
-
     std::puts("\n[A9] Son Fener'den çıkan hatalar");
     {
         // A9.1: çok satırlı sayfada kare 0 görselin sol üstü (doku dikey çevrik yüklenir).
@@ -3732,7 +3810,7 @@ int main() {
     {
         // A9.2: dosyadaki adlar harf duyarsız; bilinmeyen ad hâlâ hata ve nedeni okunabilir.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_a9";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_a9";
         fs::create_directories(dir);
         std::ofstream(dir / "harfler.json") << R"({"entities":[{"Tag":{"name":"A"},
             "RigidBody":{"type":"kinematic"},"Sprite":{"blend":"ADD"},

@@ -1,4 +1,6 @@
+#include "Scene/RenderChanges.h"
 #include "Physics/PhysicsWorld.h"
+#include "Physics/PhysicsWorld3D.h"
 #include "Scene/Scene.h"
 #include "Scene/Hierarchy.h"
 #include "Scene/Components/Components.h"
@@ -1203,6 +1205,7 @@ void PhysicsWorld::syncEnabledBodies() {
 }
 
 void PhysicsWorld::step(float dt) {
+    m_frameSteps = 0;
     if (!m_scene) return;
     createPendingBodies();
     syncEnabledBodies();
@@ -1216,22 +1219,21 @@ void PhysicsWorld::step(float dt) {
     for (float pending = m_accumulator; pending >= FIXED_TIMESTEP && steps < MAX_STEPS_PER_FRAME;
          pending -= FIXED_TIMESTEP)
         ++steps;
+    m_frameSteps = steps;
 
     // ECS → Box2D: oyun sırasında değişen ayarlar ve şekiller, eklemler,
     // Transform'a yazılmış konumlar, biriken kuvvetler.
     refreshShapes();
     refreshJoints();
     syncBodiesBeforeStep(steps);
+    PhysicsWorld3D* const world3D = m_scene->getPhysicsWorld3D();
+    if (world3D) world3D->beginFrame(steps);
 
     const auto stepStart = std::chrono::steady_clock::now();
     for (int i = 0; i < steps; ++i) {
         // Script'lerin onFixedUpdate'i: bu adımdan önce, sabit dt ile. Burada
         // uygulanan kuvvet bu adıma verilir (Physics::applyForce).
-        if (s_substepHook) {
-            s_inFixedStep = true;
-            s_substepHook(*m_scene, FIXED_TIMESTEP);
-            s_inFixedStep = false;
-        }
+        runSubstepHook(*m_scene, FIXED_TIMESTEP);
         ++m_stepCounter;
         m_lastMoved.clear();
         // Kinematik gövdeler hedeflerine bu karenin adımlarına bölünerek
@@ -1259,11 +1261,12 @@ void PhysicsWorld::step(float dt) {
         // karede birden çok adım atılırsa da hiçbiri kaybolmaz).
         syncMovedBodies();
         processCollisionEvents();
+        if (world3D) world3D->stepFixed(i, steps);
         m_accumulator -= FIXED_TIMESTEP;
     }
     if (steps > 0)
         m_lastStepMs = std::chrono::duration<float, std::milli>(
-            std::chrono::steady_clock::now() - stepStart).count();
+            std::chrono::steady_clock::now() - stepStart).count() - (world3D ? world3D->lastStepMs() : 0.f);
     if (m_accumulator >= FIXED_TIMESTEP) {
         m_accumulator = 0.f;
     }
@@ -1305,6 +1308,7 @@ void PhysicsWorld::syncMovedBodies() {
             rb->runtimeSyncedValid = true;
             continue;
         }
+        RenderChanges::mark(reg,e,RenderDirty::Transform);
         t->position.x = toPixels(pos.x);
         t->position.y = toPixels(pos.y);
         if (!rb->fixedRotation)
@@ -1455,6 +1459,12 @@ void Scene::bindCollisionDispatch() {
 
 // ── Durum erişimcileri (B9a: statik veri yalnız bu dosyada) ──
 void PhysicsWorld::setSubstepHook(SubstepHook hook) { s_substepHook = hook; }
+void PhysicsWorld::runSubstepHook(Scene& scene, float fixedDt) {
+    if (!s_substepHook) return;
+    s_inFixedStep = true;
+    s_substepHook(scene, fixedDt);
+    s_inFixedStep = false;
+}
 bool PhysicsWorld::inFixedStep() { return s_inFixedStep; }
 void PhysicsWorld::setInterpolationEnabled(bool on) { s_interpolation = on; }
 bool PhysicsWorld::interpolationEnabled() { return s_interpolation; }
@@ -1500,6 +1510,7 @@ void PhysicsWorld::beginRenderInterpolation() {
         t.position.x = pose.x;
         t.position.y = pose.y;
         t.rotation.z = pose.z;
+        RenderChanges::mark(reg,e,RenderDirty::Transform);
     }
 }
 
@@ -1511,6 +1522,7 @@ void PhysicsWorld::endRenderInterpolation() {
             t->position.x = pose.x;
             t->position.y = pose.y;
             t->rotation.z = pose.z;
+            RenderChanges::mark(reg,e,RenderDirty::Transform);
         }
     }
     m_renderSaved.clear();

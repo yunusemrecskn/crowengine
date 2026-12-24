@@ -1,6 +1,9 @@
 #pragma once
 #include "Scene/Scene.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
+#include "Renderer3D/MeshQuery.h"
+#include "Physics/PhysicsWorld3D.h"
 #include "Runtime/SceneManager.h"
 #include "Scene/GameData.h"
 #include "Scene/Settings.h"
@@ -18,12 +21,18 @@
 #include "Systems/UISystem.h"
 #include "Systems/AnimationSystem.h"
 #include "Systems/AnimationTree.h"
+#include "Systems/Animation3D.h"
 #include "Systems/ParticleSystem.h"
+#include "Systems/Particles3D.h"
 #include "Platform/Input.h"
 #include "Core/Localization.h"
 #include "Core/MathUtils.h"
 #include "Core/Random.h"
+#include "Core/BackgroundTasks.h"
 #include <algorithm>
+#include <limits>
+#include <optional>
+#include <type_traits>
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  Script — Oyun davranışı yazmanın KISA yolu
@@ -73,7 +82,11 @@ struct Script : NativeScriptComponent::ScriptBase {
     bool valid() const { return registry && registry->valid(entity); }
 
     // ── Bileşenler ──────────────────────────────────────────────────────
-    template <typename T> T& get() { return registry->get<T>(entity); }
+    template <typename T> T& get() {
+        if constexpr(std::is_same_v<T,TransformComponent>) RenderChanges::mark(*registry,entity,RenderDirty::Transform);
+        if constexpr(std::is_same_v<T,SpriteComponent>) RenderChanges::mark(*registry,entity,RenderDirty::All);
+        return registry->get<T>(entity);
+    }
     template <typename T> T* tryGet() { return registry->try_get<T>(entity); }
     template <typename T> bool has() const { return registry->all_of<T>(entity); }
     template <typename T, typename... Args> T& add(Args&&... args) {
@@ -81,8 +94,8 @@ struct Script : NativeScriptComponent::ScriptBase {
     }
     template <typename T> void remove() { registry->remove<T>(entity); }
 
-    TransformComponent& transform() { return registry->get<TransformComponent>(entity); }
-    SpriteComponent*    sprite()    { return registry->try_get<SpriteComponent>(entity); }
+    TransformComponent& transform() { RenderChanges::mark(*registry,entity,RenderDirty::Transform); return registry->get<TransformComponent>(entity); }
+    SpriteComponent*    sprite()    { RenderChanges::mark(*registry,entity); return registry->try_get<SpriteComponent>(entity); }
 
     const std::string& name() const {
         static const std::string empty;
@@ -100,6 +113,7 @@ struct Script : NativeScriptComponent::ScriptBase {
     void setPosition(const glm::vec2& p) {
         if (auto* t = registry->try_get<TransformComponent>(entity)) {
             t->position.x = p.x; t->position.y = p.y;
+            RenderChanges::mark(*registry,entity,RenderDirty::Transform);
         }
     }
     void translate(const glm::vec2& delta) { setPosition(position() + delta); }
@@ -109,9 +123,17 @@ struct Script : NativeScriptComponent::ScriptBase {
         return t ? t->rotation.z : 0.f;
     }
     void setRotation(float degrees) {
-        if (auto* t = registry->try_get<TransformComponent>(entity))
+        if (auto* t = registry->try_get<TransformComponent>(entity)) {
             t->rotation.z = degrees;
+            RenderChanges::mark(*registry,entity,RenderDirty::Transform);
+        }
     }
+
+    // Bildirimli çizim isteğe bağlıdır; ham alan yazımından sonra markRenderDirty çağrılır.
+    void setRenderUpdateMode(RenderUpdateMode mode) { if(scene) scene->setRenderUpdateMode(entity,mode); }
+    void markRenderDirty(RenderDirty flags=RenderDirty::All) { if(registry) RenderChanges::mark(*registry,entity,flags); }
+    auto editTransform() { return scene->editTransform(entity); }
+    auto editSprite() { return scene->editSprite(entity); }
 
     glm::vec2 globalPosition() const {
         return registry ? Hierarchy::world(*registry, entity).position : glm::vec2{ 0.f, 0.f };
@@ -276,6 +298,297 @@ struct Script : NativeScriptComponent::ScriptBase {
         moveToward(Hierarchy::world(*registry, other.getHandle()).position, step);
     }
 
+    // ── 3D konum ve yön ─────────────────────────────────────────────────
+    // 1 birim = 1 metre, +Y yukarı; nesnenin önü -Z yönüdür (kamera ve ışık
+    // oraya bakar). position3D / rotation3D ebeveyne göredir, global* dünyada
+    // (ebeveyni olmayan nesnede aynı). Açılar derece: önce X, sonra Y, sonra Z.
+    //     translate3D(forward() * hiz * dt);   // baktığı yöne yürü
+    //     rotate3D({ 0.f, donus * dt, 0.f });   // sağa/sola dön (Y)
+    //     lookAt(find("Oyuncu"));               // hedefe dön
+    glm::vec3 position3D() const {
+        const auto* t = registry->try_get<TransformComponent>(entity);
+        return t ? t->position : glm::vec3(0.f);
+    }
+    void setPosition3D(const glm::vec3& p) {
+        if (auto* t = registry->try_get<TransformComponent>(entity)) {
+            t->position = p;
+            RenderChanges::mark(*registry, entity, RenderDirty::Transform);
+        }
+    }
+    glm::vec3 rotation3D() const {
+        const auto* t = registry->try_get<TransformComponent>(entity);
+        return t ? t->rotation : glm::vec3(0.f);
+    }
+    void setRotation3D(const glm::vec3& eulerDegrees) {
+        if (auto* t = registry->try_get<TransformComponent>(entity)) {
+            t->rotation = eulerDegrees;
+            RenderChanges::mark(*registry, entity, RenderDirty::Transform);
+        }
+    }
+    // Açılara ekler: y sağa/sola döner (dünyanın dik ekseni), x yukarı/aşağı
+    // bakar (nesnenin kendi yatay ekseni). Birinci şahıs kamerası için yeterli.
+    void rotate3D(const glm::vec3& eulerDegrees) { setRotation3D(rotation3D() + eulerDegrees); }
+    // Dünyadaki bir eksen çevresinde döndürür (derece).
+    void rotateAround(const glm::vec3& worldAxis, float degrees) {
+        if (glm::length(worldAxis) < 1e-6f) return;
+        setGlobalRotation3D(glm::angleAxis(glm::radians(degrees), glm::normalize(worldAxis)) * globalRotation3D());
+    }
+    glm::vec3 scale3D() const {
+        const auto* t = registry->try_get<TransformComponent>(entity);
+        return t ? t->scale : glm::vec3(1.f);
+    }
+    void setScale3D(const glm::vec3& s) {
+        if (auto* t = registry->try_get<TransformComponent>(entity)) {
+            t->scale = s;
+            RenderChanges::mark(*registry, entity, RenderDirty::Transform);
+        }
+    }
+    glm::vec3 globalPosition3D() const {
+        return registry ? Transform3D::worldPosition(*registry, entity) : glm::vec3(0.f);
+    }
+    void setGlobalPosition3D(const glm::vec3& p) {
+        if (registry) Transform3D::setWorldPosition(*registry, entity, p);
+    }
+    glm::quat globalRotation3D() const {
+        return registry ? Transform3D::worldRotation(*registry, entity) : glm::quat(1.f, 0.f, 0.f, 0.f);
+    }
+    void setGlobalRotation3D(const glm::quat& q) {
+        if (registry) Transform3D::setWorldRotation(*registry, entity, q);
+    }
+    // Dünya ekseninde kaydırır.
+    void translate3D(const glm::vec3& delta) { setGlobalPosition3D(globalPosition3D() + delta); }
+    // Kendi ekseninde kaydırır: x sağa, y yukarı, -z ileri.
+    void moveLocal(const glm::vec3& delta) {
+        translate3D(right() * delta.x + up() * delta.y - forward() * delta.z);
+    }
+    // Nesnenin dünyadaki yönleri (birim): ileri (-Z), sağ (+X), yukarı (+Y).
+    glm::vec3 forward() const { return registry ? Transform3D::forward(*registry, entity) : glm::vec3(0.f, 0.f, -1.f); }
+    glm::vec3 right() const { return registry ? Transform3D::right(*registry, entity) : glm::vec3(1.f, 0.f, 0.f); }
+    glm::vec3 up() const { return registry ? Transform3D::up(*registry, entity) : glm::vec3(0.f, 1.f, 0.f); }
+    // Önünü (-Z) hedefe çevirir.
+    void lookAt(const glm::vec3& target, const glm::vec3& upHint = { 0.f, 1.f, 0.f }) {
+        if (registry) Transform3D::lookAt(*registry, entity, target, upHint);
+    }
+    void lookAt(Entity other) {
+        if (other.isValid()) lookAt(Transform3D::worldPosition(*registry, other.getHandle()));
+    }
+    float distance3D(const glm::vec3& point) const { return glm::length(point - globalPosition3D()); }
+    float distance3D(Entity other) const {
+        return other.isValid() ? distance3D(Transform3D::worldPosition(*registry, other.getHandle())) : 1e9f;
+    }
+    glm::vec3 directionTo3D(const glm::vec3& point) const {
+        const glm::vec3 d = point - globalPosition3D();
+        const float len = glm::length(d);
+        return len > 1e-6f ? d / len : glm::vec3(0.f);
+    }
+    // Hedefe `step` metre yaklaşır (fizik kullanmayan takip). Vardıysa true.
+    bool moveToward3D(const glm::vec3& target, float step) {
+        const glm::vec3 from = globalPosition3D(), d = target - from;
+        const float len = glm::length(d);
+        if (len <= step || len < 1e-6f) { setGlobalPosition3D(target); return true; }
+        setGlobalPosition3D(from + d / len * step);
+        return false;
+    }
+    bool moveToward3D(Entity other, float step) {
+        return other.isValid() && moveToward3D(Transform3D::worldPosition(*registry, other.getHandle()), step);
+    }
+
+    // ── 3D kamera, fare ve ışın ─────────────────────────────────────────
+    // Ana 3D kamera (yoksa boş Entity).
+    Entity camera3D() const { return scene ? Entity{ scene->getPrimaryCamera3D(), scene } : Entity{}; }
+    void shakeCamera3D(float strength, float duration) {
+        if (scene) scene->shakeCamera3D(strength, duration);
+    }
+    // Farenin altından dünyaya ışın (ana 3D kameradan; yön birim). Kamera yoksa false.
+    bool mouseRay(glm::vec3& origin, glm::vec3& direction) const {
+        Renderer3D::View v;
+        if (!camera3DView(v)) return false;
+        const glm::vec2 ndc = Input::getGameMouse() * 2.f - 1.f;
+        const glm::mat4 inv = glm::inverse(v.viewProj());
+        const glm::vec4 a = inv * glm::vec4(ndc, -1.f, 1.f), b = inv * glm::vec4(ndc, 1.f, 1.f);
+        if (a.w == 0.f || b.w == 0.f) return false;
+        origin = glm::vec3(a) / a.w;
+        const glm::vec3 d = glm::vec3(b) / b.w - origin;
+        if (glm::length(d) < 1e-9f) return false;
+        direction = glm::normalize(d);
+        return true;
+    }
+    // Farenin gösterdiği yatay düzlem noktası (y = planeY): tıklanan yere yürüme,
+    // strateji oyununda yerleştirme. Düzlem görünmüyorsa false.
+    bool mouseOnPlane(glm::vec3& out, float planeY = 0.f) const {
+        glm::vec3 o, d;
+        if (!mouseRay(o, d) || std::abs(d.y) < 1e-6f) return false;
+        const float t = (planeY - o.y) / d.y;
+        if (t < 0.f) return false;
+        out = o + d * t;
+        return true;
+    }
+    // 3D noktanın oyun görüntüsündeki yeri: 0..1, sol alt köken (arayüz
+    // tutunmasıyla aynı). Kameranın arkasındaysa ya da kamera yoksa (-1, -1).
+    glm::vec2 worldToScreen3D(const glm::vec3& point) const {
+        Renderer3D::View v;
+        if (!camera3DView(v)) return { -1.f, -1.f };
+        const glm::vec4 clip = v.viewProj() * glm::vec4(point, 1.f);
+        if (clip.w <= 1e-6f) return { -1.f, -1.f };
+        return glm::vec2(clip) / clip.w * 0.5f + 0.5f;
+    }
+    // Görünen mesh'lere ışın (fizik gerekmez): ilk değilen görünür nesne, nokta,
+    // normal. Bu nesne (ve çocukları) sayılmaz. Çarpıştırıcılara ışın: raycast3D.
+    //     if (auto hit = meshRaycast3D(globalPosition3D(), forward(), 50.f)) hit->distance
+    std::optional<MeshQuery::Hit> meshRaycast3D(const glm::vec3& origin, const glm::vec3& direction,
+                                                float maxDistance = 1000.f) const {
+        MeshQuery::Options q;
+        q.maxDistance = maxDistance;
+        q.ignore = entity;
+        MeshQuery::Hit hit;
+        if (!registry || !MeshQuery::raycast(*registry, origin, direction, hit, q)) return std::nullopt;
+        return hit;
+    }
+    // Farenin altındaki görünen nesne (mesh ya da 3D sprite): tıklayarak seçme.
+    std::optional<MeshQuery::Hit> mousePick3D(float maxDistance = 1000.f) const {
+        glm::vec3 o, d;
+        Renderer3D::View v;
+        if (!registry || !mouseRay(o, d) || !camera3DView(v)) return std::nullopt;
+        MeshQuery::Options q;
+        q.maxDistance = maxDistance;
+        q.sprites = true;
+        q.view = &v;
+        MeshQuery::Hit hit;
+        if (!MeshQuery::raycast(*registry, o, d, hit, q)) return std::nullopt;
+        return hit;
+    }
+
+    // ── 3D fizik ────────────────────────────────────────────────────────
+    // Birimler metre, kg, saniye; açısal hız derece/sn. Gövde işlevleri için
+    // nesnede Fizik Gövdesi 3D (RigidBody3D) ya da Karakter Gövdesi 3D olmalı;
+    // ışın ve küre sorguları 3D çarpıştırıcılara (Collider3D) bakar.
+    // Birinci şahıs yürüyüş (WASD + Space):
+    //     auto& k = get<CharacterBody3DComponent>();
+    //     const glm::vec3 v = (forward() * ileri + right() * yan) * 5.f;
+    //     k.velocity.x = v.x;
+    //     k.velocity.z = v.z;
+    //     if (isOnFloor3D() && Input::isKeyPressed(Key::Space)) k.velocity.y = 5.f;
+    //     moveAndSlide3D(dt);
+    PhysicsWorld3D* physics3D() const { return scene ? scene->getPhysicsWorld3D() : nullptr; }
+    // Karakter gövdesinde karakterin hızı, değilse fizik gövdesinin hızı (m/sn).
+    glm::vec3 velocity3D() const {
+        if (const auto* cb = registry ? registry->try_get<CharacterBody3DComponent>(entity) : nullptr) return cb->velocity;
+        PhysicsWorld3D* w = physics3D();
+        return w ? w->linearVelocity(entity) : glm::vec3(0.f);
+    }
+    void setVelocity3D(const glm::vec3& v) { setVelocity3DOf(self(), v); }
+    // Başka nesnenin hızı (ör. az önce üretilen mermi).
+    void setVelocity3DOf(Entity other, const glm::vec3& v) {
+        if (!other || !registry) return;
+        if (auto* cb = registry->try_get<CharacterBody3DComponent>(other.getHandle())) { cb->velocity = v; return; }
+        if (PhysicsWorld3D* w = physics3D()) w->setLinearVelocity(other.getHandle(), v);
+    }
+    glm::vec3 angularVelocity3D() const {
+        PhysicsWorld3D* w = physics3D();
+        return w ? w->angularVelocity(entity) : glm::vec3(0.f);
+    }
+    void setAngularVelocity3D(const glm::vec3& degreesPerSecond) {
+        if (PhysicsWorld3D* w = physics3D()) w->setAngularVelocity(entity, degreesPerSecond);
+    }
+    // Sürekli itiş (N; roket, rüzgâr, mıknatıs): her karede (ya da
+    // onFixedUpdate'te) çağrılır, etkisi kare hızından bağımsızdır.
+    void applyForce3D(const glm::vec3& force) {
+        if (PhysicsWorld3D* w = physics3D()) w->addForce(entity, force);
+    }
+    // Sürekli döndürme kuvveti (N·m); applyForce3D gibi her karede.
+    void applyTorque3D(const glm::vec3& torque) {
+        if (PhysicsWorld3D* w = physics3D()) w->addTorque(entity, torque);
+    }
+    // Anlık itme (N·sn = kütle × hız farkı): zıplama, vuruş, patlama.
+    void applyImpulse3D(const glm::vec3& impulse) {
+        if (PhysicsWorld3D* w = physics3D()) w->addImpulse(entity, impulse);
+    }
+    // Dünyadaki bir noktadan itme: nesne döner de (kenarından vurulan kutu).
+    void applyImpulse3DAt(const glm::vec3& impulse, const glm::vec3& worldPoint) {
+        if (PhysicsWorld3D* w = physics3D()) w->addImpulseAt(entity, impulse, worldPoint);
+    }
+    // Bu nesnenin Eklem 3D'si: menteşenin açısı (derece) ya da rayın konumu
+    // (m), kurulduğu duruştan. Kapı açıldı mı, asansör yukarıda mı:
+    //     if (jointPosition3D() > 80.f) playSound("sfx/gicirti.wav");   // kapı sonuna dek açıldı
+    float jointPosition3D() const {
+        PhysicsWorld3D* w = physics3D();
+        return w ? w->jointPosition(entity) : 0.f;
+    }
+    // Eklem kopma kuvvetini aşıp koptu mu (köprü yıkıldı, zincir kırıldı).
+    bool isJointBroken3D() const {
+        const auto* j = registry ? registry->try_get<Joint3DComponent>(entity) : nullptr;
+        return j && j->broken;
+    }
+    // Karakteri hızıyla bir kare yürütür: duvar boyunca kayar, basamağa çıkar,
+    // yokuşta zeminde kalır, havadayken yerçekimini uygular (Godot
+    // move_and_slide). Bir şeye değdiyse true. Nesnede Karakter Gövdesi 3D olmalı.
+    bool moveAndSlide3D(float dt) {
+        PhysicsWorld3D* w = physics3D();
+        if (!w && scene && registry && registry->all_of<CharacterBody3DComponent>(entity)) {
+            scene->enablePhysics3D(scene->settings().gravity3D);
+            w = physics3D();
+        }
+        return w && w->moveAndSlide(entity, dt);
+    }
+    // Karakter Gövdesi 3D'nin son moveAndSlide3D'sinin sonucu.
+    bool isOnFloor3D() const {
+        const auto* cb = registry ? registry->try_get<CharacterBody3DComponent>(entity) : nullptr;
+        return cb && cb->onFloor;
+    }
+    bool isOnWall3D() const {
+        const auto* cb = registry ? registry->try_get<CharacterBody3DComponent>(entity) : nullptr;
+        return cb && cb->onWall;
+    }
+    bool isOnCeiling3D() const {
+        const auto* cb = registry ? registry->try_get<CharacterBody3DComponent>(entity) : nullptr;
+        return cb && cb->onCeiling;
+    }
+    // Çarpıştırıcılara ışın: ilk değilen nesne, nokta, normal, uzaklık. Bu
+    // nesne sayılmaz; tetik alanları atlanır. mask: hangi katmanlar.
+    //     if (RayHit3D hit = raycast3D(globalPosition3D(), forward(), 30.f)) destroy(Entity{ hit.entity, scene });
+    RayHit3D raycast3D(const glm::vec3& origin, const glm::vec3& direction, float maxDistance = 1000.f,
+                       std::uint16_t mask = CollisionLayer::All) const {
+        PhysicsWorld3D* w = physics3D();
+        return w ? w->raycast(origin, direction, maxDistance, mask, entity) : RayHit3D{};
+    }
+    // Farenin altındaki çarpıştırıcı (nişan alma, tıklanan nesne).
+    RayHit3D mouseRaycast3D(float maxDistance = 1000.f, std::uint16_t mask = CollisionLayer::All) const {
+        glm::vec3 o, d;
+        PhysicsWorld3D* w = physics3D();
+        return w && mouseRay(o, d) ? w->raycast(o, d, maxDistance, mask) : RayHit3D{};
+    }
+    // Bu nesnenin çevresindeki (radius metre) çarpıştırıcılı nesneler.
+    std::vector<entt::entity> overlapSphere3D(float radius, std::uint16_t mask = CollisionLayer::All) const {
+        return overlapSphere3D(globalPosition3D(), radius, mask);
+    }
+    std::vector<entt::entity> overlapSphere3D(const glm::vec3& center, float radius,
+                                              std::uint16_t mask = CollisionLayer::All) const {
+        PhysicsWorld3D* w = physics3D();
+        std::vector<entt::entity> out = w ? w->overlapSphere(center, radius, mask) : std::vector<entt::entity>{};
+        out.erase(std::remove(out.begin(), out.end(), entity), out.end());
+        return out;
+    }
+    // Prefab'ı 3D dünyada `at` noktasına kurar; fizik gövdesi hemen kurulur,
+    // aynı karede hız verilebilir (mermi, sandık, düşman).
+    //     Entity mermi = spawn3D("prefabs/mermi.prefab.json", globalPosition3D() + forward());
+    //     setVelocity3DOf(mermi, forward() * 40.f);
+    Entity spawn3D(const std::string& prefabPath, const glm::vec3& at) {
+        if (!scene || !registry) return {};
+        const entt::entity e = SceneSerializer::instantiatePrefab(*scene, prefabPath, /*announce=*/false);
+        if (e == entt::null) return {};
+        Transform3D::setWorldPosition(*registry, e, at);
+        if (PhysicsWorld* physics = scene->getPhysicsWorld()) physics->createPendingBodies();
+        if (PhysicsWorld3D* w = physics3D()) w->createPendingBodies();
+        else if (!registry->storage<RigidBody3DComponent>().empty() || !registry->storage<Collider3DComponent>().empty() ||
+                 !registry->storage<CharacterBody3DComponent>().empty())
+            scene->enablePhysics3D(scene->settings().gravity3D);
+        std::vector<entt::entity> subtree;
+        Hierarchy::collectSubtree(*registry, e, subtree);
+        ScriptSystem::start(*scene, subtree);
+        if (!registry->valid(e)) return {};
+        return Entity{ e, scene };
+    }
+
     // ── Fizik ───────────────────────────────────────────────────────────
     RigidBodyComponent* body() { return registry->try_get<RigidBodyComponent>(entity); }
     CharacterBodyComponent* character() { return registry->try_get<CharacterBodyComponent>(entity); }
@@ -377,6 +690,7 @@ struct Script : NativeScriptComponent::ScriptBase {
         if (e == entt::null) return {};
         Hierarchy::setWorldPosition(*registry, e, at);
         if (PhysicsWorld* physics = scene->getPhysicsWorld()) physics->createPendingBodies();
+        if (PhysicsWorld3D* w = physics3D()) w->createPendingBodies();   // 2.5D: 3D gövdeli prefab
         std::vector<entt::entity> subtree;
         Hierarchy::collectSubtree(*registry, e, subtree);
         ScriptSystem::start(*scene, subtree);
@@ -401,6 +715,44 @@ struct Script : NativeScriptComponent::ScriptBase {
         return glm::vec2(world) / (world.w != 0.f ? world.w : 1.f);
     }
 
+    // ── Ekran ───────────────────────────────────────────────────────────
+    // Dünya noktasının oyun görüntüsündeki yeri: 0..1, sol alt köken (arayüzün
+    // tutunma noktasıyla aynı). Düşmanın üstünde can çubuğu, ekran dışındaki
+    // hedefe kenarda ok. Kamera yoksa (-1, -1).
+    glm::vec2 worldToScreen(const glm::vec2& point) const {
+        glm::mat4 viewProj;
+        if (!cameraViewProjection(viewProj)) return { -1.f, -1.f };
+        const glm::vec4 clip = viewProj * glm::vec4(point, 0.f, 1.f);
+        const glm::vec2 ndc = glm::vec2(clip) / (clip.w != 0.f ? clip.w : 1.f);
+        return ndc * 0.5f + 0.5f;
+    }
+    // Bu nesne kameranın gördüğü alanda mı? Sprite'ı varsa boyutu (ölçek ve
+    // her açı dahil) hesaba katılır. margin > 0 görüş alanını her yönde o kadar
+    // (dünya birimi) genişletir. Ekrandan çıkan mermiyi silmek, görünmeyen
+    // düşmanı bekletmek için:
+    //     if (!isOnScreen(64.f)) destroy();
+    bool isOnScreen(float margin = 0.f) const { return isOnScreen(self(), margin); }
+    bool isOnScreen(Entity other, float margin = 0.f) const {
+        if (!registry || !other.isValid()) return false;
+        glm::mat4 viewProj;
+        if (!cameraViewProjection(viewProj)) return false;
+        const Hierarchy::World w = Hierarchy::world(*registry, other.getHandle());
+        float radius = margin;
+        if (const auto* sp = registry->try_get<SpriteComponent>(other.getHandle()))
+            radius += 0.5f * (glm::length(w.axisX) * std::abs(sp->size.x) + glm::length(w.axisY) * std::abs(sp->size.y));
+        // Görüş dikdörtgeni: ters izdüşümle dört köşe (kamera dönükse de kapsar).
+        const glm::mat4 inv = glm::inverse(viewProj);
+        glm::vec2 mn(std::numeric_limits<float>::max()), mx(std::numeric_limits<float>::lowest());
+        for (const glm::vec2 corner : { glm::vec2(-1.f, -1.f), glm::vec2(1.f, -1.f), glm::vec2(1.f, 1.f), glm::vec2(-1.f, 1.f) }) {
+            const glm::vec4 p = inv * glm::vec4(corner, 0.f, 1.f);
+            const glm::vec2 q = glm::vec2(p) / (p.w != 0.f ? p.w : 1.f);
+            mn = glm::min(mn, q);
+            mx = glm::max(mx, q);
+        }
+        return w.position.x + radius >= mn.x && w.position.x - radius <= mx.x &&
+               w.position.y + radius >= mn.y && w.position.y - radius <= mx.y;
+    }
+
     // ── Yol bulma ───────────────────────────────────────────────────────
     // Bu nesneden hedefe engellerin etrafından geçen yol (dünya noktaları;
     // ilki bu nesnenin konumu). Ulaşılamazsa boş.
@@ -415,11 +767,28 @@ struct Script : NativeScriptComponent::ScriptBase {
         if (registry && other.isValid())
             navigateTo(Hierarchy::world(*registry, other.getHandle()).position);
     }
+    // Yolu ve otomatik takibi iptal eder. autoMove açıksa yürüyüş hızını
+    // durdurur; platform karakterinin/gövdesinin düşüş hızını korur.
     void stopNavigation() {
-        if (auto* a = registry->try_get<NavigationAgentComponent>(entity)) a->stop();
+        if (!registry || !registry->valid(entity)) return;
+        auto* agent = registry->try_get<NavigationAgentComponent>(entity);
+        if (!agent) return;
+        agent->stop();
+        if (!agent->autoMove) return;
+        if (auto* cb = registry->try_get<CharacterBodyComponent>(entity)) {
+            cb->velocity = cb->gravityScale != 0.f ? glm::vec2{ 0.f, cb->velocity.y } : glm::vec2{ 0.f };
+        } else if (auto* rb = registry->try_get<RigidBodyComponent>(entity);
+                   rb && rb->type == RigidBodyComponent::BodyType::Dynamic && Physics::isValid(*rb)) {
+            const auto body = Physics::getBodyId(*rb);
+            const bool falling = rb->gravityScale != 0.f &&
+                std::abs(b2World_GetGravity(b2Body_GetWorld(body)).y) > 1e-4f;
+            const auto velocity = Physics::getLinearVelocity(*rb);
+            Physics::setLinearVelocity(*rb, falling ? glm::vec2{ 0.f, velocity.y } : glm::vec2{ 0.f });
+        }
     }
     bool navigationFinished() const {
-        const auto* a = registry->try_get<NavigationAgentComponent>(entity);
+        const auto* a = registry && registry->valid(entity)
+            ? registry->try_get<NavigationAgentComponent>(entity) : nullptr;
         return !a || a->finished || !a->active;
     }
     // Izgarayı hemen yeniden kurdurur. Statik fizik engelleri değişince
@@ -428,12 +797,19 @@ struct Script : NativeScriptComponent::ScriptBase {
     void refreshNavigation() { if (scene) scene->invalidateNavigation(); }
 
     // ── Parçacıklar ─────────────────────────────────────────────────────
-    // Bu nesnenin yayıcısını (CPU ya da GPU) açar/kapatır. Kapanınca yeni
+    // Bu nesnenin yayıcısını (CPU, GPU ya da 3D) açar/kapatır. Kapanınca yeni
     // parçacık doğmaz, yaşayanlar ömrünü tamamlar.
     void setEmitting(bool on) {
         if (!registry) return;
         if (auto* g = registry->try_get<GPUParticlesComponent>(entity)) g->emitting = on;
         if (auto* p = registry->try_get<ParticleEmitterComponent>(entity)) p->emitting = on;
+        if (auto* p = registry->try_get<ParticleEmitter3DComponent>(entity)) p->emitting = on;
+    }
+    // Bu nesnenin 3D yayıcısından anında count parçacık (count < 0: havuz dolana
+    // kadar). Yayması kapalı bir yayıcıyla tek seferlik patlama:
+    //     setEmitting(false); burstParticles(60);
+    int burstParticles(int count = -1) {
+        return registry ? Particles3D::burst(*registry, entity, count) : 0;
     }
     // GPU yayıcısını baştan başlatır (tek seferlik patlamayı yeniden oynatır).
     void restartParticles() {
@@ -549,6 +925,83 @@ struct Script : NativeScriptComponent::ScriptBase {
         const entt::entity self = entity;
         listen<AnimationStateChanged>([self, fn = std::move(fn)](const AnimationStateChanged& ev) {
             if (ev.entity == self) fn(ev.from, ev.to);
+        });
+    }
+
+    // ── 3D model animasyonu (Model Animasyonu bileşeni) ─────────────────
+    // Animatör bu nesnede ya da altındaki bir nesnede olabilir (ör. Oyuncu'nun
+    // çocuğu "Robot"): ilk bulunan kullanılır.
+    //   playAnimation3D("Koş");                 // blendTime'da geçer
+    //   playAnimation3D("Zıpla", 0.05f, true);   // hızlı geçiş, baştan
+    //   onAnimationFinished3D([this](const std::string& ad) { ... });
+    //   glm::vec3 el = bonePosition3D("El.R");    // kemiğin dünya konumu
+    Entity animator3D() const {
+        if (!registry) return {};
+        const entt::entity found = findAnimator3D(entity);
+        return found == entt::null ? Entity{} : Entity{ found, scene };
+    }
+    // fade < 0: bileşenin geçiş süresi. Klip modelde yoksa false.
+    bool playAnimation3D(const std::string& name, float fade = -1.f, bool restart = false) {
+        const entt::entity a = registry ? findAnimator3D(entity) : entt::null;
+        return a != entt::null && Animation3D::play(*registry, a, name, fade, restart);
+    }
+    bool playAnimation3D(Entity other, const std::string& name, float fade = -1.f, bool restart = false) {
+        const entt::entity a = registry && other ? findAnimator3D(other.getHandle()) : entt::null;
+        return a != entt::null && Animation3D::play(*registry, a, name, fade, restart);
+    }
+    // Pozu o anda dondurur (playAnimation3D sürdürür).
+    void stopAnimation3D() {
+        if (auto* a = animator3DComponent()) Animation3D::stop(*a);
+    }
+    // İstenen klip (geçiş sürerken de yeni klibin adı); animatör yoksa boş.
+    std::string currentAnimation3D() const {
+        const auto* a = animator3DComponent();
+        if (!a) return {};
+        if (!a->clip.empty()) return a->clip;
+        const std::vector<std::string> all = Animation3D::clips(*registry, findAnimator3D(entity));
+        return all.empty() ? std::string() : all.front();
+    }
+    // Döngüsüz klip son karesine vardı mı.
+    bool isAnimationFinished3D() const {
+        const auto* a = animator3DComponent();
+        return a && a->finished && a->current == currentAnimation3D();   // klip boşsa ilk animasyon
+    }
+    // Klibin içindeki an (sn) ve süresi.
+    float animationTime3D() const {
+        const auto* a = animator3DComponent();
+        return a ? a->time : 0.f;
+    }
+    float animationLength3D(const std::string& name) const {
+        const entt::entity a = registry ? findAnimator3D(entity) : entt::null;
+        return a == entt::null ? 0.f : Animation3D::length(*registry, a, name);
+    }
+    void setAnimationSpeed3D(float speed) {
+        if (auto* a = animator3DComponent()) a->speed = speed;
+    }
+    void setAnimationLoop3D(bool loop) {
+        if (auto* a = animator3DComponent()) a->loop = loop;
+    }
+    std::vector<std::string> animations3D() const {
+        const entt::entity a = registry ? findAnimator3D(entity) : entt::null;
+        return a == entt::null ? std::vector<std::string>{} : Animation3D::clips(*registry, a);
+    }
+    // Kemiğin (modeldeki düğümün) dünya matrisi ve konumu; yoksa birim / nesnenin konumu.
+    glm::mat4 boneMatrix3D(const std::string& bone) const {
+        glm::mat4 m(1.f);
+        if (!registry) return m;
+        const entt::entity a = findAnimator3D(entity);
+        if (!Animation3D::boneWorld(*registry, a != entt::null ? a : entity, bone, m))
+            m = Transform3D::world(*registry, entity);
+        return m;
+    }
+    glm::vec3 bonePosition3D(const std::string& bone) const { return glm::vec3(boneMatrix3D(bone)[3]); }
+    // Döngüsüz 3D klip bitince (bu nesnenin ya da altındaki animatörün).
+    void onAnimationFinished3D(std::function<void(const std::string&)> fn) {
+        const entt::entity self = entity;
+        entt::registry* reg = registry;
+        listen<AnimationFinished>([self, reg, fn = std::move(fn)](const AnimationFinished& ev) {
+            if (!reg || !reg->valid(ev.player) || !reg->all_of<Animator3DComponent>(ev.player)) return;
+            if (Hierarchy::isAncestorOrSelf(*reg, self, ev.player)) fn(ev.animation);
         });
     }
 
@@ -693,6 +1146,40 @@ struct Script : NativeScriptComponent::ScriptBase {
     }
     void cancelTimer(TimerHandle handle) { if (scene) scene->cancelTimer(handle); }
 
+    // ── Arka plan işi (çoklu iş parçacığı) ──────────────────────────────
+    // Ağır bir hesap (prosedürel harita, uzun yol arama, büyük kayıt dosyası)
+    // oyunu dondurmasın: work arka plandaki bir iş parçacığında çalışır, done
+    // sonucu bir sonraki karenin başında ANA iş parçacığında alır — sahneye ve
+    // bileşenlere orada dokunun. work içinde sahneye, bileşenlere ve bu
+    // script'in üyelerine DOKUNMAYIN; girdileri değer olarak yakalayın.
+    // Script silinirse done çağrılmaz (Core/BackgroundTasks.h).
+    //     runInBackground([w = genislik, h = yukseklik] { return labirentUret(w, h); },
+    //                     [this](std::vector<int> harita) { haritayiKur(harita); });
+    template <typename Work, typename Done>
+    void runInBackground(Work work, Done done) {
+        using Result = std::invoke_result_t<Work&>;
+        std::weak_ptr<char> token = m_lifeToken;
+        Script* self = this;
+        if constexpr (std::is_void_v<Result>) {
+            BackgroundTasks::run(std::move(work), [self, token, done = std::move(done)]() mutable {
+                if (token.expired()) return;
+                ScriptRegistry::RunningScope running(self);
+                done();
+            });
+        } else {
+            auto result = std::make_shared<std::optional<Result>>();
+            BackgroundTasks::run([result, work = std::move(work)]() mutable { result->emplace(work()); },
+                                 [self, token, result, done = std::move(done)]() mutable {
+                                     if (token.expired() || !result->has_value()) return;
+                                     ScriptRegistry::RunningScope running(self);
+                                     done(std::move(**result));
+                                 });
+        }
+    }
+    // Sonucu beklenmeyen iş (ör. kayıt dosyasını sıkıştırıp yazmak).
+    template <typename Work>
+    void runInBackground(Work work) { BackgroundTasks::run(std::move(work)); }
+
     // ── Tween ───────────────────────────────────────────────────────────
     // onComplete script silinmişse çağrılmaz (başka nesnenin tween'i, bu
     // nesne öldükten sonra bitse bile).
@@ -783,6 +1270,11 @@ struct Script : NativeScriptComponent::ScriptBase {
     void shakeCamera(float strength, float duration) {
         if (scene) scene->shakeCamera(strength, duration);
     }
+    // Bu nesnenin 3D konumundan tek seferlik ses: 3D kameraya uzaklığa göre
+    // kısılır (maxDistance metrede sessiz), sağa/sola kayar.
+    void playSound3D(const std::string& path, float volume = 1.f, float maxDistance = 30.f) {
+        AudioEngine::playSoundAt3D(path, globalPosition3D(), volume, AudioBus::SFX, 1.f, maxDistance);
+    }
 
     // ── Girdi kısayolu ──────────────────────────────────────────────────
     // Sabit tuş yerine isimli eylem kullan: Platform/InputMap.h'a bak.
@@ -803,6 +1295,35 @@ private:
                 handler(ev);
             });
         m_unsubscribe.push_back([s, c] { s->events().template off<E>(c); });
+    }
+    // Model Animasyonu bileşeni: nesnenin kendisinde, yoksa alt ağaçta
+    // (genişlik öncelikli: en yakın çocuk önce).
+    entt::entity findAnimator3D(entt::entity root) const {
+        if (!registry || !registry->valid(root)) return entt::null;
+        std::vector<entt::entity> queue{ root };
+        for (size_t i = 0; i < queue.size() && i < 4096; ++i) {
+            const entt::entity e = queue[i];
+            if (registry->all_of<Animator3DComponent>(e)) return e;
+            for (const entt::entity c : Hierarchy::children(*registry, e))
+                if (registry->valid(c)) queue.push_back(c);
+        }
+        return entt::null;
+    }
+    Animator3DComponent* animator3DComponent() const {
+        const entt::entity a = findAnimator3D(entity);
+        return a == entt::null ? nullptr : registry->try_get<Animator3DComponent>(a);
+    }
+    // Ana 3D kameranın oyun görüntüsü boyutundaki görüntüsü (çizimle aynı hesap).
+    bool camera3DView(Renderer3D::View& out) const {
+        if (!scene) return false;
+        const glm::vec2 size = Input::getGameViewSize();
+        return size.x > 0.f && size.y > 0.f && Renderer3D::cameraView(*scene, size.x / size.y, out);
+    }
+    // Ana kameranın oyun görüntüsü boyutundaki görüntü-izdüşümü (çizimle aynı hesap).
+    bool cameraViewProjection(glm::mat4& out) const {
+        if (!scene) return false;
+        const glm::vec2 size = Input::getGameViewSize();
+        return size.x > 0.f && size.y > 0.f && SceneRenderer::cameraViewProjection(*scene, size.x, size.y, out);
     }
     // Temaslar yalnız bu nesnenin dinleyicilerine gelir (Scene::listenCollisions).
     void listenCollision(bool began, std::function<void(Entity)> fn) {

@@ -3,9 +3,8 @@
 #include <filesystem>
 #include <string>
 
-// Platform-specific process and bundle paths.  Keeping these queries in one
-// place prevents Linux-only paths such as /proc/self/exe from leaking into
-// editor/runtime code.
+// Platform-specific process and bundle paths (macOS and Windows). Keeping
+// these queries in one place keeps OS-specific code out of editor/runtime code.
 namespace PlatformPaths {
 
 // Absolute, normalized path of the currently running executable.  Returns an
@@ -22,15 +21,15 @@ std::filesystem::path resourceDirectory();
 // Motorun kendi salt-okunur verileri (editör fontları, proje şablonları,
 // script SDK'sı, oyun çalıştırıcısı). Paketlenmiş uygulamada
 // <resourceDirectory>/engine; geliştirme derlemesinde kaynak ağacının kökü.
-// MYENGINE_DATA_DIR ortam değişkeni ikisini de geçersiz kılar. Bulunamazsa boş.
+// CROWENGINE_DATA_DIR ortam değişkeni ikisini de geçersiz kılar. Bulunamazsa boş.
 std::filesystem::path engineDataDirectory();
 
 // Kullanıcıya ait yazılabilir klasörler (uygulama güncellense de korunur).
-//   userDataDirectory  : ayarlar, son projeler    (macOS: ~/Library/Application Support/MyEngine/MyEngine2D)
-//   cacheDirectory     : yeniden üretilebilir     (macOS: ~/Library/Caches/MyEngine2D)
-//   logDirectory       : günlük dosyaları         (macOS: ~/Library/Logs/MyEngine2D)
+//   userDataDirectory  : ayarlar, son projeler    (macOS: ~/Library/Application Support/CrowEngine/CrowEngine)
+//   cacheDirectory     : yeniden üretilebilir     (macOS: ~/Library/Caches/CrowEngine)
+//   logDirectory       : günlük dosyaları         (macOS: ~/Library/Logs/CrowEngine)
 //   documentsDirectory : kullanıcının Belgeler klasörü (yeni projelerin varsayılan yeri)
-// appName boşsa "MyEngine2D". Klasör yoksa oluşturulur; başarısızsa boş yol.
+// appName boşsa "CrowEngine". Klasör yoksa oluşturulur; başarısızsa boş yol.
 std::filesystem::path userDataDirectory(const std::string& appName = {});
 std::filesystem::path cacheDirectory(const std::string& appName = {});
 std::filesystem::path logDirectory(const std::string& appName = {});

@@ -18,7 +18,7 @@ Icon byName(const std::string& name) {
         { "move", Icon::Move },           { "play", Icon::Play },
         { "spark", Icon::Spark },         { "sound", Icon::Sound },
         { "shader", Icon::Shader },       { "grid", Icon::Grid },
-        { "code", Icon::Code },
+        { "code", Icon::Code },           { "cube", Icon::Cube },
         { "ui-panel", Icon::UIPanel },    { "ui-image", Icon::UIImage },
         { "ui-button", Icon::UIButton },  { "ui-progress", Icon::UIProgress },
         { "ui-slider", Icon::UISlider },  { "ui-check", Icon::UICheck },

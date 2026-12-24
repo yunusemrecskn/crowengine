@@ -19,7 +19,7 @@
 //  Apple Silicon'da PERFORMANS çekirdeği sayısı (verimlilik çekirdekleri
 //  senkron çözücülerde yavaşlatır), diğer platformlarda mantıksal çekirdeklerin
 //  yarısı (hyper-threading'i saymamak için), en fazla 8.
-//  MYENGINE_WORKERS=1 çok iş parçacığını tamamen kapatır.
+//  CROWENGINE_WORKERS=1 çok iş parçacığını tamamen kapatır.
 //
 //  Kullanım:
 //      auto* task = JobSystem::get().enqueue(fn, ctx, itemCount, minRange);

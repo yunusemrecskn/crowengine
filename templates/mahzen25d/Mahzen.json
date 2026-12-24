@@ -1,0 +1,10262 @@
+{
+ "name": "Mahzen",
+ "entities": [
+  {
+   "Tag": {
+    "name": "Kamera 3D"
+   },
+   "Transform": {
+    "position": [
+     3.0,
+     12.6,
+     8.0
+    ],
+    "rotation": [
+     -35.264,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Camera3D": {
+    "projection": "orthographic",
+    "fov": 60.0,
+    "orthoSize": 11.0,
+    "near": 0.1,
+    "far": 100.0,
+    "primary": true,
+    "followTag": "Oyuncu",
+    "followOffset": [
+     12.0,
+     12.0,
+     12.0
+    ],
+    "followSmoothing": 0.12,
+    "lookAtTarget": true
+   }
+  },
+  {
+   "Tag": {
+    "name": "Ay Işığı"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "rotation": [
+     -55.0,
+     25.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "directional",
+    "color": [
+     0.55,
+     0.62,
+     0.95
+    ],
+    "intensity": 0.55,
+    "castShadows": true,
+    "enabled": true
+   }
+  },
+  {
+   "Tag": {
+    "name": "Zemin"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     -0.1,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     25.0,
+     0.2,
+     15.0
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "roughness": 0.95,
+    "texturePath": "art/tas_zemin.png",
+    "uvScale": [
+     25.0,
+     15.0
+    ],
+    "filter": "nearest"
+   },
+   "Collider3D": {
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Tag": {
+    "name": "Duvarlar"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Duvar 1"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 2"
+     },
+     "Transform": {
+      "position": [
+       -11.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 3"
+     },
+     "Transform": {
+      "position": [
+       -10.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 4"
+     },
+     "Transform": {
+      "position": [
+       -9.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 5"
+     },
+     "Transform": {
+      "position": [
+       -8.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 6"
+     },
+     "Transform": {
+      "position": [
+       -7.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 7"
+     },
+     "Transform": {
+      "position": [
+       -6.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 8"
+     },
+     "Transform": {
+      "position": [
+       -5.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 9"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 10"
+     },
+     "Transform": {
+      "position": [
+       -3.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 11"
+     },
+     "Transform": {
+      "position": [
+       -2.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 12"
+     },
+     "Transform": {
+      "position": [
+       -1.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 13"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 14"
+     },
+     "Transform": {
+      "position": [
+       1.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 15"
+     },
+     "Transform": {
+      "position": [
+       2.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 16"
+     },
+     "Transform": {
+      "position": [
+       3.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 17"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 18"
+     },
+     "Transform": {
+      "position": [
+       5.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 19"
+     },
+     "Transform": {
+      "position": [
+       6.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 20"
+     },
+     "Transform": {
+      "position": [
+       7.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 21"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 22"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 23"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 24"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 25"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 26"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 27"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 28"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 29"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 30"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 31"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 32"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 33"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 34"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 35"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 36"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 37"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 38"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 39"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 40"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 41"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 42"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       -1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 43"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       -1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 44"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       -1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 45"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       -1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 46"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 47"
+     },
+     "Transform": {
+      "position": [
+       -11.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 48"
+     },
+     "Transform": {
+      "position": [
+       -10.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 49"
+     },
+     "Transform": {
+      "position": [
+       -7.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 50"
+     },
+     "Transform": {
+      "position": [
+       -6.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 51"
+     },
+     "Transform": {
+      "position": [
+       -5.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 52"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 53"
+     },
+     "Transform": {
+      "position": [
+       -3.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 54"
+     },
+     "Transform": {
+      "position": [
+       -2.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 55"
+     },
+     "Transform": {
+      "position": [
+       -1.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 56"
+     },
+     "Transform": {
+      "position": [
+       2.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 57"
+     },
+     "Transform": {
+      "position": [
+       3.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 58"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 59"
+     },
+     "Transform": {
+      "position": [
+       5.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 60"
+     },
+     "Transform": {
+      "position": [
+       6.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 61"
+     },
+     "Transform": {
+      "position": [
+       7.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 62"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 63"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 64"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 65"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 66"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 67"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 68"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 69"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 70"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 71"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 72"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 73"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 74"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 75"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 76"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 77"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 78"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 79"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 80"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 81"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 82"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 83"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 84"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 85"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 86"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 87"
+     },
+     "Transform": {
+      "position": [
+       -12.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 88"
+     },
+     "Transform": {
+      "position": [
+       -11.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 89"
+     },
+     "Transform": {
+      "position": [
+       -10.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 90"
+     },
+     "Transform": {
+      "position": [
+       -9.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 91"
+     },
+     "Transform": {
+      "position": [
+       -8.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 92"
+     },
+     "Transform": {
+      "position": [
+       -7.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 93"
+     },
+     "Transform": {
+      "position": [
+       -6.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 94"
+     },
+     "Transform": {
+      "position": [
+       -5.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 95"
+     },
+     "Transform": {
+      "position": [
+       -4.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 96"
+     },
+     "Transform": {
+      "position": [
+       -3.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 97"
+     },
+     "Transform": {
+      "position": [
+       -2.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 98"
+     },
+     "Transform": {
+      "position": [
+       -1.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 99"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 100"
+     },
+     "Transform": {
+      "position": [
+       1.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 101"
+     },
+     "Transform": {
+      "position": [
+       2.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 102"
+     },
+     "Transform": {
+      "position": [
+       3.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 103"
+     },
+     "Transform": {
+      "position": [
+       4.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 104"
+     },
+     "Transform": {
+      "position": [
+       5.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 105"
+     },
+     "Transform": {
+      "position": [
+       6.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 106"
+     },
+     "Transform": {
+      "position": [
+       7.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 107"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 108"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 109"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 110"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Duvar 111"
+     },
+     "Transform": {
+      "position": [
+       12.0,
+       0.5,
+       7.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_duvar.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Kürsü"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Kürsü 1"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.25,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 2"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.25,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 3"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.25,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 4"
+     },
+     "Transform": {
+      "position": [
+       8.0,
+       0.25,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 5"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.25,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 6"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.25,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 7"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.25,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 8"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.25,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 9"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.25,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 10"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.25,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 11"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.25,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 12"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       0.25,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 13"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.25,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 14"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.25,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 15"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.25,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Kürsü 16"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.25,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.5,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Basamak 1"
+     },
+     "Transform": {
+      "position": [
+       7.0,
+       0.125,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.25,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Basamak 2"
+     },
+     "Transform": {
+      "position": [
+       7.0,
+       0.125,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       0.25,
+       1.0
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cube",
+      "color": [
+       0.92,
+       0.9,
+       1.0,
+       1.0
+      ],
+      "roughness": 0.9,
+      "texturePath": "art/tas_zemin.png",
+      "uvScale": [
+       1.0,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Collider3D": {
+      "shape": "box",
+      "size": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Meşaleler"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Meşale 1"
+     },
+     "Transform": {
+      "position": [
+       -7.0,
+       0.0,
+       -5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Meşale 2"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Meşale 3"
+     },
+     "Transform": {
+      "position": [
+       11.0,
+       0.5,
+       -6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Meşale 4"
+     },
+     "Transform": {
+      "position": [
+       -11.0,
+       0.0,
+       1.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Meşale 5"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Meşale 6"
+     },
+     "Transform": {
+      "position": [
+       6.0,
+       0.0,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "mesale"
+     ],
+     "Script": {
+      "name": "Mesale"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Sütun"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.45,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.36,
+         0.9,
+         0.36
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.8,
+         0.78,
+         0.9,
+         1.0
+        ],
+        "roughness": 0.9,
+        "texturePath": "art/tas_duvar.png",
+        "uvScale": [
+         0.5,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Collider3D": {
+        "shape": "box",
+        "size": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      },
+      {
+       "Tag": {
+        "name": "Söndü"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Yandı"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.25,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/torch_lit.png",
+        "size": [
+         16.0,
+         32.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest"
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "shaded": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Alev"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.62,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/flame.png",
+        "size": [
+         16.0,
+         24.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         0.25,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.025,
+        "alphaMode": "additive"
+       },
+       "SpriteAnimation": {
+        "frameCount": 4,
+        "columns": 4,
+        "rows": 1,
+        "fps": 10.0,
+        "loop": true,
+        "playing": true,
+        "currentFrame": 0
+       }
+      },
+      {
+       "Tag": {
+        "name": "Kor"
+       },
+       "Transform": {
+        "position": [
+         0.04,
+         1.72,
+         0.04
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "ParticleEmitter3D": {
+        "emitting": false,
+        "rate": 7.0,
+        "maxParticles": 40,
+        "lifeMin": 0.6,
+        "lifeMax": 1.3,
+        "shape": "sphere",
+        "radius": 0.08,
+        "direction": [
+         0.0,
+         1.0,
+         0.0
+        ],
+        "spread": 28.0,
+        "speedMin": 0.5,
+        "speedMax": 1.2,
+        "gravity": [
+         0.0,
+         0.35,
+         0.0
+        ],
+        "drag": 0.8,
+        "sizeStart": 0.09,
+        "sizeEnd": 0.02,
+        "colorStart": [
+         1.0,
+         0.78,
+         0.38,
+         1.0
+        ],
+        "colorEnd": [
+         1.0,
+         0.32,
+         0.08,
+         0.0
+        ],
+        "additive": true
+       }
+      },
+      {
+       "Tag": {
+        "name": "Işık"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.7,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Light3D": {
+        "type": "point",
+        "color": [
+         1.0,
+         0.62,
+         0.3
+        ],
+        "intensity": 2.4,
+        "range": 6.5,
+        "castShadows": false,
+        "enabled": false
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Kıvılcımlar"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Kıvılcım 1"
+     },
+     "Transform": {
+      "position": [
+       -10.0,
+       0.7,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Kıvılcım 2"
+     },
+     "Transform": {
+      "position": [
+       2.0,
+       0.7,
+       -2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Kıvılcım 3"
+     },
+     "Transform": {
+      "position": [
+       10.0,
+       1.2,
+       -4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Kıvılcım 4"
+     },
+     "Transform": {
+      "position": [
+       -6.0,
+       0.7,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Kıvılcım 5"
+     },
+     "Transform": {
+      "position": [
+       -10.0,
+       0.7,
+       6.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Kıvılcım 6"
+     },
+     "Transform": {
+      "position": [
+       -2.0,
+       0.7,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "kivilcim"
+     ],
+     "Sprite": {
+      "texturePath": "art/spark.png",
+      "size": [
+       16.0,
+       16.0
+      ],
+      "color": [
+       1.0,
+       0.96,
+       0.75,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest",
+      "blend": "add",
+      "unshaded": true
+     },
+     "Sprite3D": {
+      "billboard": "full",
+      "pixelSize": 0.032,
+      "alphaMode": "additive"
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 7.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Kivilcim"
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Hale"
+       },
+       "Transform": {
+        "position": [
+         0.02,
+         0.0,
+         0.02
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/glow.png",
+        "size": [
+         64.0,
+         64.0
+        ],
+        "color": [
+         1.0,
+         0.75,
+         0.3,
+         0.45
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "linear",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "full",
+        "pixelSize": 0.022,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Düşmanlar"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Böcek 1"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.4,
+       -3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "tehlike"
+     ],
+     "Sprite": {
+      "texturePath": "art/beetle.png",
+      "size": [
+       48.0,
+       32.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.2,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.025,
+      "shaded": true,
+      "castShadows": true
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 5,
+      "rows": 1,
+      "fps": 8.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.42,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Bocek",
+      "properties": {
+       "axis": 0,
+       "range": 2.5,
+       "speed": 1.6
+      }
+     }
+    },
+    {
+     "Tag": {
+      "name": "Böcek 2"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.4,
+       5.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "tehlike"
+     ],
+     "Sprite": {
+      "texturePath": "art/beetle.png",
+      "size": [
+       48.0,
+       32.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.2,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.025,
+      "shaded": true,
+      "castShadows": true
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 5,
+      "rows": 1,
+      "fps": 8.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.42,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Bocek",
+      "properties": {
+       "axis": 0,
+       "range": 2.5,
+       "speed": 1.6
+      }
+     }
+    },
+    {
+     "Tag": {
+      "name": "Böcek 3"
+     },
+     "Transform": {
+      "position": [
+       2.0,
+       0.4,
+       3.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "tehlike"
+     ],
+     "Sprite": {
+      "texturePath": "art/beetle.png",
+      "size": [
+       48.0,
+       32.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.2,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.025,
+      "shaded": true,
+      "castShadows": true
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 5,
+      "rows": 1,
+      "fps": 8.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.42,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Bocek",
+      "properties": {
+       "axis": 1,
+       "range": 2.0,
+       "speed": 1.6
+      }
+     }
+    },
+    {
+     "Tag": {
+      "name": "Gölge 1"
+     },
+     "Transform": {
+      "position": [
+       -7.0,
+       0.8,
+       4.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "tehlike"
+     ],
+     "Sprite": {
+      "texturePath": "art/shade.png",
+      "size": [
+       48.0,
+       48.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       0.9
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.028
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 6.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Golge",
+      "properties": {
+       "speed": 2.0,
+       "sight": 6.0
+      }
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Gözler"
+       },
+       "Transform": {
+        "position": [
+         0.05,
+         0.0,
+         0.05
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/shade_eyes.png",
+        "size": [
+         48.0,
+         48.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.028,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    },
+    {
+     "Tag": {
+      "name": "Gölge 2"
+     },
+     "Transform": {
+      "position": [
+       9.0,
+       0.8,
+       2.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Groups": [
+      "tehlike"
+     ],
+     "Sprite": {
+      "texturePath": "art/shade.png",
+      "size": [
+       48.0,
+       48.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       0.9
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.25,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.028
+     },
+     "SpriteAnimation": {
+      "frameCount": 4,
+      "columns": 4,
+      "rows": 1,
+      "fps": 6.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0
+     },
+     "Collider3D": {
+      "shape": "sphere",
+      "radius": 0.5,
+      "isTrigger": true
+     },
+     "Script": {
+      "name": "Golge",
+      "properties": {
+       "speed": 2.0,
+       "sight": 6.0
+      }
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Gözler"
+       },
+       "Transform": {
+        "position": [
+         0.05,
+         0.0,
+         0.05
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       },
+       "Sprite": {
+        "texturePath": "art/shade_eyes.png",
+        "size": [
+         48.0,
+         48.0
+        ],
+        "color": [
+         1.0,
+         1.0,
+         1.0,
+         1.0
+        ],
+        "uvOffset": [
+         0.0,
+         0.0
+        ],
+        "uvSize": [
+         1.0,
+         1.0
+        ],
+        "filter": "nearest",
+        "blend": "add",
+        "unshaded": true
+       },
+       "Sprite3D": {
+        "billboard": "axisY",
+        "pixelSize": 0.028,
+        "alphaMode": "additive"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Kapı"
+   },
+   "Transform": {
+    "position": [
+     4.0,
+     0.0,
+     3.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Collider3D": {
+    "shape": "box",
+    "size": [
+     0.5,
+     1.6,
+     2.0
+    ],
+    "offset": [
+     0.0,
+     0.8,
+     0.0
+    ]
+   },
+   "Script": {
+    "name": "Kapi"
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Kanat"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Children": [
+      {
+       "Tag": {
+        "name": "Tahta"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.75,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.3,
+         1.5,
+         1.96
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.45,
+         0.3,
+         0.18,
+         1.0
+        ],
+        "roughness": 0.85
+       }
+      },
+      {
+       "Tag": {
+        "name": "Demir 1"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.4,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.34,
+         0.12,
+         2.0
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.22,
+         0.22,
+         0.26,
+         1.0
+        ],
+        "metallic": 0.7,
+        "roughness": 0.4
+       }
+      },
+      {
+       "Tag": {
+        "name": "Demir 2"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         1.1,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         0.34,
+         0.12,
+         2.0
+        ]
+       },
+       "MeshRenderer": {
+        "source": "primitive",
+        "primitive": "cube",
+        "color": [
+         0.22,
+         0.22,
+         0.26,
+         1.0
+        ],
+        "metallic": 0.7,
+        "roughness": 0.4
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Çıkış"
+   },
+   "Transform": {
+    "position": [
+     10.0,
+     0.0,
+     5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "cikis"
+   ],
+   "Collider3D": {
+    "shape": "sphere",
+    "radius": 0.7,
+    "isTrigger": true,
+    "offset": [
+     0.0,
+     0.6,
+     0.0
+    ]
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Geçit"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.03,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.4,
+       0.06,
+       1.4
+      ]
+     },
+     "MeshRenderer": {
+      "source": "primitive",
+      "primitive": "cylinder",
+      "color": [
+       0.3,
+       0.85,
+       1.0,
+       1.0
+      ],
+      "emissive": [
+       0.3,
+       0.85,
+       1.0
+      ],
+      "emissiveStrength": 2.0,
+      "castShadows": false
+     }
+    },
+    {
+     "Tag": {
+      "name": "Işıltı"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Light3D": {
+      "type": "point",
+      "color": [
+       0.4,
+       0.85,
+       1.0
+      ],
+      "intensity": 2.0,
+      "range": 4.0,
+      "castShadows": false,
+      "enabled": true
+     }
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Oyuncu"
+   },
+   "Transform": {
+    "position": [
+     -9.0,
+     0.6,
+     -4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "CharacterBody3D": {},
+   "Collider3D": {
+    "shape": "capsule",
+    "radius": 0.3,
+    "height": 1.2,
+    "category": 2
+   },
+   "Script": {
+    "name": "Oyuncu"
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Görsel"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Sprite": {
+      "texturePath": "art/player.png",
+      "size": [
+       48.0,
+       48.0
+      ],
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "uvOffset": [
+       0.0,
+       0.0
+      ],
+      "uvSize": [
+       0.06666666666666667,
+       1.0
+      ],
+      "filter": "nearest"
+     },
+     "Sprite3D": {
+      "billboard": "axisY",
+      "pixelSize": 0.025,
+      "shaded": true,
+      "castShadows": true
+     },
+     "SpriteAnimation": {
+      "frameCount": 15,
+      "columns": 15,
+      "rows": 1,
+      "fps": 10.0,
+      "loop": true,
+      "playing": true,
+      "currentFrame": 0,
+      "clip": "dur",
+      "clips": [
+       {
+        "name": "dur",
+        "frames": [
+         0,
+         1
+        ],
+        "fps": 2.5,
+        "loop": true
+       },
+       {
+        "name": "kos",
+        "frames": [
+         2,
+         3,
+         4,
+         5,
+         6,
+         7
+        ],
+        "fps": 12.0,
+        "loop": true
+       },
+       {
+        "name": "zipla",
+        "frames": [
+         8
+        ],
+        "fps": 1.0,
+        "loop": false
+       },
+       {
+        "name": "dus",
+        "frames": [
+         9
+        ],
+        "fps": 1.0,
+        "loop": false
+       },
+       {
+        "name": "aci",
+        "frames": [
+         12
+        ],
+        "fps": 1.0,
+        "loop": false
+       }
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Fener"
+     },
+     "Transform": {
+      "position": [
+       0.25,
+       0.35,
+       0.25
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "Light3D": {
+      "type": "point",
+      "color": [
+       1.0,
+       0.78,
+       0.48
+      ],
+      "intensity": 1.6,
+      "range": 5.0,
+      "castShadows": true,
+      "shadowIgnoresParent": true,
+      "enabled": true
+     }
+    }
+   ]
+  },
+  {
+   "Tag": {
+    "name": "Gösterge"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "UIRect": {
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "offsetMin": [
+     0.0,
+     0.0
+    ],
+    "offsetMax": [
+     0.0,
+     0.0
+    ],
+    "mouseFilter": "ignore"
+   },
+   "Children": [
+    {
+     "Tag": {
+      "name": "Skor"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UIRect": {
+      "anchorMin": [
+       0.0,
+       1.0
+      ],
+      "anchorMax": [
+       0.0,
+       1.0
+      ],
+      "offsetMin": [
+       24.0,
+       -64.0
+      ],
+      "offsetMax": [
+       420.0,
+       -20.0
+      ],
+      "mouseFilter": "ignore"
+     },
+     "UILabel": {
+      "text": "Kıvılcım: 0 / 6",
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 30.0,
+      "color": [
+       1.0,
+       0.86,
+       0.55,
+       1.0
+      ],
+      "hAlign": "begin",
+      "vAlign": "center",
+      "wrap": false
+     }
+    },
+    {
+     "Tag": {
+      "name": "Can"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UIRect": {
+      "anchorMin": [
+       0.0,
+       1.0
+      ],
+      "anchorMax": [
+       0.0,
+       1.0
+      ],
+      "offsetMin": [
+       24.0,
+       -104.0
+      ],
+      "offsetMax": [
+       420.0,
+       -64.0
+      ],
+      "mouseFilter": "ignore"
+     },
+     "UILabel": {
+      "text": "Can: 3",
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 26.0,
+      "color": [
+       1.0,
+       0.6,
+       0.5,
+       1.0
+      ],
+      "hAlign": "begin",
+      "vAlign": "center",
+      "wrap": false
+     }
+    },
+    {
+     "Tag": {
+      "name": "Mesaj"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UIRect": {
+      "anchorMin": [
+       0.5,
+       0.5
+      ],
+      "anchorMax": [
+       0.5,
+       0.5
+      ],
+      "offsetMin": [
+       -480.0,
+       60.0
+      ],
+      "offsetMax": [
+       480.0,
+       130.0
+      ],
+      "mouseFilter": "ignore"
+     },
+     "UILabel": {
+      "text": "",
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 36.0,
+      "color": [
+       1.0,
+       0.92,
+       0.6,
+       1.0
+      ],
+      "hAlign": "center",
+      "vAlign": "center",
+      "wrap": false
+     }
+    },
+    {
+     "Tag": {
+      "name": "İpucu"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UIRect": {
+      "anchorMin": [
+       0.5,
+       0.0
+      ],
+      "anchorMax": [
+       0.5,
+       0.0
+      ],
+      "offsetMin": [
+       -560.0,
+       16.0
+      ],
+      "offsetMax": [
+       560.0,
+       52.0
+      ],
+      "mouseFilter": "ignore"
+     },
+     "UILabel": {
+      "text": "WASD / oklar: yürü · Boşluk: zıpla · meşaleleri yak, kıvılcımları topla · gölgeler ışığa giremez",
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 20.0,
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       0.75
+      ],
+      "hAlign": "center",
+      "vAlign": "center",
+      "wrap": false
+     }
+    }
+   ]
+  }
+ ],
+ "settings": {
+  "gravity": [
+   0.0,
+   0.0
+  ],
+  "music": "",
+  "musicVolume": 0.5,
+  "environment": {
+   "background": [
+    0.02,
+    0.02,
+    0.035,
+    1.0
+   ]
+  },
+  "environment3D": {
+   "background": "color",
+   "exposure": 1.35,
+   "ambient": {
+    "sky": [
+     0.3,
+     0.3,
+     0.42
+    ],
+    "ground": [
+     0.14,
+     0.12,
+     0.12
+    ]
+   },
+   "fog": {
+    "enabled": true,
+    "color": [
+     0.02,
+     0.02,
+     0.035
+    ],
+    "start": 24.0,
+    "end": 48.0,
+    "density": 0.0
+   },
+   "shadows": {
+    "size": 2048,
+    "distance": 30.0,
+    "bias": 1.0
+   }
+  }
+ }
+}

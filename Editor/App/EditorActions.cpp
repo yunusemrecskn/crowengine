@@ -1,4 +1,5 @@
 #include "Editor/App/EditorActions.h"
+#include "Editor/UI/EditorLang.h"
 #include "nlohmann/json.hpp"
 #include <algorithm>
 
@@ -56,7 +57,7 @@ bool EditorActions::menuItem(const std::string& id, bool selected) {
     const EditorAction* action = find(id);
     if (!action) return false;
     const std::string keys = shortcutText(id);
-    if (!ImGui::MenuItem(action->label().c_str(), keys.empty() ? nullptr : keys.c_str(),
+    if (!ImGui::MenuItem(action->displayLabel(), keys.empty() ? nullptr : keys.c_str(),
                          selected, enabled(*action)))
         return false;
     return run(id);
@@ -68,7 +69,7 @@ std::string EditorActions::formatShortcut(const Shortcut& s) {
     if (s.primary) text += "Ctrl/⌘+";
     if (s.shift) text += "Shift+";
     switch (s.key) {
-    case ImGuiKey_Delete:    text += "Del"; break;
+    case ImGuiKey_Delete:    text += tr("Del"); break;
     case ImGuiKey_Backspace: text += "⌫"; break;
     case ImGuiKey_Comma:     text += ","; break;
     default:                 text += ImGui::GetKeyName(s.key); break;

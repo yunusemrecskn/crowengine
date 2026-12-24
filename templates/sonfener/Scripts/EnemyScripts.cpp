@@ -28,7 +28,7 @@ struct ShadeScript : Script {
     void onCreate() override {
         addToGroup("golge");
         home = globalPosition();
-        eyes = findChild("Gozler");
+        eyes = findChild("Gözler");
         t = Random::range(0.f, 6.f);
     }
 
@@ -43,12 +43,12 @@ struct ShadeScript : Script {
         // Işıktan kaçış: yanan meşale ya da Işık Taşı yakınsa ondan uzaklaş.
         glm::vec2 flee{ 0.f, 0.f };
         for (Entity e : findAllInGroup("isik")) {
-            // Işık nesnenin kendisinde (meşale) ya da "Isik" çocuğunda (Işık Taşı).
+            // Işık nesnenin kendisinde (meşale) ya da "Işık" çocuğunda (Işık Taşı).
             Entity src = e;
             const auto* l = reg().try_get<Light2DComponent>(e.getHandle());
             if (!l)
                 for (const entt::entity c : Hierarchy::children(reg(), e.getHandle()))
-                    if (const auto* tag = reg().try_get<TagComponent>(c); tag && tag->name == "Isik") {
+                    if (const auto* tag = reg().try_get<TagComponent>(c); tag && tag->name == "Işık") {
                         src = Entity{ c, &world() };
                         l = reg().try_get<Light2DComponent>(c);
                     }
@@ -64,7 +64,7 @@ struct ShadeScript : Script {
             setVelocity(Math::normalizedOrZero(flee) * speed * 1.5f);
             moveAndSlide(dt);
         } else if (p.present && !p.dead && glm::distance(p.position, pos) < aggro) {
-            if (agent && !chasing) { agent->followTarget = "Player"; agent->speed = speed; }
+            if (agent && !chasing) { agent->followTarget = "Oyuncu"; agent->speed = speed; }
             chasing = true;
         } else {
             if (agent && chasing) { agent->followTarget.clear(); agent->stop(); }
@@ -109,7 +109,7 @@ struct ShadeScript : Script {
         if (dying > 0.65f) destroy();
     }
 };
-MYENGINE_REGISTER_SCRIPT(ShadeScript, "Shade");
+CROWENGINE_REGISTER_SCRIPT(ShadeScript, "Shade");
 
 struct BeetleScript : Script {
     float speed = 55.f;
@@ -176,4 +176,4 @@ struct BeetleScript : Script {
         playSound("sfx/stomp.wav", 0.7f);
     }
 };
-MYENGINE_REGISTER_SCRIPT(BeetleScript, "Beetle");
+CROWENGINE_REGISTER_SCRIPT(BeetleScript, "Beetle");

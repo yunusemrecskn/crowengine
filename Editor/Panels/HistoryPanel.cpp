@@ -1,4 +1,5 @@
 #include "Editor/Panels/HistoryPanel.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/App/EditorHistory.h"
 #include "Editor/UI/EditorWidgets.h"
 #include <imgui.h>
@@ -16,13 +17,13 @@ int HistoryPanel::draw(const EditorHistory& history, bool* open, bool enabled) {
     const std::size_t count = history.stepCount();
     const std::size_t current = history.currentStep();
     if (count <= 1) {
-        ImGui::TextDisabled("Henüz düzenleme yok.");
-        ImGui::TextDisabled("Sahnede yaptığın her değişiklik burada bir adım olur.");
-    } else {
-        ImGui::TextDisabled(enabled ? "Bir adıma tıkla: sahne o hale döner."
-                                    : "Oyun çalışırken geçmiş yalnız gösterilir.");
+        EditorUI::EmptyState(EditorUI::Icon::Undo, tr("Henüz düzenleme yok"),
+                             tr("Sahnedeki her değişiklik burada bir adım olur;"),
+                             tr("bir adıma tıklayınca sahne o hale döner."));
+        ImGui::End();
+        return -1;
     }
-    ImGui::Separator();
+    if (!enabled) ImGui::TextDisabled(tr("Oyun çalışırken geçmiş yalnız gösterilir."));
     ImGui::BeginChild("##history_steps");
     const bool scroll = current != m_shownStep;
     m_shownStep = current;
@@ -37,11 +38,11 @@ int HistoryPanel::draw(const EditorHistory& history, bool* open, bool enabled) {
             picked = static_cast<int>(i);
         if (undone) ImGui::PopStyleVar();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-            ImGui::SetTooltip(undone ? "Geri alındı — tıkla: yinele" : i == current ? "Sahnenin şimdiki hali"
-                                                                               : "Tıkla: bu adıma geri dön");
+            ImGui::SetTooltip(undone ? tr("Geri alındı — tıkla: yinele") : i == current ? tr("Sahnenin şimdiki hali")
+                                                                               : tr("Tıkla: bu adıma geri dön"));
         char time[32] = "";
         if (step.time) std::strftime(time, sizeof(time), "%H:%M", std::localtime(&step.time));
-        const std::string trailing = history.isSavedStep(i) ? std::string("kayıtlı · ") + time : std::string(time);
+        const std::string trailing = history.isSavedStep(i) ? std::string(tr("kayıtlı · ")) + time : std::string(time);
         EditorUI::RowTrailingText(trailing.c_str());
         if (scroll && i == current) ImGui::SetScrollHereY(1.f);
     }

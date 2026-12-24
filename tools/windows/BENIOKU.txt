@@ -1,14 +1,14 @@
-﻿MyEngine 2D — Windows paketi
+﻿CrowEngine — Windows paketi
 ============================
 
 KURULUM
-  Önerilen: MyEngine2D-<sürüm>-Windows-x64-Setup.exe dosyasını çalıştırın.
+  Önerilen: CrowEngine-<sürüm>-Windows-x64-Setup.exe dosyasını çalıştırın.
   Yönetici izni istemez; Başlat menüsüne (isterseniz masaüstüne) kısayol
   ekler, Ayarlar > Uygulamalar'dan kaldırılabilir.
 
   Kurulumsuz kullanım: zip'e sağ tıklayıp "Tümünü ayıkla" deyin (zip'in
   içinden çalıştırmayın; Windows yalnız exe'yi çıkarır ve DLL'ler bulunamaz),
-  sonra MyEngine2D klasöründeki MyEngine.exe dosyasına çift tıklayın.
+  sonra CrowEngine klasöründeki CrowEngine.exe dosyasına çift tıklayın.
 
   Açılış ekranında bir şablonla yeni proje oluşturun ("Platform oyunu" hazır
   bir örnek oyundur) ya da var olan bir projeyi açın. Gerekli bütün DLL'ler
@@ -20,7 +20,7 @@ KURULUM
   internetten gelen her exe'de bu uyarı çıkar.
 
 PROJELER
-  Projeleriniz Belgeler\MyEngine Projeleri altında durur (oluştururken başka
+  Projeleriniz Belgeler\CrowEngine Projeleri altında durur (oluştururken başka
   bir yer seçebilirsiniz). Bu klasör motorun DEĞİL sizindir: motoru silmek ya
   da güncellemek projelerinize dokunmaz.
 
@@ -39,10 +39,10 @@ GÜNCELLEME
   Yeni sürüm çıktığında editör haber verir. Yeni sürümün Setup.exe'sini
   çalıştırmanız yeterli: kurulu sürümün üstüne kurar (editör açıksa kapatmayı
   önerir). Zip kullanıyorsanız yeni zip'i ayıklayıp eski klasörün yerine
-  koyun. Projeleriniz ve ayarlarınız (%APPDATA%\MyEngine\MyEngine2D) her iki
+  koyun. Projeleriniz ve ayarlarınız (%APPDATA%\CrowEngine\CrowEngine) her iki
   durumda da korunur; kaldırma da onlara dokunmaz.
 
 SORUN GİDERME
-  - Günlükler: %LOCALAPPDATA%\MyEngine\MyEngine2D\Logs\editor.log
+  - Günlükler: %LOCALAPPDATA%\CrowEngine\CrowEngine\Logs\editor.log
   - Pencere açılmıyorsa ekran kartı sürücüsünü güncelleyin (OpenGL 3.3 ya da
     Vulkan gerekir).

@@ -1,7 +1,11 @@
 #include "Core/FileUtil.h"
 #include <atomic>
+#include <cerrno>
+#include <cstdio>
+#include <fcntl.h>
 #include <fstream>
 #include <sstream>
+#include <sys/stat.h>
 
 #if defined(_WIN32)
   #ifndef NOMINMAX
@@ -9,6 +13,10 @@
   #endif
   #define WIN32_LEAN_AND_MEAN
   #include <windows.h>
+  #include <io.h>
+  #include <process.h>
+#else
+  #include <unistd.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -25,39 +33,116 @@ bool readFile(const fs::path& path, std::string& out) {
     return true;
 }
 
-bool writeFileAtomically(const fs::path& path, const std::string& contents, std::string* error) {
+static bool writeImpl(const fs::path& path, const std::string& contents, std::string* error, bool replace) {
+    if (error) error->clear();
     auto fail = [&](const std::string& message) {
         if (error) *error = message;
         return false;
     };
-    // Aynı süreçte eşzamanlı iki yazma aynı geçici adı kullanmasın.
+    // Süreçler arasında da benzersiz; eski dosya veya symlink asla açılmaz.
     static std::atomic<unsigned> sequence{ 0 };
-    const fs::path temporary =
-        path.string() + ".tmp" + std::to_string(sequence.fetch_add(1));
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        if (!out) return fail(path.filename().string() + " yazılamadı");
-        out << contents;
-        out.flush();
-        if (!out) {
-            out.close();
-            std::error_code ignored;
-            fs::remove(temporary, ignored);
-            return fail(path.filename().string() + " tamamlanamadı (disk dolu olabilir)");
-        }
+    fs::path temporary;
+    int fd = -1;
+    for (int attempt = 0; attempt < 64; ++attempt) {
+        temporary = path;
+#if defined(_WIN32)
+        temporary += ".tmp" + std::to_string(_getpid()) + "-" + std::to_string(sequence.fetch_add(1));
+        fd = _wopen(temporary.c_str(), _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
+#else
+        temporary += ".tmp" + std::to_string(getpid()) + "-" + std::to_string(sequence.fetch_add(1));
+        fd = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+#endif
+        if (fd >= 0 || errno != EEXIST) break;
+    }
+    if (fd < 0) return fail(path.filename().u8string() + " yazılamadı");
+#if defined(_WIN32)
+    FILE* out = _fdopen(fd, "wb");
+#else
+    FILE* out = fdopen(fd, "wb");
+#endif
+    const auto removeTemporary = [&] { std::error_code ignored; fs::remove(temporary, ignored); };
+    if (!out) {
+#if defined(_WIN32)
+        _close(fd);
+#else
+        ::close(fd);
+#endif
+        removeTemporary();
+        return fail(path.filename().u8string() + " yazılamadı");
+    }
+    bool ok = std::fwrite(contents.data(), 1, contents.size(), out) == contents.size();
+    if (std::fflush(out) != 0) ok = false;
+#if defined(_WIN32)
+    if (ok && _commit(fd) != 0) ok = false;
+#else
+    // Atomik değiştirme yeni inode oluşturur. Özel erişim izinlerini
+    // genişletme, çalıştırılabilir bir metnin çalıştırma iznini düşürme.
+    struct stat old{};
+    if (ok && replace && ::lstat(path.c_str(), &old) == 0 && S_ISREG(old.st_mode) &&
+        ::fchmod(fd, old.st_mode & 0777) != 0) ok = false;
+    if (ok && fsync(fd) != 0) ok = false;
+#endif
+    if (std::fclose(out) != 0) ok = false;
+    if (!ok) {
+        removeTemporary();
+        return fail(path.filename().u8string() + " tamamlanamadı (disk dolu olabilir)");
+    }
+    if (!replace) {
+#if defined(_WIN32)
+        const bool created = MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH) != 0;
+#elif defined(__APPLE__)
+        const bool created = ::renamex_np(temporary.c_str(), path.c_str(), RENAME_EXCL) == 0;
+#else
+        const bool created = ::link(temporary.c_str(), path.c_str()) == 0;
+        if (created) removeTemporary();
+#endif
+        if (created) return true;
+        removeTemporary();
+        return fail(path.filename().u8string() + " oluşturulamadı");
     }
     if (!replaceFile(temporary, path)) {
+#if defined(_WIN32)
+        const DWORD replaceError = GetLastError();
+#endif
         std::error_code ignored;
         fs::remove(temporary, ignored);
-        return fail(path.filename().string() + " yerine konamadı");
+#if defined(_WIN32)
+        return fail(path.filename().u8string() + " yerine konamadı (Windows " + std::to_string(replaceError) + ")");
+#else
+        return fail(path.filename().u8string() + " yerine konamadı");
+#endif
     }
     return true;
 }
 
+bool writeFileAtomically(const fs::path& path, const std::string& contents, std::string* error) {
+    return writeImpl(path, contents, error, true);
+}
+
+bool createFileAtomically(const fs::path& path, const std::string& contents, std::string* error) {
+    return writeImpl(path, contents, error, false);
+}
+
 bool replaceFile(const fs::path& from, const fs::path& to) {
 #if defined(_WIN32)
-    return MoveFileExW(from.wstring().c_str(), to.wstring().c_str(),
-                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    // A concurrent replacement or virus scanner can briefly hold the target
+    // without FILE_SHARE_DELETE. Retrying the atomic rename preserves the old
+    // file; deleting the destination first would lose that guarantee.
+    const ULONGLONG started = GetTickCount64();
+    for (;;) {
+        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return true;
+        const DWORD failure = GetLastError();
+        const DWORD attributes = GetFileAttributesW(to.c_str());
+        const bool permanentTarget = attributes != INVALID_FILE_ATTRIBUTES &&
+            (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY));
+        if (permanentTarget || (failure != ERROR_SHARING_VIOLATION && failure != ERROR_LOCK_VIOLATION &&
+                                failure != ERROR_ACCESS_DENIED) || GetTickCount64() - started >= 1000) {
+            SetLastError(failure);
+            return false;
+        }
+        Sleep(5);
+    }
 #else
     std::error_code ec;
     fs::rename(from, to, ec);

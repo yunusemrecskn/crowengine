@@ -1,9 +1,11 @@
 #pragma once
 #include <array>
+#include <filesystem>
 #include <string>
 #include <vector>
 #include "Audio/AudioMix.h"
 #include "Core/ScreenFit.h"
+#include "RHI/RenderCaps.h"
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  ProjectSettings — Oyun projesinin ayarları (proje kökündeki project.json)
@@ -16,7 +18,8 @@
 //        "game": {                      // dışa aktarılan oyunun ayarları
 //          "title": "Uzay Macerası", "width": 1280, "height": 720,
 //          "fullscreen": false, "version": "1.0.0",
-//          "bundleId": "com.myengine.uzay-macerasi", "icon": "ikon.png",
+//          "bundleId": "com.crowengine.uzay-macerasi", "icon": "ikon.png",
+//          "renderer": { "macos": "metal", "windows": "vulkan" },          // ya da tek dizge: "auto"
 //          "stretch": "viewport", "aspect": "keep", "integerScale": true   // yalnız varsayılan dışıysa
 //        },
 //        "audio": {                     // ses veri yolları (yalnız varsayılandan farklılar)
@@ -28,6 +31,33 @@
 //  sürümde açılıp kaydedilince kaybolmaz. Yollar proje köküne göredir.
 // ══════════════════════════════════════════════════════════════════════════════
 
+// Oyunun grafik API'si, platform başına: "auto" (o platformda açılabilen en
+// hızlısı; RHI::platformBackends), "metal", "opengl", "vulkan". project.json'da
+// bütün platformlar aynıysa tek dizge yazılır (eski biçim), değilse
+// {"macos": …, "windows": …}. Eski tek dizge her platforma uygulanır; o
+// platformda olmayan API (Windows'ta "metal") "auto" olur. Eski sürümlerin
+// yazdığı "linux" anahtarı yok sayılır (Linux desteklenmiyor).
+struct PlatformRenderers {
+    std::string macos = "auto", windows = "auto";
+
+    std::string& operator[](RenderPlatform platform) {
+        return platform == RenderPlatform::MacOS ? macos : windows;
+    }
+    const std::string& operator[](RenderPlatform platform) const {
+        return platform == RenderPlatform::MacOS ? macos : windows;
+    }
+    // Hepsine aynı seçimi uygular (geçersiz olan platformda "auto").
+    void setAll(const std::string& choice) {
+        for (RenderPlatform p : { RenderPlatform::MacOS, RenderPlatform::Windows })
+            (*this)[p] = RHI::normalizedRendererChoice(p, choice);
+    }
+    bool uniform() const { return macos == windows; }
+    bool operator==(const PlatformRenderers& o) const {
+        return macos == o.macos && windows == o.windows;
+    }
+    bool operator!=(const PlatformRenderers& o) const { return !(*this == o); }
+};
+
 // Dışa aktarılan oyunun kimliği ve penceresi.
 struct GameSettings {
     std::string title;                 // pencere başlığı (boşsa proje adı)
@@ -35,12 +65,17 @@ struct GameSettings {
     int         height = 720;
     bool        fullscreen = false;
     std::string version  = "1.0.0";    // oyunun sürümü (macOS Info.plist)
-    std::string bundleId;              // com.myengine.<ad> (boşsa addan türetilir)
+    std::string bundleId;              // com.crowengine.<ad> (boşsa addan türetilir)
     std::string icon;                  // proje içi PNG (boşsa motorun ikonu)
     std::string language = "auto";     // çeviri dili: "auto" (sistem dili), "tr", "en"...
-    // Çizim arka ucu: "auto" (platformun en iyisi), "metal", "opengl", "vulkan".
-    // Oyunun çalıştığı makinede yoksa ya da açılamazsa diğerleri denenir.
-    std::string renderer = "auto";
+    // Çizim arka ucu, platform başına (yukarıda). Oyunun çalıştığı makinede
+    // seçilen açılamazsa o platformun diğer API'leri denenir.
+    PlatformRenderers renderers;
+    // Bu derlemenin platformu için seçim ("Ayrı pencerede oyna").
+    const std::string& renderer() const { return renderers[RHI::hostPlatform()]; }
+    // Dışa aktarma hedefleri ("macos", "windows"); boşsa bu bilgisayarın platformu.
+    // project.json'da "exportTargets" (yalnız seçildiyse yazılır).
+    std::vector<RenderPlatform> exportTargets;
     // Ekran ölçekleme (C1.6; Core/ScreenFit.h). width × height taban çözünürlüktür.
     StretchMode   stretch = StretchMode::Disabled;
     StretchAspect aspect = StretchAspect::Keep;
@@ -117,8 +152,16 @@ bool load(const std::string& projectRoot, ProjectInfo& info);
 bool save(const std::string& projectRoot, const ProjectInfo& info,
           std::string* error = nullptr);
 
+// Projenin motora ait klasörü (derleme çıktısı, kayıtlar, yedekler) eski adla
+// (.myengine, MyEngine 2D dönemi) duruyorsa .crowengine olarak yeniden
+// adlandırır. Yeni klasör zaten varsa ya da eskisi yoksa bir şey yapmaz.
+// Editör proje açarken, oyun çalıştırıcısı proje klasöründen başlarken çağırır.
+// Yol olarak alır: Windows'ta std::string'in kodlaması (ANSI/UTF-8) çağırana
+// göre değişir ve Türkçe karakterli yollarda eski klasör bulunamıyordu.
+void adoptLegacyStateFolder(const std::filesystem::path& projectRoot);
+
 // Proje açılmadan önce: eski biçimli project.json'u yedekleyip
-// (.myengine/yedek/) bu sürümün biçimine taşır ve engineVersion'ı günceller.
+// (.crowengine/yedek/) bu sürümün biçimine taşır ve engineVersion'ı günceller.
 enum class OpenResult { Ok, Upgraded, NewerFormat, Invalid };
 OpenResult prepareForOpen(const std::string& projectRoot, std::string& message);
 

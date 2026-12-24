@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Markdown → Word (.docx), yalnız standart kütüphaneyle (D: bitirme belgesi).
 
-    python3 tools/md_to_docx.py docs/BITIRME.md docs/BITIRME.docx
+    python3 tools/md_to_docx.py docs/rapor/BITIRME.md docs/rapor/BITIRME.docx
     python3 tools/md_to_docx.py --no-cover girdi.md cikti.docx   # kapaksız (önizleme)
 
 Belgenin kullandığı Markdown alt kümesini çevirir: başlıklar (#, ##, ###),
@@ -35,7 +35,7 @@ TEXT_W = PAGE_W - 2 * MARGIN
 
 COVER = {
     "subtitle": "Bitirme Projesi — Özellikler ve Mekanizmalar",
-    "lines": ["Sürüm 5.1.0", "Hazırlayan: ……………………………", "Danışman: ……………………………",
+    "lines": ["Sürüm 5.2.0", "Hazırlayan: ……………………………", "Danışman: ……………………………",
               "Bölüm / Üniversite: ……………………………"],
     "image": "docs/img/sonfener_mabet.jpg",
 }

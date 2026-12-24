@@ -1,4 +1,6 @@
 #include "Editor/Content/ScriptTemplates.h"
+#include "Editor/Content/AssetTypes.h"
+#include "Core/FileUtil.h"
 #include <cctype>
 #include <fstream>
 #include <regex>
@@ -99,7 +101,7 @@ std::string source(const std::string& cls, const std::string& name) {
          "};\n"
          "\n"
          "// Bu satır script'i motora tanıtır (ikinci değer Inspector'daki ad).\n"
-         "MYENGINE_REGISTER_SCRIPT(" << cls << ", \"" << name << "\");\n";
+         "CROWENGINE_REGISTER_SCRIPT(" << cls << ", \"" << name << "\");\n";
     return o.str();
 }
 
@@ -108,7 +110,7 @@ fs::path create(const fs::path& projectRoot, const std::string& name, std::strin
     std::error_code ec;
     const fs::path dir = projectRoot / "Scripts";
     fs::create_directories(dir, ec);
-    if (ec) {
+    if (ec || !fs::is_directory(fs::symlink_status(dir, ec))) {
         error = "Scripts klasörü oluşturulamadı: " + ec.message();
         return {};
     }
@@ -118,10 +120,8 @@ fs::path create(const fs::path& projectRoot, const std::string& name, std::strin
         if (i > 1) cls = registryName(base) + std::to_string(i) + "Script";
         const std::string reg = registryName(cls);
         const fs::path file = dir / (cls + ".cpp");
-        if (fs::exists(file, ec) || !findSource(projectRoot, reg).empty()) continue;
-        std::ofstream out(file, std::ios::binary);
-        out << source(cls, reg);
-        if (!out) {
+        if (fs::symlink_status(file, ec).type() != fs::file_type::not_found || !findSource(projectRoot, reg).empty()) continue;
+        if (!FileUtil::createFileAtomically(file, source(cls, reg))) {
             error = "Dosya yazılamadı: " + file.u8string();
             return {};
         }
@@ -136,18 +136,19 @@ fs::path findSource(const fs::path& projectRoot, const std::string& name) {
     if (name.empty()) return {};
     std::error_code ec;
     const fs::path dir = projectRoot / "Scripts";
-    if (!fs::is_directory(dir, ec)) return {};
+    if (!fs::is_directory(fs::symlink_status(dir, ec))) return {};
     std::string escaped;
     for (char c : name) {
         if (std::string("\\^$.|?*+()[]{}").find(c) != std::string::npos) escaped += '\\';
         escaped += c;
     }
-    const std::regex pattern("MYENGINE_REGISTER_SCRIPT\\s*\\(\\s*[A-Za-z_]\\w*\\s*,\\s*\"" + escaped + "\"\\s*\\)");
+    const std::regex pattern("CROWENGINE_REGISTER_SCRIPT\\s*\\(\\s*[A-Za-z_]\\w*\\s*,\\s*\"" + escaped + "\"\\s*\\)");
     for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
          !ec && it != end; it.increment(ec)) {
         const fs::path p = it->path();
-        const std::string ext = p.extension().string();
-        if (!it->is_regular_file(ec) || (ext != ".cpp" && ext != ".cc" && ext != ".cxx")) continue;
+        std::error_code typeEc;
+        if (!fs::is_regular_file(it->symlink_status(typeEc)) || !AssetTypes::isScriptSource(AssetTypes::lowerExtension(p)) ||
+            !AssetTypes::inScripts(p.lexically_relative(projectRoot))) continue;
         std::ifstream in(p, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         if (std::regex_search(text, pattern)) return p;

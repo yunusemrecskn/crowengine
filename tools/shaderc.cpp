@@ -1,11 +1,11 @@
 // ══════════════════════════════════════════════════════════════════════════════
-//  MyEngineShaderc — .shader dosyasını derleyip denetler
+//  CrowEngineShaderc — .shader dosyasını derleyip denetler
 //
-//      MyEngineShaderc dosya.shader            hata yoksa parametreleri listeler
-//      MyEngineShaderc dosya.shader --glsl450  üretilen GLSL 450 (Vulkan) metni
-//      MyEngineShaderc dosya.shader --glsl330  OpenGL için çevrilmiş metin
-//      MyEngineShaderc dosya.shader --msl      Metal için çevrilmiş metin
-//      MyEngineShaderc dosya.shader --spirv x  SPIR-V ikilisini x dosyasına yazar
+//      CrowEngineShaderc dosya.shader            hata yoksa parametreleri listeler
+//      CrowEngineShaderc dosya.shader --glsl450  üretilen GLSL 450 (Vulkan) metni
+//      CrowEngineShaderc dosya.shader --glsl330  OpenGL için çevrilmiş metin
+//      CrowEngineShaderc dosya.shader --msl      Metal için çevrilmiş metin
+//      CrowEngineShaderc dosya.shader --spirv x  SPIR-V ikilisini x dosyasına yazar
 //  Sona --vertex (quad) ya da --vertex-mesh eklenirse vertex() köşe aşaması yazılır.
 //
 //  Çıkış kodu: 0 = derlendi, 1 = hata (satır numarasıyla yazılır).

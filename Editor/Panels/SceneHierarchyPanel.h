@@ -17,8 +17,9 @@ class Selection;
 //    bir satırın üstüne sürüklemek onu çocuğu yapar; satırın üst/alt
 //    kenarına bırakmak kardeş olarak sıralar; boş alana bırakmak köke taşır.
 //    Nesne dünyada yerinde kalır.
-//  • Arama (düz liste), tür ikonları, grup rozetleri
-//  • "+" düğmesi ve boş alana sağ tık: hazır nesneler (EntityTemplates);
+//  • Başlıkta arama (düz liste) ve "+"; tür ikonları, grup rozetleri,
+//    girinti çizgileri, dönen oklar, satırdan satıra kayan seçim vurgusu
+//  • Başlıktaki "+" ve boş alana sağ tık: hazır nesneler (EntityTemplates);
 //    yeni nesne sahnede görünen alanın ortasında (spawnPosition) oluşur
 //  • Çift tık ya da F2: yerinde yeniden adlandırma
 //  • Ctrl/⌘ + tık seçime ekler/çıkarır, Shift + tık aralık seçer (C2.1); sil
@@ -38,6 +39,12 @@ public:
 
     // Yeni nesnelerin oluşacağı dünya konumu (editör kamerasının merkezi).
     glm::vec2 spawnPosition{ 0.f, 0.f };
+    // 3D nesnelerin yeri (3D görünümün baktığı zemin noktası) ve görünüm 3D mi.
+    glm::vec3 spawnPosition3D{ 0.f, 0.f, 0.f };
+    bool      view3D = false;
+    // Seçilen hazır nesne görünümle uyuşmuyorsa (2D görünümde 3D nesne) editör
+    // görünümü değiştirir.
+    std::function<void(bool view3D)> onViewNeeded;
     // Prefab örneğinin kaynağını düzenlemek için açar (proje köküne göreli yol).
     std::function<void(const std::string&)> onOpenPrefab;
 
@@ -51,11 +58,13 @@ private:
     std::unordered_set<std::uint32_t> m_duplicateNames;
     int m_duplicateScanFrame = -1000;
     entt::entity m_renaming = entt::null;
-    char         m_renameBuf[128] = "";
+    char         m_renameBuf[256] = "";
     bool         m_focusRename = false;
     bool         m_renamed = false;            // bu karede ad değişti
     entt::entity m_lastSelected = entt::null;  // seçim değişince ataları aç
     // Shift + tık aralığı: son tıklanan ve geçen karenin görünen satır sırası.
     entt::entity m_anchor = entt::null;
     std::vector<entt::entity> m_order, m_prevOrder;
+    // Kayan seçim vurgusunun son yeri (seçim görünmez olunca orada söner).
+    float m_selGlideY = 0.f, m_selGlideH = 0.f;
 };

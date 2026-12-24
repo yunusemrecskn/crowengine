@@ -14,7 +14,7 @@
 //      AudioEngine::setMusicVolume(Settings::getFloat("muzik", 0.8f));
 //
 //  Dosya kayıt klasöründeki player.settings.json'dır (GameData::saveDirectory:
-//  oyunda kullanıcı klasörü, editörde projenin .myengine/saves klasörü).
+//  oyunda kullanıcı klasörü, editörde projenin .crowengine/saves klasörü).
 //  Değişiklikler kare sonunda toplu yazılır (kaydırıcı sürüklenirken her kare
 //  diske gitmez); kapanışta da yazılır.
 // ══════════════════════════════════════════════════════════════════════════════
@@ -33,7 +33,8 @@ public:
     static void erase(const std::string& key);
     static std::vector<std::string> keys();
 
-    // Bekleyen değişiklikleri hemen yazar (uygulama her kare sonunda çağırır).
+    // Bekleyen değişiklikleri hemen yazar (uygulama en fazla yarım saniyede bir
+    // ve kapanışta çağırır).
     static void flush();
     // Ayar dosyası (kayıt klasörü ayarlı değilse boş: değerler yalnız bellekte).
     static std::filesystem::path file();

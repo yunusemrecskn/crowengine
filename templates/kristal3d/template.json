@@ -1,0 +1,8 @@
+{
+  "name": "Kristal Vadisi (3D örnek)",
+  "description": "Üçüncü şahıs 3D örnek oyun: kameraya göre yürüyen ve zıplayan karakter, merdiven, rampa, asansör, itilebilen sandıklar ve toplar (3D fizik), toplanan kristaller ve skor göstergesi. 3D sahne, ışık, gölge, sis ve script API'sinin örneği.",
+  "icon": "cube",
+  "order": 3,
+  "sample": true,
+  "kind": "3D"
+}

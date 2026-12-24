@@ -3,7 +3,7 @@
 //  Fuzz hedefleri (C5.2) — güvenilmeyen içerik okuyucuları
 //
 //  Her hedef libFuzzer'ın standart giriş noktasını tanımlar; böylece aynı dosya
-//  clang -fsanitize=fuzzer ile (MYENGINE_LIBFUZZER=ON) ya da her derleyicide
+//  clang -fsanitize=fuzzer ile (CROWENGINE_LIBFUZZER=ON) ya da her derleyicide
 //  çalışan tests/fuzz/FuzzDriver.cpp mutasyon sürücüsüyle derlenir.
 //  Hedef çökmemeli, takılmamalı, istisna sızdırmamalı; bozuk girdiyi reddetmeli.
 // ══════════════════════════════════════════════════════════════════════════════

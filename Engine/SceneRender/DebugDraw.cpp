@@ -5,6 +5,9 @@
 #include "Scene/Hierarchy.h"
 
 #include <algorithm>
+#include "Scene/Transform3D.h"
+#include "RHI/RHI3D.h"
+#include <glm/gtc/constants.hpp>
 #include <cmath>
 #include <vector>
 
@@ -240,3 +243,136 @@ void DebugDraw::drawPhysics(entt::registry& reg, bool drawVelocities) {
         }
     }
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+//  3D ÇARPIŞTIRICILAR
+// ══════════════════════════════════════════════════════════════════════════
+namespace {
+struct Wire3D {
+    std::vector<LineVertex3D>& out;
+    glm::mat4 frame;   // gövdenin dünya konumu ve dönüşü (ölçeksiz)
+    std::uint32_t color;
+    void line(const glm::vec3& a, const glm::vec3& b) {
+        out.push_back({ glm::vec3(frame * glm::vec4(a, 1.f)), color });
+        out.push_back({ glm::vec3(frame * glm::vec4(b, 1.f)), color });
+    }
+    // c merkezli, u-v düzleminde yay (a0..a1 radyan).
+    void arc(const glm::vec3& c, const glm::vec3& u, const glm::vec3& v, float r, float a0, float a1, int segments) {
+        for (int i = 0; i < segments; ++i) {
+            const float t0 = a0 + (a1 - a0) * static_cast<float>(i) / segments;
+            const float t1 = a0 + (a1 - a0) * static_cast<float>(i + 1) / segments;
+            line(c + (u * std::cos(t0) + v * std::sin(t0)) * r, c + (u * std::cos(t1) + v * std::sin(t1)) * r);
+        }
+    }
+    void circle(const glm::vec3& c, const glm::vec3& u, const glm::vec3& v, float r) {
+        arc(c, u, v, r, 0.f, glm::two_pi<float>(), 32);
+    }
+};
+
+constexpr glm::vec3 kX(1.f, 0.f, 0.f), kY(0.f, 1.f, 0.f), kZ(0.f, 0.f, 1.f);
+
+void wireShape(Wire3D& w, const Collider3DComponent& c, const glm::vec3& scale) {
+    using S = Collider3DComponent::Shape;
+    const glm::vec3 s = glm::max(glm::abs(scale), glm::vec3(1e-4f));
+    const glm::vec3 o = c.offset * scale;
+    switch (c.shape) {
+    case S::Box: {
+        const glm::vec3 h = glm::max(c.size * s * 0.5f, glm::vec3(0.005f));
+        glm::vec3 p[8];
+        for (int i = 0; i < 8; ++i)
+            p[i] = o + glm::vec3((i & 1) ? h.x : -h.x, (i & 2) ? h.y : -h.y, (i & 4) ? h.z : -h.z);
+        const int edges[12][2] = { { 0, 1 }, { 2, 3 }, { 4, 5 }, { 6, 7 }, { 0, 2 }, { 1, 3 },
+                                   { 4, 6 }, { 5, 7 }, { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 } };
+        for (const auto& e : edges) w.line(p[e[0]], p[e[1]]);
+        break;
+    }
+    case S::Sphere: {
+        const float r = std::max(c.radius * std::max(s.x, std::max(s.y, s.z)), 0.005f);
+        w.circle(o, kX, kZ, r);
+        w.circle(o, kX, kY, r);
+        w.circle(o, kZ, kY, r);
+        break;
+    }
+    case S::Capsule: {
+        const float r = std::max(c.radius * std::max(s.x, s.z), 0.005f);
+        const float half = std::max(c.height * s.y * 0.5f - r, 0.f);
+        const glm::vec3 top = o + kY * half, bottom = o - kY * half;
+        w.circle(top, kX, kZ, r);
+        w.circle(bottom, kX, kZ, r);
+        for (const glm::vec3& side : { kX, -kX, kZ, -kZ }) w.line(top + side * r, bottom + side * r);
+        const float pi = glm::pi<float>();
+        w.arc(top, kX, kY, r, 0.f, pi, 16);
+        w.arc(top, kZ, kY, r, 0.f, pi, 16);
+        w.arc(bottom, kX, kY, r, pi, 2.f * pi, 16);
+        w.arc(bottom, kZ, kY, r, pi, 2.f * pi, 16);
+        break;
+    }
+    case S::Cylinder: {
+        const float r = std::max(c.radius * std::max(s.x, s.z), 0.005f);
+        const float half = std::max(c.height * s.y * 0.5f, 0.005f);
+        const glm::vec3 top = o + kY * half, bottom = o - kY * half;
+        w.circle(top, kX, kZ, r);
+        w.circle(bottom, kX, kZ, r);
+        for (const glm::vec3& side : { kX, -kX, kZ, -kZ }) w.line(top + side * r, bottom + side * r);
+        break;
+    }
+    case S::ConvexHull:
+    case S::Mesh:
+        break;
+    }
+}
+
+// Çarpıştırıcının ait olduğu gövde: kendisi ya da gövdeli ilk ata (bileşik parça).
+const RigidBody3DComponent* owningBody(const entt::registry& reg, entt::entity e) {
+    for (entt::entity x = e; x != entt::null && reg.valid(x); x = Hierarchy::parent(reg, x))
+        if (const auto* rb = reg.try_get<RigidBody3DComponent>(x)) return rb;
+    return nullptr;
+}
+}  // namespace
+
+void DebugDraw::colliders3D(const entt::registry& reg, std::vector<LineVertex3D>& out,
+                            const std::vector<entt::entity>* only, float alpha) {
+    auto color = [alpha](const glm::vec4& c) { return packRGBA8({ c.r, c.g, c.b, c.a * alpha }); };
+    auto wanted = [&](entt::entity e) {
+        if (reg.all_of<DisabledTag>(e)) return false;
+        return !only || std::find(only->begin(), only->end(), e) != only->end();
+    };
+    // Dünya matrisi = konum · dönüş · ölçek: eksen boyları ölçek, birim eksenler dönüş.
+    auto frameOf = [&](entt::entity e, glm::vec3& scale) {
+        const glm::mat4 world = Transform3D::world(reg, e);
+        glm::mat4 frame(1.f);
+        for (int i = 0; i < 3; ++i) {
+            const glm::vec3 axis(world[i]);
+            scale[i] = glm::length(axis);
+            frame[i] = glm::vec4(axis / std::max(scale[i], 1e-8f), 0.f);
+        }
+        if (glm::determinant(glm::mat3(world)) < 0.f) {   // aynalanmış nesne
+            scale.x = -scale.x;
+            frame[0] = -frame[0];
+        }
+        frame[3] = world[3];
+        return frame;
+    };
+    reg.view<Collider3DComponent>().each([&](entt::entity e, const Collider3DComponent& c) {
+        if (!wanted(e)) return;
+        glm::vec4 col = kStatic;
+        if (c.isTrigger) col = kSensor;
+        else if (reg.all_of<CharacterBody3DComponent>(e)) col = kDynamic;
+        else if (const RigidBody3DComponent* rb = owningBody(reg, e))
+            col = rb->type == RigidBody3DComponent::BodyType::Static ? kStatic : kDynamic;
+        glm::vec3 scale;
+        Wire3D w{ out, frameOf(e, scale), color(col) };
+        wireShape(w, c, scale);
+    });
+    reg.view<CharacterBody3DComponent>().each([&](entt::entity e, const CharacterBody3DComponent&) {
+        if (!wanted(e) || reg.all_of<Collider3DComponent>(e)) return;
+        Collider3DComponent capsule;   // varsayılan karakter şekli (PhysicsWorld3D ile aynı)
+        capsule.shape = Collider3DComponent::Shape::Capsule;
+        capsule.radius = 0.5f;
+        capsule.height = 2.f;
+        glm::vec3 scale;
+        Wire3D w{ out, frameOf(e, scale), color(kDynamic) };
+        wireShape(w, capsule, scale);
+    });
+}
+

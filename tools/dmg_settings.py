@@ -1,8 +1,8 @@
 # dmgbuild ayarları: macOS kurulum görüntüsü (tools/package_mac.sh kullanır).
-# Pencerede solda MyEngine.app, sağda Uygulamalar kısayolu, aralarında ok
+# Pencerede solda CrowEngine.app, sağda Uygulamalar kısayolu, aralarında ok
 # (arka plan: tools/make_dmg_background.cpp; konumlar onunla aynı).
 #
-#   dmgbuild -s tools/dmg_settings.py -D app=<MyEngine.app> \
+#   dmgbuild -s tools/dmg_settings.py -D app=<CrowEngine.app> \
 #            -D background=<arka.tiff> -D icon=<AppIcon.icns> "<birim adı>" <çıktı.dmg>
 import os.path
 
@@ -32,4 +32,6 @@ icon_locations = {
     app_name: (160, 205),
     "Uygulamalar": (480, 205),
 }
-hide_extensions = [app_name]
+# Finder'ın uygulama klasörüne com.apple.FinderInfo yazması, imzalanmış
+# bundle'ı bozuyor. Yerleşim yalnız DMG'nin .DS_Store dosyasında tutulmalı.
+hide_extensions = []

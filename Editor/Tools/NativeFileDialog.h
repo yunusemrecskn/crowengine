@@ -4,10 +4,9 @@
 #include <optional>
 #include <string>
 
-// Küçük, bağımlılıksız yerel dosya seçici. macOS ve Windows'ta sistemin
-// kendi panelini kullanır; desteklenmeyen platformlarda nullopt döner ve
-// çağıran uygulama metin-yolu yedeğini gösterebilir. Silme de sistemin
-// Çöp Sepeti'ne gider (geri alınabilir).
+// Küçük, bağımlılıksız yerel dosya seçici: macOS ve Windows'ta sistemin
+// kendi paneli (kullanıcı vazgeçerse nullopt). Silme de sistemin Çöp
+// Sepeti'ne gider (geri alınabilir).
 namespace NativeFileDialog {
 
 std::optional<std::filesystem::path> chooseFolder(

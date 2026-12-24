@@ -13,6 +13,7 @@
 #include "SceneRender/TilemapRenderer.h"
 #include "Renderer/QuadMath.h"
 #include "RHI/RHITypes.h"
+#include "RHI/SpriteStreams.h"
 #include "Scene/Import/TiledImporter.h"
 #include "Scene/Autotile.h"
 #include "Systems/ParticleSystem.h"
@@ -20,6 +21,7 @@
 #include "Physics/PhysicsWorld.h"
 #include "Renderer/Font.h"
 #include "Renderer/RichText.h"
+#include "Systems/UISystem.h"
 #include "Scene/Hierarchy.h"
 #include "Core/Utf8.h"
 #include "Core/JobSystem.h"
@@ -28,6 +30,7 @@
 #include "Renderer/Geometry2D.h"
 #include "SceneRender/Parallax.h"
 #include "Renderer/ShaderCompiler.h"
+#include "Renderer/ShaderPackage.h"
 #include "Renderer/ShaderLibrary.h"
 #include "Core/Localization.h"
 #include "Systems/GPUParticles.h"
@@ -71,13 +74,27 @@ int main(int argc, char** argv) {
     Runtime::useDefaultSystems();   // sahneler uygulamadaki sistem sırasıyla çalışır
     const TestHarness::Init harness("v3 cekirdek");
 
+    // Backend precedence and invalid values must not silently change the selected API.
+    {
+        auto pick = RHI::selectBackend("opengl", "metal", "vulkan");
+        CHECK(pick.backend == RenderBackend::Vulkan && pick.source == "--rhi", "CLI wins over environment and preference");
+        pick = RHI::selectBackend("vulkan", "opengl", "");
+        CHECK(pick.backend == RenderBackend::OpenGL && pick.source == "CROWENGINE_RHI", "environment wins over preference");
+        pick = RHI::selectBackend("metal", "", "");
+        CHECK(pick.backend == RenderBackend::Metal, "saved manual selection");
+        CHECK(RHI::selectBackend("vulkan", "metal", "auto").backend == RHI::defaultBackend(), "explicit auto overrides lower-priority choices");
+        CHECK(!RHI::selectBackend("opengl", "", "invalid").error.empty(), "invalid CLI rejected");
+        CHECK(!RHI::selectBackend("opengl", "invalid", "").error.empty(), "invalid environment rejected");
+        CHECK(RHI::selectBackend("opengl", "invalid", "metal").error.empty(), "overridden environment does not poison CLI");
+    }
+
     // ── C5.5: çökme işleyicisi ──────────────────────────────────────────
     printf("\n[C5.5] Cokme isleyicisi\n");
     if (CrashHandler::installed()) {   // sanitizer'lı derlemede kurulmaz (ASan raporlar)
         const std::string exe = PlatformPaths::executablePath().u8string();
         for (const char* kind : { "segv", "abort", "throw" }) {
             const std::filesystem::path report =
-                std::filesystem::temp_directory_path() / (std::string("myengine_crash_") + kind + ".log");
+                std::filesystem::temp_directory_path() / (std::string("crowengine_crash_") + kind + ".log");
             std::error_code ec;
             std::filesystem::remove(report, ec);
             std::string out;
@@ -356,6 +373,23 @@ int main(int argc, char** argv) {
         CHECK(ParticleSystem::aliveCount(a.getRegistry()) == 20, "20 parcacik doldu");
         for (int i = 0; i < 60; i++) ParticleSystem::update(a, 0.05f);
         CHECK(countEntities(a) == before, "havuz bosalinca FX kendini yok eder");
+
+        // Olen parcacik siradakileri karistirmaz (yari saydamda cizim sirasi titremesin).
+        Entity o = a.createEntity("Sira");
+        auto& order = o.addComponent<ParticleEmitterComponent>();
+        order.emitting = false;
+        order.gravity = 0.f;
+        const float lifes[5] = { 0.05f, 1.f, 0.05f, 1.f, 1.f };
+        for (int i = 0; i < 5; ++i) {
+            ParticleEmitterComponent::Particle p;
+            p.pos = { static_cast<float>(i), 0.f };
+            p.vel = { 0.f, 0.f };
+            p.life = p.maxLife = lifes[i];
+            order.pool.push_back(p);
+        }
+        ParticleSystem::update(a, 0.1f);
+        CHECK(order.pool.size() == 3 && order.pool[0].pos.x == 1.f && order.pool[1].pos.x == 3.f &&
+              order.pool[2].pos.x == 4.f, "olen parcaciklar silinince kalanlarin dogum sirasi korunur");
     }
 
     // ── 8) Input kenar olaylari ─────────────────────────────────────────
@@ -518,8 +552,19 @@ int main(int argc, char** argv) {
               bad[2] == Utf8::kReplacement && bad[3] == Utf8::kReplacement,
               "UTF-8: bozuk bayt sonraki harfi yutmaz");
 
+        // Türkçe büyük/küçük harf ve arama anahtarı (nesne adları, arama kutuları).
+        CHECK(Utf8::toUpperTr("gözler ışık i") == "GÖZLER IŞIK İ", "Turkce buyuk harf: i->İ, ı->I");
+        CHECK(Utf8::toLowerTr("KIVILCIM İz") == "kıvılcım iz", "Turkce kucuk harf: I->ı, İ->i");
+        CHECK(Utf8::searchKey("Kıvılcım Köprü Çağ Şİ") == "kivilcim kopru cag si", "arama anahtari aksansiz");
+        CHECK(Utf8::containsLoose("Meşale 3", "MESALE") && Utf8::containsLoose("Gözler 1", "gözl") &&
+              !Utf8::containsLoose("Gölge", "kor"), "arama Turkce harflerle eslesir");
+        std::string roundTrip;
+        for (uint32_t cp : { 0x41u, 0x15Fu, 0x20ACu, 0x1F600u }) Utf8::append(roundTrip, cp);
+        CHECK(decode(roundTrip) == std::vector<uint32_t>({ 0x41u, 0x15Fu, 0x20ACu, 0x1F600u }),
+              "UTF-8 kodlama geri cozulur");
+
         Font font;
-        const std::string path = std::string(MYENGINE_TEST_SOURCE_DIR) + "/Assets/fonts/Inter.ttf";
+        const std::string path = std::string(CROWENGINE_TEST_SOURCE_DIR) + "/Assets/fonts/Inter.ttf";
         CHECK(font.buildFromFile(path, 32.f), "font atlasi GPU'suz kurulur");
         bool turkish = true;
         for (uint32_t cp : { 0x15Fu, 0x15Eu, 0x11Fu, 0x11Eu, 0x131u, 0x130u,
@@ -583,6 +628,15 @@ int main(int argc, char** argv) {
         const RichText::Block split = RichText::layout(font, RichText::parse("aaaaaaaaaaaaaaaaaaaa", white), 1.f,
                                                        font.measureWidth("aaaaa") + 0.5f);
         CHECK(split.lines.size() >= 4, "sigmayan uzun kelime harften bolunur");
+        const float narrow = font.measureWidth("aaaaa") + 0.5f;
+        const RichText::Block late = RichText::layout(font, RichText::parse("ab aaaaaaaaaaaaaaaaaaaa", white), 1.f, narrow);
+        bool lateFits = late.lines.size() >= 5;
+        for (const auto& l : late.lines) lateFits = lateFits && l.width <= narrow + 0.01f;
+        CHECK(lateFits, "ilk kelime olmayan uzun kelime de bolunur (tasmaz)");
+        const std::vector<std::string> uiLines = UI::wrapText(font, "ab aaaaaaaaaaaaaaaaaaaa", narrow);
+        bool uiFits = uiLines.size() >= 5 && uiLines[0] == "ab";
+        for (const std::string& l : uiLines) uiFits = uiFits && font.measureWidth(l) <= narrow + 0.01f;
+        CHECK(uiFits, "arayuz yazisi: ilk kelime olmayan uzun kelime de bolunur");
     }
 
     // ── Malzeme ayarları: örnekleme kodu + serileştirme ────────────────
@@ -1180,6 +1234,15 @@ int main(int argc, char** argv) {
         }
 
         if (ShaderCompiler::available()) {
+            const std::string shipping = "// kaynak aciklamasi\n" + src;
+            std::string package, packageError;
+#if defined(__APPLE__)
+            constexpr bool metalPackage = true;
+#else
+            constexpr bool metalPackage = false;
+#endif
+            CHECK(ShaderPackage::bake(shipping, metalPackage, package, packageError) &&
+                  package.find("kaynak aciklamasi") == std::string::npos, "shader paketinde proje kaynak metni yok");
             for (RenderBackend b : { RenderBackend::OpenGL, RenderBackend::Metal, RenderBackend::Vulkan }) {
 #if !defined(__APPLE__)
                 if (b == RenderBackend::Metal) continue;
@@ -1187,6 +1250,26 @@ int main(int argc, char** argv) {
                 CompiledShader cs;
                 std::string e;
                 const bool compiled = ShaderCompiler::compile(src, b, cs, e);
+                CompiledShader loaded;
+                const bool decoded = ShaderPackage::load(package, b, loaded, e);
+                bool params = compiled && decoded && loaded.info.params.size() == cs.info.params.size() &&
+                              loaded.info.readsScreen == cs.info.readsScreen &&
+                              loaded.info.textureParamCount == cs.info.textureParamCount &&
+                              loaded.info.unshaded == cs.info.unshaded && loaded.info.blend == cs.info.blend;
+                for (size_t i = 0; params && i < cs.info.params.size(); ++i) {
+                    const auto& a = loaded.info.params[i];
+                    const auto& v = cs.info.params[i];
+                    params = a.name == v.name && a.type == v.type && a.hint == v.hint && a.slot == v.slot &&
+                             a.sampler == v.sampler && a.defaultValue == v.defaultValue && a.screen == v.screen &&
+                             a.defaultTexel == v.defaultTexel && a.rangeMin == v.rangeMin &&
+                             a.rangeMax == v.rangeMax && a.rangeStep == v.rangeStep;
+                }
+                CHECK(params && (b == RenderBackend::Metal ? loaded.msl == cs.msl :
+                                 b == RenderBackend::Vulkan ? loaded.spirv == cs.spirv : loaded.glsl330 == cs.glsl330),
+                      "shader paketi parametreleri ve hedef kodu korur");
+                CHECK(!ShaderPackage::load(package + "x", b, loaded, e) &&
+                      !ShaderPackage::load(package.substr(0, package.size() / 2), b, loaded, e),
+                      "artık veya eksik bayt içeren shader paketi reddedilir");
                 const bool output = b == RenderBackend::OpenGL ? cs.glsl330.find("uniform vec4 Lighting[") != std::string::npos
                                   : b == RenderBackend::Metal  ? cs.msl.find(ShaderCompiler::kMslEntry) != std::string::npos
                                                                : cs.spirv.size() > 5 && cs.spirv[0] == 0x07230203u;
@@ -1219,6 +1302,8 @@ int main(int argc, char** argv) {
                 CHECK(output, (std::string("vertex() derlenir: ") + RHI::backendName(b) +
                                (e.empty() ? "" : " — " + e)).c_str());
             }
+            CHECK(ShaderPackage::bake(GPUParticles::shaderSource(), metalPackage, package, packageError),
+                  "parçacık vertex shader paketi üretildi");
             // GPU parçacıklarının yerleşik shader'ı (vertex() + uint karışım fonksiyonu)
             for (RenderBackend b : { RenderBackend::OpenGL, RenderBackend::Metal, RenderBackend::Vulkan }) {
 #if !defined(__APPLE__)
@@ -1227,6 +1312,13 @@ int main(int argc, char** argv) {
                 CompiledShader ps;
                 std::string pe;
                 const bool ok = ShaderCompiler::compile(GPUParticles::shaderSource(), b, ps, pe);
+                CompiledShader offline;
+                CHECK(ShaderPackage::load(package, b, offline, pe) && offline.info.hasVertex &&
+                      offline.info.params.size() == 8 &&
+                      (b == RenderBackend::Metal ? offline.mslVertex[0] == ps.mslVertex[0] :
+                       b == RenderBackend::Vulkan ? offline.spirvVertex[1] == ps.spirvVertex[1] :
+                                                    offline.glsl330Vertex[0] == ps.glsl330Vertex[0]),
+                      "paketlenmiş parçacık shader'ı aynı köşe kodunu üretir");
                 CHECK(ok && ps.info.hasVertex && ps.info.params.size() == 8,
                       (std::string("GPU parcacik shader'i derlenir: ") + RHI::backendName(b) +
                        (pe.empty() ? "" : " — " + pe)).c_str());
@@ -1325,7 +1417,7 @@ int main(int argc, char** argv) {
         CHECK(!Localization::language().empty(), "auto: sistem dili ya da ilk dil");
 
         // Proje klasöründen yükleme: translations.csv + translations/*.csv
-        const fs::path dir = fs::temp_directory_path() / "myengine_l10n_test";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_l10n_test";
         std::error_code ec;
         fs::remove_all(dir, ec);
         fs::create_directories(dir / "translations" / "alt");
@@ -1348,6 +1440,50 @@ int main(int argc, char** argv) {
         fs::remove_all(dir, ec);
         Localization::clear();
         Localization::setLanguage("auto");
+    }
+
+    TestHarness::section("Render change journal and version replay");
+    {
+        Scene scene("render updates");
+        auto e=scene.createEntity("tracked");e.addComponent<SpriteComponent>();
+        CHECK(scene.getRegistry().storage<RenderTrackingState>().empty(),"render tracking is opt-in");
+        scene.setRenderUpdateMode(e.getHandle(),RenderUpdateMode::Tracked);
+        auto& journal=RenderChanges::journal(scene.getRegistry());
+        {auto edit=scene.editTransform(e.getHandle());edit->position.x=42;}
+        {auto edit=scene.editSprite(e.getHandle());edit->color.a=.5f;}
+        CHECK(journal.pending.size()==1 && scene.getRegistry().get<RenderTrackingState>(e.getHandle()).dirty==RenderDirty::All,
+              "edit guards coalesce all writes into one pending entity");
+        CHECK(!scene.setRenderUpdateMode(entt::null,RenderUpdateMode::Tracked),"invalid render entity is rejected");
+        scene.setRenderUpdateMode(e.getHandle(),RenderUpdateMode::Compatibility);
+        CHECK(e.getComponent<TransformComponent>().position.x==42,"mode changes preserve component data");
+    }
+    {
+        std::vector<SpriteTransform> transforms(128);std::vector<SpriteAppearance> appearances(128);
+        SpriteStreamHistory history;
+        SpriteStreamUpdate update{transforms.data(),appearances.data(),128};
+        CHECK(history.record(update),"initial sprite stream snapshot accepted");
+        const InstanceRange position{2,1},color{3,1};
+        update.transformRanges=&position;update.transformRangeCount=1;
+        CHECK(history.record(update),"partial transform change accepted");
+        auto ranges=history.since(1);
+        CHECK(ranges.transforms.size()==1 && ranges.transforms[0].first==2 && ranges.appearances.empty(),
+              "transform changes do not invalidate appearance");
+        update.transformRangeCount=0;update.appearanceRanges=&color;update.appearanceRangeCount=1;history.record(update);
+        ranges=history.since(1);
+        CHECK(ranges.transforms.size()==1 && ranges.appearances.size()==1 && ranges.appearances[0].first==3,
+              "old GPU versions replay changes in both streams");
+        for(int i=0;i<40;++i) history.record(update);
+        ranges=history.since(1);
+        CHECK(ranges.transforms.size()==1 && ranges.transforms[0].count==128 && ranges.appearances[0].count==128,
+              "expired history rebases a complete canonical snapshot");
+        const auto oldRevision=history.revision();update.count=4;update.appearanceRangeCount=0;history.record(update);
+        ranges=history.since(oldRevision-2);
+        CHECK(ranges.transforms[0].count==4 && ranges.appearances[0].count==4,"shrinking buffers never replay out-of-bounds old ranges");
+        const InstanceRange invalid{3,2};update.transformRanges=&invalid;update.transformRangeCount=1;
+        CHECK(!history.record(update),"out-of-bounds sprite updates are rejected");
+        std::vector<InstanceRange> fragmented;for(size_t i=0;i<33;++i) fragmented.push_back({i*2,1});
+        SpriteStreamHistory::coalesce(fragmented,128);
+        CHECK(fragmented.size()==1 && fragmented[0].first==0 && fragmented[0].count==128,"fragmented writes collapse to one full stream");
     }
 
     return TestHarness::finish("v3 cekirdek");

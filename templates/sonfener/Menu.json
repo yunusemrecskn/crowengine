@@ -44,7 +44,7 @@
   },
   {
    "Tag": {
-    "name": "ArkaPlanUzak"
+    "name": "Arka Plan (Uzak)"
    },
    "Transform": {
     "position": [
@@ -95,7 +95,7 @@
   },
   {
    "Tag": {
-    "name": "ArkaPlanYakin"
+    "name": "Arka Plan (Yakın)"
    },
    "Transform": {
     "position": [
@@ -398,7 +398,7 @@
   },
   {
    "Tag": {
-    "name": "Mesale"
+    "name": "Meşale"
    },
    "Transform": {
     "position": [
@@ -566,7 +566,7 @@
   },
   {
    "Tag": {
-    "name": "Bekci"
+    "name": "Bekçi"
    },
    "Transform": {
     "position": [
@@ -588,7 +588,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Gorsel"
+      "name": "Görsel"
      },
      "Transform": {
       "position": [
@@ -734,7 +734,7 @@
     },
     {
      "Tag": {
-      "name": "Atki"
+      "name": "Atkı"
      },
      "Transform": {
       "position": [
@@ -802,7 +802,7 @@
   },
   {
    "Tag": {
-    "name": "Gozler1"
+    "name": "Gözler 1"
    },
    "Transform": {
     "position": [
@@ -936,7 +936,7 @@
   },
   {
    "Tag": {
-    "name": "Gozler2"
+    "name": "Gözler 2"
    },
    "Transform": {
     "position": [
@@ -1070,7 +1070,7 @@
   },
   {
    "Tag": {
-    "name": "Gozler3"
+    "name": "Gözler 3"
    },
    "Transform": {
     "position": [
@@ -1312,7 +1312,7 @@
   },
   {
    "Tag": {
-    "name": "Baslik"
+    "name": "Başlık"
    },
    "Transform": {
     "position": [
@@ -1354,7 +1354,7 @@
   },
   {
    "Tag": {
-    "name": "AltBaslik"
+    "name": "Alt Başlık"
    },
    "Transform": {
     "position": [
@@ -1396,7 +1396,7 @@
   },
   {
    "Tag": {
-    "name": "MenuPanel"
+    "name": "Menü Paneli"
    },
    "Transform": {
     "position": [
@@ -1448,7 +1448,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "BtnYeni"
+      "name": "Yeni Oyun Düğmesi"
      },
      "Transform": {
       "position": [
@@ -1577,7 +1577,7 @@
     },
     {
      "Tag": {
-      "name": "BtnDevam"
+      "name": "Devam Düğmesi"
      },
      "Transform": {
       "position": [
@@ -1705,7 +1705,7 @@
     },
     {
      "Tag": {
-      "name": "BtnAyarlar"
+      "name": "Ayarlar Düğmesi"
      },
      "Transform": {
       "position": [
@@ -1833,7 +1833,7 @@
     },
     {
      "Tag": {
-      "name": "BtnCikis"
+      "name": "Çıkış Düğmesi"
      },
      "Transform": {
       "position": [
@@ -1963,7 +1963,7 @@
   },
   {
    "Tag": {
-    "name": "AyarPanel"
+    "name": "Ayar Paneli"
    },
    "Transform": {
     "position": [
@@ -2022,7 +2022,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "AyarKutu"
+      "name": "Ayar Kutusu"
      },
      "Transform": {
       "position": [
@@ -2074,7 +2074,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "AyarBaslik"
+        "name": "Ayar Başlığı"
        },
        "Transform": {
         "position": [
@@ -2132,7 +2132,7 @@
       },
       {
        "Tag": {
-        "name": "AyarSesYazi"
+        "name": "Ses Yazısı"
        },
        "Transform": {
         "position": [
@@ -2190,7 +2190,7 @@
       },
       {
        "Tag": {
-        "name": "SliderSes"
+        "name": "Ses Kaydırıcısı"
        },
        "Transform": {
         "position": [
@@ -2259,7 +2259,7 @@
       },
       {
        "Tag": {
-        "name": "AyarMuzikYazi"
+        "name": "Müzik Yazısı"
        },
        "Transform": {
         "position": [
@@ -2317,7 +2317,7 @@
       },
       {
        "Tag": {
-        "name": "SliderMuzik"
+        "name": "Müzik Kaydırıcısı"
        },
        "Transform": {
         "position": [
@@ -2386,7 +2386,7 @@
       },
       {
        "Tag": {
-        "name": "CheckSarsinti"
+        "name": "Sarsıntı Kutusu"
        },
        "Transform": {
         "position": [
@@ -2455,7 +2455,7 @@
       },
       {
        "Tag": {
-        "name": "BtnDil"
+        "name": "Dil Düğmesi"
        },
        "Transform": {
         "position": [
@@ -2583,7 +2583,7 @@
       },
       {
        "Tag": {
-        "name": "BtnGeri"
+        "name": "Geri Düğmesi"
        },
        "Transform": {
         "position": [
@@ -2770,7 +2770,7 @@
   },
   {
    "Tag": {
-    "name": "MenuYonetici"
+    "name": "Menü Yöneticisi"
    },
    "Transform": {
     "position": [

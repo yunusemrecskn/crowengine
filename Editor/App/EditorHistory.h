@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/App/HistoryLabel.h"
+#include "Editor/UI/EditorLang.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneSerializer.h"
 #include <cstdint>
@@ -43,7 +44,7 @@ public:
         m_redo.clear();
         m_current = Step{};
         m_hasBase = SceneSerializer::serializeToString(s, m_current.snap);
-        m_current.label = saved ? "Açılış" : "Kurtarılan kopya";
+        m_current.label = saved ? tr("Açılış") : tr("Kurtarılan kopya");
         m_current.time = std::time(nullptr);
         m_current.id = ++m_nextId;
         m_hasSaved = saved && m_hasBase;
@@ -68,7 +69,7 @@ public:
 
         // Dev sahnede (stres testi) fark çıkarmak takılma yaratırdı.
         const bool small = next.snap.size() + m_current.snap.size() < 4u * 1024u * 1024u;
-        next.label = !m_hasBase ? "Açılış" : small ? HistoryLabel::describe(m_current.snap, next.snap) : "Değişiklik";
+        next.label = !m_hasBase ? tr("Açılış") : small ? HistoryLabel::describe(m_current.snap, next.snap) : tr("Değişiklik");
         next.time = std::time(nullptr);
         next.id = ++m_nextId;
         if (m_hasBase) {

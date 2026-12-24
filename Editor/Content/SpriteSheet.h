@@ -29,6 +29,10 @@ struct Grid {
     glm::vec2 spacing{ 0.f, 0.f };
 };
 
+// Düzenleyici geçersiz ölçülerde kare dizisi oluşturmaz.
+bool validGrid(const Grid& grid, const Image& image);
+std::size_t previewIndex(std::size_t count, float fps, bool loop, double seconds);
+
 bool load(const std::string& path, Image& out);
 
 // Kare piksel boyu ve karenin dikdörtgeni (x, y, w, h; üstten).

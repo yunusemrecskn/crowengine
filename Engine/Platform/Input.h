@@ -27,7 +27,7 @@
 class SessionScope;
 namespace InputMap { struct Binding; }
 
-class MYENGINE_API Input {
+class CROWENGINE_API Input {
 public:
     // Her frame başında çağrılır
     static void beginFrame();

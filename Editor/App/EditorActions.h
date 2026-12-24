@@ -1,5 +1,6 @@
 #pragma once
 #include "Editor/UI/EditorWidgets.h"
+#include "Editor/UI/EditorLang.h"
 #include <imgui.h>
 #include <functional>
 #include <string>
@@ -61,6 +62,11 @@ struct EditorAction {
     EditorAction& does(std::function<void()> action) { run = std::move(action); return *this; }
 
     const std::string& label() const { return menuTitle.empty() ? title : menuTitle; }
+    // Gösterilen adlar: kayıt Türkçe tutulur, editörün diline çevrilerek
+    // gösterilir (EditorLang). Arama iki dilde de eşleşir (searchText).
+    const char* displayTitle() const { return tr(title.c_str()); }
+    const char* displayLabel() const { return tr(label().c_str()); }
+    std::string searchText() const { return title + " " + displayTitle() + " " + keywords; }
 };
 
 class EditorActions {

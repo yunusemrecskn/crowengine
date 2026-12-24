@@ -6,7 +6,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 //  Process — dış komut çalıştırma (kabuk kullanmadan)
 //
-//  Argümanlar tek tek verilir; boşluklu yollar (ör. "MyEngine Projeleri")
+//  Argümanlar tek tek verilir; boşluklu yollar (ör. "CrowEngine Projeleri")
 //  tırnaklama derdi olmadan geçer. Standart çıktı ve hata tek akışta,
 //  satır satır onLine'a gelir (çağıran iş parçacığında). Derleyici, codesign,
 //  zip ve curl çağrıları bunu kullanır. Windows'ta yalın adla verilen program
@@ -34,7 +34,8 @@ int capture(const std::vector<std::string>& argv, std::string& output,
 
 // Programı başlatır ve BEKLEMEZ: çağıran kapansa da çalışmaya devam eder
 // (editörü yeniden başlatmak, oyunu ayrı pencerede açmak). Başlatılamazsa false.
-bool launchDetached(const std::vector<std::string>& argv, std::string* error = nullptr);
+bool launchDetached(const std::vector<std::string>& argv, std::string* error = nullptr,
+                    const std::vector<std::string>& environment = {});
 
 // Süreç açılışında bir kez (Windows): DLL'ler ve yalın adla çağrılan
 // programlar çalışma klasöründe aranmaz. Editörün çalışma klasörü açık

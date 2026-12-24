@@ -1,6 +1,10 @@
 #pragma once
+#include "Core/Export.h"
 #include <glm/glm.hpp>
 #include <entt/entt.hpp>
+#include <vector>
+
+struct LineVertex3D;
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  DebugDraw — Fizik / geometri debug görselleştirme
@@ -37,4 +41,12 @@ public:
 
     // ── Fizik debug: tüm collider'ları + merkezleri + hız vektörlerini çizer ─
     static void drawPhysics(entt::registry& reg, bool drawVelocities = true);
+
+    // ── 3D fizik: çarpıştırıcıların çizgi kafesi (Renderer3D çizgileri) ──────
+    // Kutu, küre, kapsül, silindir; karakter gövdesinin varsayılan kapsülü.
+    // Dışbükey kabuk ve mesh yüzeyi çizilmez (görünen mesh'in kendisidir).
+    // only boş değilse yalnız bu nesneler (editörde seçim ve alt nesneleri).
+    // Renkler 2D ile aynı: yeşil hareketli, mavi sabit, sarı tetik.
+    CROWENGINE_API static void colliders3D(const entt::registry& reg, std::vector<LineVertex3D>& out,
+                                           const std::vector<entt::entity>* only = nullptr, float alpha = 0.9f);
 };

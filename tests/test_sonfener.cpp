@@ -64,7 +64,7 @@ void teleport(entt::entity e, glm::vec2 p) {
     Hierarchy::setWorldPosition(scene().getRegistry(), e, p);
     if (auto* cb = scene().getRegistry().try_get<CharacterBodyComponent>(e)) cb->velocity = { 0.f, 0.f };
 }
-entt::entity player() { return find("Player"); }
+entt::entity player() { return find("Oyuncu"); }
 bool onFloor() {
     const auto* cb = scene().getRegistry().try_get<CharacterBodyComponent>(player());
     return cb && cb->onFloor;
@@ -122,7 +122,7 @@ int main() {
     step(2);
     CHECK(currentScene() == "Menu", "menü açılır");
     {
-        const auto* b = scene().getRegistry().try_get<UIButtonComponent>(find("BtnDevam"));
+        const auto* b = scene().getRegistry().try_get<UIButtonComponent>(find("Devam Düğmesi"));
         CHECK(b && b->disabled, "kayıt yokken Devam et kapalıdır");
     }
     tap(SDLK_RETURN);
@@ -170,18 +170,18 @@ int main() {
         if (spark != entt::null) teleport(player(), posOf(spark) + glm::vec2(0.f, -4.f));
         step(3);
         CHECK(GameData::getInt(sf::key::sparks) == had + 1, "kıvılcım toplanır");
-        CHECK(uiText("KivilcimSayi").rfind(std::to_string(had + 1) + " / ", 0) == 0, "HUD sayacı artar");
+        CHECK(uiText("Kıvılcım Sayısı").rfind(std::to_string(had + 1) + " / ", 0) == 0, "HUD sayacı artar");
 
-        const entt::entity torch = find("Mesale1");
+        const entt::entity torch = find("Meşale 1");
         teleport(player(), posOf(torch) + glm::vec2(10.f, -18.f));
         step(3);
-        CHECK(GameData::getString(sf::key::checkpoint) == "Mesale1", "meşaleye dokunmak kontrol noktası yapar");
+        CHECK(GameData::getString(sf::key::checkpoint) == "Meşale 1", "meşaleye dokunmak kontrol noktası yapar");
         const auto* light = scene().getRegistry().try_get<Light2DComponent>(torch);
         CHECK(light && light->enabled, "meşalenin ışığı yanar");
         CHECK(GameData::saveExists(), "kontrol noktası kaydedilir");
 
         settle();
-        const entt::entity spikes = find("Diken1");
+        const entt::entity spikes = find("Diken 1");
         teleport(player(), posOf(spikes) + glm::vec2(0.f, 60.f));
         int flamesBefore = sf::player().flames;
         step(60);
@@ -200,7 +200,7 @@ int main() {
         CHECK(currentScene() == "Level1", "bölüm yeniden yüklenir");
         CHECK(GameData::getInt(sf::key::deaths) == 1, "ölüm sayılır");
         step(5);
-        const glm::vec2 torch = posOf(find("Mesale1"));
+        const glm::vec2 torch = posOf(find("Meşale 1"));
         CHECK(glm::distance(posOf(player()), torch) < 80.f, "oyuncu son meşalenin önünden başlar");
         CHECK(!collectedSpark.empty() && find(collectedSpark.c_str()) == entt::null,
               "toplanan kıvılcım geri gelmez");
@@ -209,7 +209,7 @@ int main() {
 
     std::printf("\n[5] Gölge: kovalar, atılmayla dağılır\n");
     {
-        const entt::entity shade = find("Golge1");
+        const entt::entity shade = find("Gölge 1");
         CHECK(shade != entt::null, "gölge var");
         const glm::vec2 sp = posOf(shade);
         teleport(player(), sp + glm::vec2(-220.f, -60.f));
@@ -240,13 +240,13 @@ int main() {
 
     std::printf("\n[7] Işık Taşı ve bölüm sonu\n");
     {
-        const entt::entity beacon = find("IsikTasi");
+        const entt::entity beacon = find("Işık Taşı");
         teleport(player(), posOf(beacon) + glm::vec2(-20.f, 22.f));
         step(2);
         step(300);
-        CHECK(uiVisible("SonucPanel"), "sonuç paneli açılır");
+        CHECK(uiVisible("Sonuç Paneli"), "sonuç paneli açılır");
         CHECK(GameData::getString(sf::key::level) == "Level2.json", "devam noktası sonraki bölüme geçer");
-        CHECK(uiText("SonucOlum").find('1') != std::string::npos, "sonuçta ölüm sayısı görünür");
+        CHECK(uiText("Sonuç Ölümü").find('1') != std::string::npos, "sonuçta ölüm sayısı görünür");
     }
 
     std::printf("\n[8] 2. bölüm: kapı, hareketli platform, ip köprü\n");
@@ -255,14 +255,14 @@ int main() {
         step(150);
         CHECK(currentScene() == "Level2", "Devam sonraki bölümü açar");
         step(10);
-        const entt::entity door = find("Kapi1");
+        const entt::entity door = find("Kapı 1");
         const float doorY = posOf(door).y;
-        const entt::entity crate = find("Sandik1");
-        teleport(crate, posOf(find("Plaka1")) + glm::vec2(0.f, 20.f));
+        const entt::entity crate = find("Sandık 1");
+        teleport(crate, posOf(find("Plaka 1")) + glm::vec2(0.f, 20.f));
         step(90);
         CHECK(posOf(door).y > doorY + 60.f, "plakadaki sandık kapıyı açar");
 
-        const entt::entity mover = find("Asansor1");
+        const entt::entity mover = find("Asansör 1");
         teleport(player(), posOf(mover) + glm::vec2(0.f, 28.f));
         step(5);
         const float px0 = posOf(player()).x;
@@ -270,13 +270,13 @@ int main() {
         std::printf("      platformla yol: %.0f px\n", posOf(player()).x - px0);
         CHECK(std::abs(posOf(player()).x - px0) > 60.f && onFloor(), "hareketli platform oyuncuyu taşır");
 
-        const entt::entity plank = find("Kopru1_Tahta10");
+        const entt::entity plank = find("Tahta 10");
         const float flames = static_cast<float>(sf::player().flames);
         teleport(player(), posOf(plank) + glm::vec2(0.f, 30.f));
         step(90);
-        CHECK(posOf(player()).y > posOf(find("Su2")).y + 100.f && sf::player().flames == flames,
+        CHECK(posOf(player()).y > posOf(find("Su 2")).y + 100.f && sf::player().flames == flames,
               "ip köprü oyuncuyu taşır (suya düşmez)");
-        CHECK(posOf(plank).y < posOf(find("Kopru1_Sol")).y - 2.f, "köprü ağırlıkla sarkar");
+        CHECK(posOf(plank).y < posOf(find("Sol Ayak")).y - 2.f, "köprü ağırlıkla sarkar");
     }
 
     std::printf("\n[9] 3. bölüm: yay, çöken taş, yükselen lav\n");
@@ -287,7 +287,7 @@ int main() {
         step(10);
         CHECK(currentScene() == "Level3", "3. bölüm açılır");
         settle();
-        const entt::entity spring = find("Yay1");
+        const entt::entity spring = find("Yay 1");
         teleport(player(), posOf(spring) + glm::vec2(0.f, 30.f));
         const float y0 = posOf(player()).y;
         float top = y0;
@@ -295,7 +295,7 @@ int main() {
         std::printf("      yay yüksekliği: %.0f px\n", top - y0);
         CHECK(top - y0 > 200.f, "yay mantarı oyuncuyu yükseğe fırlatır");
 
-        const entt::entity slab = find("DusenPlatform1");
+        const entt::entity slab = find("Düşen Platform 1");
         const glm::vec2 home = posOf(slab);
         const glm::vec2 ground = posOf(player());
         teleport(player(), home + glm::vec2(0.f, 28.f));
@@ -309,13 +309,13 @@ int main() {
         teleport(player(), home + glm::vec2(0.f, 28.f));
         step(60);
         step(80);
-        CHECK(posOf(player()).y > posOf(find("Lav2")).y + 40.f && !sf::player().dead,
+        CHECK(posOf(player()).y > posOf(find("Lav 2")).y + 40.f && !sf::player().dead,
               "çöken taştan lava düşen oyuncu güvenli zemine döner");
         settle();
 
-        const entt::entity lava = find("YukselenLav");
+        const entt::entity lava = find("Yükselen Lav");
         const float lavaY = posOf(lava).y;
-        teleport(player(), posOf(find("Tetik1")));
+        teleport(player(), posOf(find("Tetik 1")));
         step(60);
         CHECK(posOf(lava).y > lavaY + 30.f, "tetik lavı yükseltir");
         const float flames = static_cast<float>(sf::player().flames);
@@ -331,14 +331,14 @@ int main() {
     std::printf("\n[10] Son Işık Taşı → oyun sonu → menü\n");
     {
         step(5);
-        teleport(player(), posOf(find("IsikTasi")) + glm::vec2(-20.f, 22.f));
+        teleport(player(), posOf(find("Işık Taşı")) + glm::vec2(-20.f, 22.f));
         step(300);
-        CHECK(uiVisible("SonucPanel"), "son bölümün sonuç paneli açılır");
+        CHECK(uiVisible("Sonuç Paneli"), "son bölümün sonuç paneli açılır");
         tap(SDLK_RETURN);
         step(150);
         CHECK(currentScene() == "Ending", "oyun sonu ekranı açılır");
         step(240);
-        CHECK(uiVisible("SonPanel"), "oyun sonu istatistikleri görünür");
+        CHECK(uiVisible("Son Paneli"), "oyun sonu istatistikleri görünür");
         CHECK(GameData::getString(sf::key::level).empty(), "oyun bitince Devam et kapanır");
         tap(SDLK_RETURN);
         step(150);

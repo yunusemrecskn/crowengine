@@ -1,10 +1,12 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
 #include "Editor/Tools/CodeCompletion.h"
 #include "Editor/Content/AssetTypes.h"
 #include "Editor/Content/ScriptTemplates.h"
 #include "Platform/InputMap.h"
 #include "Renderer/ShaderLibrary.h"
+#include "Renderer3D/MeshLibrary.h"
 #include <chrono>
 #include "Editor/Tools/NativeFileDialog.h"
 #include "Editor/Content/EntityTemplates.h"
@@ -92,7 +94,9 @@ void EditorApp::drawViewport() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     // Başlık sabittir; EDIT/PLAY durumu başlık ve durum çubuğunda görünür.
     // "###Viewport" kimliği eski kayıtlı yerleşimlerle uyumu korur.
-    m_viewportVisible = ImGui::Begin("Sahne###Viewport");
+    // Başlık: yakınlaştırma çipi (ön ayarlar, sığdır) · ⋯ (görünüm, kenetleme).
+    m_viewportVisible = EditorUI::BeginPanel("Sahne###Viewport", nullptr, 0,
+                                             [this](EditorUI::HeaderActions& a) { drawViewportHeader(a); });
     if (!m_viewportVisible) {
         m_viewportHovered = false;
         ImGui::End();
@@ -104,6 +108,12 @@ void EditorApp::drawViewport() {
     ImVec2 avail = ImGui::GetContentRegionAvail();
     if (avail.x > 16 && avail.y > 16)
         m_viewportSize = { avail.x, avail.y };
+    // Yeni açılan sahne oyun ekranının tamamını gösterir (görünüm boyutu ancak
+    // burada belli olur).
+    if (m_frameCameraPending && !m_playing && avail.x > 64 && avail.y > 64) {
+        m_frameCameraPending = false;
+        frameGameCamera();
+    }
 
     // FBO dokusu (OpenGL: alt-sol köken → V'yi ters çevir)
     ImGui::Image((ImTextureID)ImGuiBackend::textureId(m_fbo.getColorTexture()),
@@ -130,7 +140,7 @@ void EditorApp::drawViewport() {
     const glm::vec2 mouseLocal = { io.MousePos.x - rmin.x, io.MousePos.y - rmin.y };
     entt::entity hovered = entt::null;
     // Cetvel ve kılavuzlar (C2.7): fare onlarla meşgulken sahne seçimi beklemede.
-    if (guideInput(mouseLocal)) m_viewportHovered = false;
+    if (!m_view3D && guideInput(mouseLocal)) m_viewportHovered = false;
 
     // ── Etkileşim yalnız edit modunda ───────────────────────────────────
     // Sahnede başlayan sürükleme (taşıma, gizmo, boyama, kaydırma) imleç
@@ -139,7 +149,11 @@ void EditorApp::drawViewport() {
                                (m_leftPressInView || m_gizmo.isDragging() || m_tileDrag)) ||
                               (ImGui::IsMouseDown(ImGuiMouseButton_Middle) && m_midPressInView) ||
                               ((m_tileDrag || m_boxSelecting) && ImGui::IsMouseReleased(ImGuiMouseButton_Left));
-    if (!m_playing && (m_viewportHovered || dragFromView)) {
+    if (!m_playing && m_view3D && m_editScene) {
+        // 3D görünüm: yörünge kamerası, ışınla seçim, 3D tutamaçlar (Viewport3D.cpp).
+        if (m_viewportHovered || dragFromView || m_flying3D || m_orbiting3D || m_gizmo3D.isDragging() || m_drag3D)
+            viewport3DInput(mouseLocal, dragFromView);
+    } else if (!m_playing && (m_viewportHovered || dragFromView)) {
         // Tekerlek zoom (imleç altındaki nokta sabit kalacak şekilde)
         if (io.MouseWheel != 0.f && m_viewportHovered) {
             glm::vec2 before = screenToWorld(mouseLocal);
@@ -212,8 +226,10 @@ void EditorApp::drawViewport() {
         }
 
         // ── 2) TILE BOYAMA (Tile Paleti > Boyama modu) ──────────────────
+        //  Yalnız palet görünürken: kapatılan paletin boyama modu sahnede
+        //  açık kalıp tıklamaları gizlice karoya çevirmez.
         bool painting = false;
-        if (!gizmoUsed && m_tiles.paintMode &&
+        if (!gizmoUsed && tilePaintingActive() &&
             m_selected != entt::null && reg.valid(m_selected) &&
             reg.all_of<TilemapComponent>(m_selected)) {
             painting = true;                        // boyarken seçim/taşıma kapalı
@@ -326,7 +342,8 @@ void EditorApp::drawViewport() {
         if (!m_playing && m_viewportHovered &&
             io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Right] < th * th) {
             m_ctxWorld = screenToWorld(mouseLocal);
-            m_ctxEntity = pickEntityAt(m_ctxWorld);
+            m_ctxMouseLocal = mouseLocal;
+            m_ctxEntity = m_view3D ? pick3D(mouseLocal, true) : pickEntityAt(m_ctxWorld);
             if (m_ctxEntity != entt::null) m_selected = m_ctxEntity;
             ImGui::OpenPopup("##viewport_ctx");
         }
@@ -337,14 +354,28 @@ void EditorApp::drawViewport() {
     if (!m_playing && ImGui::BeginDragDropTarget()) {
         if (const ImGuiPayload* pl = ImGui::AcceptDragDropPayload("ASSET_PATH")) {
             std::string dropped((const char*)pl->Data);
-            handleViewportDrop(dropped, screenToWorld(mouseLocal));
+            dropOnScene(dropped, mouseLocal);
         }
         ImGui::EndDragDropTarget();
     }
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const auto& pal = EditorTheme::pal();
-    if (!m_playing && m_editScene) {
+    if (!m_playing && m_editScene && m_view3D) {
+        drawViewport3DOverlay(dl, rmin, rmax);
+        drawSceneTools();
+        drawViewportEmptyHint();
+        drawViewportContextMenu();
+        ImGui::SetNextWindowPos(m_addMenuPos, ImGuiCond_Appearing);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f, 8.f));
+        const bool addOpen = ImGui::BeginPopup("##viewport_add");
+        ImGui::PopStyleVar();
+        if (addOpen) {
+            EntityTemplates::Kind kind{};
+            if (EntityTemplates::drawMenu(kind)) spawnTemplate(kind, m_camPos);
+            ImGui::EndPopup();
+        }
+    } else if (!m_playing && m_editScene) {
         // ── Seçim/üzerine gelme çerçeveleri ve görünmeyen nesne ikonları ──
         const auto& reg = m_editScene->getRegistry();
         dl->PushClipRect(rmin, rmax, true);
@@ -497,14 +528,19 @@ void EditorApp::drawViewport() {
 
         drawRulers();
         drawSceneTools();
-        drawViewportOverlay();
         drawViewportEmptyHint();
         drawViewportContextMenu();
         drawPointMenu();
 
         // "Ekle" listesi: araç kutusundaki ve boş sahne kartındaki düğmeler
-        // açar; nesne görünen alanın ortasına eklenir.
-        if (ImGui::BeginPopup("##viewport_add")) {
+        // açar; nesne görünen alanın ortasına eklenir. Konum burada verilir:
+        // açılışta verilen konumu araya giren (kapalı) BeginPopup silerdi.
+        // Sahne penceresinin sıfır iç boşluğu menüye geçmesin.
+        ImGui::SetNextWindowPos(m_addMenuPos, ImGuiCond_Appearing);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f, 8.f));
+        const bool addOpen = ImGui::BeginPopup("##viewport_add");
+        ImGui::PopStyleVar();
+        if (addOpen) {
             EntityTemplates::Kind kind{};
             if (EntityTemplates::drawMenu(kind)) spawnTemplate(kind, m_camPos);
             ImGui::EndPopup();
@@ -550,6 +586,13 @@ bool EditorApp::mouseOverViewOverlay() const {
 
 void EditorApp::spawnTemplate(EntityTemplates::Kind kind, glm::vec2 at) {
     if (m_playing || !m_editScene) return;
+    // 3D nesne 3D görünümde (görünen yerin zemininde); 2D nesne 2D görünümde.
+    if (EntityTemplates::is3DKind(kind) || (m_view3D && EntityTemplates::isNeutralKind(kind))) {
+        setView3D(true);
+        spawnTemplate3D(kind, spawnPoint3D());
+        return;
+    }
+    setView3D(false);
     if (m_snap && m_snapMove > 0.f) at = glm::round(at / m_snapMove) * m_snapMove;
     m_selected = EntityTemplates::createFor(*m_editScene, kind, at, m_selected);
     pushHistory();
@@ -557,49 +600,27 @@ void EditorApp::spawnTemplate(EntityTemplates::Kind kind, glm::vec2 at) {
         m_status = "Eklendi: " + tag->name;
 }
 
-// Katman zemini: yarı saydam, yuvarlatılmış "hap". İçerik önce çizilir
-// (kanal 1), zemin boyutu içerikten öğrenilip arkasına (kanal 0) konur.
-namespace {
-struct OverlayPill {
-    ImDrawList* dl;
-    explicit OverlayPill(ImVec2 at) : dl(ImGui::GetWindowDrawList()) {
-        dl->ChannelsSplit(2);
-        dl->ChannelsSetCurrent(1);
-        ImGui::SetCursorScreenPos(at);
-        ImGui::BeginGroup();
-    }
-    // Zemini çizer, kanalları birleştirir ve kapladığı dikdörtgeni döndürür.
-    ImRect finish(float pad) {
-        ImGui::EndGroup();
-        const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
-        const ImRect r(ImVec2(mn.x - pad, mn.y - pad), ImVec2(mx.x + pad, mx.y + pad));
-        const auto& pal = EditorTheme::pal();
-        dl->ChannelsSetCurrent(0);
-        // Sahne her renkte olabilir: hafif gölge + opak'a yakın, panelden bir
-        // ton açık zemin katmanı her arka planda seçilir kılar.
-        const ImVec4 bg = pal.light ? pal.bg1 : EditorTheme::mix(pal.bg1, pal.bg2, 0.6f);
-        dl->AddRectFilled(ImVec2(r.Min.x, r.Min.y + 2.f), ImVec2(r.Max.x, r.Max.y + 3.f),
-                          IM_COL32(0, 0, 0, pal.light ? 28 : 70), 12.f);
-        dl->AddRectFilled(r.Min, r.Max, EditorTheme::U32(EditorTheme::alpha(bg, 0.96f)), 11.f);
-        dl->AddRect(r.Min, r.Max, EditorTheme::U32(pal.border), 11.f);
-        dl->ChannelsMerge();
-        return r;
-    }
-};
-} // namespace
+void EditorApp::spawnTemplate3D(EntityTemplates::Kind kind, const glm::vec3& at) {
+    if (m_playing || !m_editScene) return;
+    m_selected = EntityTemplates::createFor(*m_editScene, kind, at, m_selected);
+    m_selection.sync(m_selected, m_editScene->getRegistry());
+    pushHistory();
+    if (const auto* tag = m_editScene->getRegistry().try_get<TagComponent>(m_selected))
+        m_status = tr("Eklendi: ") + tag->name;
+}
 
 // ════════════════════════════════════════════════════════════════════════════
-//  Sahne araç kutusu — sol üstte: seç/taşı/döndür/ölçekle · kenetle · ekle
+//  Araç rayı — sahnenin sol üstünde dikey: seç · taşı · döndür · ölçekle | kenetle
+//
+//  Etkin aracın zemini araçtan araca kayar. Kenetleme simgesi aç/kapa; adımları
+//  sağ tıkla (ya da başlıktaki ⋯ > Kenetleme) seçilir.
 // ════════════════════════════════════════════════════════════════════════════
 void EditorApp::drawSceneTools() {
     using EditorUI::Icon;
-    using EditorUI::ToolButton;
-    const ImVec2 BTN(30.f, 28.f);
-    const float pad = 5.f;
-
-    OverlayPill pill(ImVec2(m_viewportTopLeft.x + 10.f + pad + rulerInset(),
-                            m_viewportTopLeft.y + 10.f + pad + rulerInset()));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2.f, 0.f));
+    const auto& pal = EditorTheme::pal();
+    constexpr float kBtn = 30.f, kGap = 3.f, kPad = 5.f, kDivider = 11.f;
+    const ImVec2 o(m_viewportTopLeft.x + 10.f + kPad + rulerInset(),
+                   m_viewportTopLeft.y + 10.f + kPad + rulerInset());
 
     struct Tool { const char* id; Icon icon; Gizmo::Mode mode; const char* tip; };
     static const Tool tools[] = {
@@ -608,153 +629,176 @@ void EditorApp::drawSceneTools() {
         { "st_rot", Icon::Rotate, Gizmo::Mode::Rotate, "Döndür  (E)" },
         { "st_scl", Icon::Scale,  Gizmo::Mode::Scale,  "Ölçekle  (R)" },
     };
-    for (int i = 0; i < 4; ++i) {
-        if (i) ImGui::SameLine();
-        if (ToolButton(tools[i].id, tools[i].icon, m_gizmo.mode == tools[i].mode, true,
-                       tools[i].tip, BTN))
+    const float toolsH = 4.f * kBtn + 3.f * kGap;
+    const ImVec2 mn(o.x - kPad, o.y - kPad);
+    const ImVec2 mx(o.x + kBtn + kPad, o.y + toolsH + kDivider + kBtn + kPad);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    // Zemin: sahne her renkte olabilir; düz, opak bir panel parçası (gölge yok).
+    const ImVec4 bg = pal.light ? pal.bg1 : pal.bg0;
+    dl->AddRectFilled(mn, mx, EditorTheme::U32(bg), EditorTheme::kRadiusLg);
+
+    // Kayan gösterge: etkin aracın yerine akar.
+    int active = 0;
+    for (int i = 0; i < 4; ++i) if (m_gizmo.mode == tools[i].mode) active = i;
+    const ImGuiID railId = ImGui::GetID("##tool_rail");
+    const float iy = EditorAnim::glide(railId, static_cast<float>(active) * (kBtn + kGap), 20.f);
+    dl->AddRectFilled(ImVec2(o.x, o.y + iy), ImVec2(o.x + kBtn, o.y + iy + kBtn),
+                      EditorTheme::U32(pal.light ? pal.bg2 : pal.bg1), EditorTheme::kRadius);
+    dl->AddRectFilled(ImVec2(o.x - kPad, o.y + iy + 6.f), ImVec2(o.x - kPad + EditorTheme::kBeam, o.y + iy + kBtn - 6.f),
+                      EditorTheme::U32(pal.light ? pal.accentLo : pal.accent));
+
+    auto button = [&](const char* id, Icon icon, ImVec2 at, bool on, const char* tip) {
+        ImGui::SetCursorScreenPos(at);
+        const bool clicked = ImGui::InvisibleButton(id, ImVec2(kBtn, kBtn));
+        const ImGuiID itemId = ImGui::GetItemID();
+        const float hv = EditorAnim::approach(itemId, ImGui::IsItemHovered() ? 1.f : 0.f, 18.f);
+        const float onT = EditorAnim::toggle(itemId, on, 16.f);
+        if (hv > 0.01f && !on)
+            dl->AddRectFilled(at, ImVec2(at.x + kBtn, at.y + kBtn), EditorTheme::U32(EditorTheme::alpha(pal.light ? pal.bg2 : pal.bg1, hv)), EditorTheme::kRadius);
+        const ImVec4 col = EditorTheme::mix(EditorTheme::mix(pal.textDim, pal.text, hv), pal.light ? pal.accentLo : pal.accent, onT);
+        EditorUI::DrawIcon(dl, icon, ImVec2(at.x + kBtn * 0.5f, at.y + kBtn * 0.5f), 7.f, EditorTheme::U32(col), 1.6f);
+        if (tip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", tip);
+        return clicked;
+    };
+    for (int i = 0; i < 4; ++i)
+        if (button(tools[i].id, tools[i].icon, ImVec2(o.x, o.y + static_cast<float>(i) * (kBtn + kGap)), i == active,
+                   tr(tools[i].tip)))
             m_gizmo.mode = tools[i].mode;
-    }
 
-    EditorUI::VSep(16.f);
-    // Kenetleme: simgenin yanında durumu yazar (açıkken adım, kapalıyken "Serbest").
+    const float divY = o.y + toolsH + kDivider * 0.5f;
+    dl->AddLine(ImVec2(o.x + 6.f, divY), ImVec2(o.x + kBtn - 6.f, divY), EditorTheme::U32(pal.border), 1.f);
+
+    // Kenetleme: açıkken zemini aksan tonunda; sağ tık adımları açar.
     char tip[320];
+    if (m_view3D)
+        std::snprintf(tip, sizeof(tip),
+            tr("Izgaraya kenetle: %s\n"
+            "Taşınan nesneler %.2f m'lik ızgaraya, döndürülenler %.0f° adımlara oturur.\n"
+            "Ctrl basılıyken geçici olarak tersine döner. Sağ tık: adımı seç."),
+            m_snap ? tr("AÇIK") : tr("kapalı"), m_snapMove3D, m_snapAngle);
+    else
     std::snprintf(tip, sizeof(tip),
-        "Izgaraya kenetle: %s\n"
-        "Açıkken taşınan nesneler %.0f px'lik ızgaraya, döndürülenler %.0f° adımlara oturur.\n"
-        "Ctrl basılıyken geçici olarak tersine döner. Adımı ▾ menüsünden seç.",
-        m_snap ? "AÇIK" : "kapalı", m_snapMove, m_snapAngle);
-    char snapLabel[24];
-    if (m_snap) std::snprintf(snapLabel, sizeof(snapLabel), "%.0f px", m_snapMove);
-    else std::snprintf(snapLabel, sizeof(snapLabel), "Serbest");
-    const float snapW = BTN.y + ImGui::CalcTextSize("000 px").x + 12.f;
-    const float snapX = ImGui::GetCursorScreenPos().x;
-    if (ToolButton("st_snap", Icon::Magnet, m_snap, true, tip, ImVec2(snapW, BTN.y), 0, snapLabel))
-        m_snap = !m_snap;
-    ImGui::SameLine(0.f, 1.f);
-    EditorUI::DropdownArrow("st_snap_more", "##snap_opts", snapX, ImVec2(16.f, BTN.y),
-                            true, "Kenetleme adımı");
+        tr("Izgaraya kenetle: %s\n"
+        "Taşınan nesneler %.0f px'lik ızgaraya, döndürülenler %.0f° adımlara oturur.\n"
+        "Ctrl basılıyken geçici olarak tersine döner. Sağ tık: adımı seç."),
+        m_snap ? tr("AÇIK") : tr("kapalı"), m_snapMove, m_snapAngle);
+    const ImVec2 snapAt(o.x, o.y + toolsH + kDivider);
+    if (m_snap)
+        dl->AddRectFilled(snapAt, ImVec2(snapAt.x + kBtn, snapAt.y + kBtn),
+                          EditorTheme::U32(EditorTheme::alpha(pal.accent2, 0.18f)), 8.f);
+    if (button("st_snap", Icon::Magnet, snapAt, false, tip)) m_snap = !m_snap;
+    if (m_snap)
+        dl->AddCircleFilled(ImVec2(snapAt.x + kBtn - 6.f, snapAt.y + 6.f), 2.5f, EditorTheme::U32(pal.accent2));
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+        ImGui::SetNextWindowPos(ImVec2(mx.x + 8.f, snapAt.y));
+        ImGui::OpenPopup("##snap_opts");
+    }
+    addViewOverlayRect(mn, mx);
 
-    EditorUI::VSep(16.f);
-    const float addX = ImGui::GetCursorScreenPos().x;
-    const float addW = ImGui::CalcTextSize("Ekle").x + BTN.y + 12.f;
-    if (ToolButton("st_add", Icon::Plus, ImGui::IsPopupOpen("##viewport_add"), true,
-                   "Nesne ekle\nGörünen alanın ortasına eklenir.\n"
-                   "İpucu: sahnede sağ tıklayıp tam o noktaya da ekleyebilirsin.",
-                   ImVec2(addW, BTN.y), 0, "Ekle") ||
-        (m_openAddMenu && ImGui::GetFrameCount() > 20 && std::exchange(m_openAddMenu, false))) {   // açılış odağı geçsin
-        ImGui::SetNextWindowPos(ImVec2(addX, ImGui::GetItemRectMax().y + 8.f));
+    // Görsel doğrulama: "Ekle" listesi (boş sahne kartı da aynısını açar).
+    if (m_openAddMenu && ImGui::GetFrameCount() > 20 && std::exchange(m_openAddMenu, false)) {
+        m_addMenuPos = ImVec2(mx.x + 8.f, mn.y);
         ImGui::OpenPopup("##viewport_add");
     }
 
-    ImGui::PopStyleVar();
-    const ImRect r = pill.finish(pad);
-    addViewOverlayRect(r.Min, r.Max);
-
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f, 8.f));
     if (ImGui::BeginPopup("##snap_opts")) {
-        ImGui::MenuItem("Izgaraya kenetle", nullptr, &m_snap);
-        ImGui::MenuItem("Nesnelere ve kılavuzlara hizala", nullptr, &m_snapObjects);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("Sürüklenen nesne yakındaki nesnelerin kenarlarına, merkezlerine\n"
-                              "ve kılavuz çizgilerine oturur; oturduğu hiza pembe çizgiyle görünür.");
-        MenuSection("Taşıma adımı");
+        if (m_view3D) drawView3DMenu();
+        else drawSnapMenu();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
+// Kenetleme ayarları: araç rayındaki mıknatısın sağ tıkı ve başlığın ⋯ menüsü.
+void EditorApp::drawSnapMenu() {
+    ImGui::MenuItem(tr("Izgaraya kenetle"), nullptr, &m_snap);
+    ImGui::MenuItem(tr("Nesnelere ve kılavuzlara hizala"), nullptr, &m_snapObjects);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip(tr("Sürüklenen nesne yakındaki nesnelerin kenarlarına, merkezlerine\n"
+                          "ve kılavuz çizgilerine oturur; oturduğu hiza pembe çizgiyle görünür."));
+    if (ImGui::BeginMenu(tr("Taşıma adımı"))) {
         for (float v : { 4.f, 8.f, 16.f, 32.f, 64.f }) {
-            char lbl[16]; std::snprintf(lbl, sizeof(lbl), "%.0f px", v);
+            char lbl[16]; std::snprintf(lbl, sizeof(lbl), tr("%.0f px"), v);
             if (ImGui::MenuItem(lbl, nullptr, m_snapMove == v)) { m_snapMove = v; m_snap = true; }
         }
-        MenuSection("Dönme adımı");
+        ImGui::Separator();
+        ImGui::SetNextItemWidth(110.f);
+        ImGui::DragFloat(tr("Özel"), &m_snapMove, 1.f, 1.f, 256.f, tr("%.0f px"));
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu(tr("Dönme adımı"))) {
         for (float v : { 5.f, 15.f, 30.f, 45.f, 90.f }) {
             char lbl[16]; std::snprintf(lbl, sizeof(lbl), "%.0f°", v);
             if (ImGui::MenuItem(lbl, nullptr, m_snapAngle == v)) { m_snapAngle = v; m_snap = true; }
         }
-        ImGui::Separator();
-        ImGui::SetNextItemWidth(110.f);
-        ImGui::DragFloat("Özel adım", &m_snapMove, 1.f, 1.f, 256.f, "%.0f px");
-        ImGui::EndPopup();
+        ImGui::EndMenu();
     }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  Görünüm katmanı — sağ altta yakınlaştırma + "Görünüm ▾" listesi
+//  Sahne başlığı — yakınlaştırma çipi ve ⋯ (görünüm + kenetleme)
 // ════════════════════════════════════════════════════════════════════════════
-void EditorApp::drawViewportOverlay() {
+void EditorApp::drawViewportHeader(EditorUI::HeaderActions& a) {
     using EditorUI::Icon;
-    const auto& pal = EditorTheme::pal();
-    const ImVec2 BTN(0.f, 28.f);
-    const float pad = 5.f;
-
-    char zoomLabel[16];
-    std::snprintf(zoomLabel, sizeof(zoomLabel), "%%%d", (int)std::lround(m_zoom * 100.f));
-    const float zoomW = ImGui::CalcTextSize("%100").x + 16.f;
-    const float viewW = ImGui::CalcTextSize("Görünüm").x + BTN.y + 12.f, arrowW = 16.f;
-    const float totalW = zoomW + viewW + arrowW + 2.f * 2.f;
-
-    // Sağ ALT köşe: üst köşeler oyunun ekran yazılarına (skor, can) kalır.
-    OverlayPill pill(ImVec2(m_viewportTopLeft.x + m_viewportSize.x - totalW - 10.f - pad,
-                            m_viewportTopLeft.y + m_viewportSize.y - BTN.y - 10.f - pad));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2.f, 0.f));
-
-    // Yakınlaştırma göstergesi: tıklayınca %100'e döner.
-    ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
-    ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.5f, 0.5f));
-    if (ImGui::Selectable(zoomLabel, false, 0, ImVec2(zoomW, BTN.y)))
-        m_zoom = 1.f;
-    ImGui::PopStyleVar();
-    ImGui::PopStyleColor();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        ImGui::SetTooltip("Yakınlaştırma — tıkla: %%100\nFare tekerleği ile değiştir");
-
-    ImGui::SameLine();
-    const float anchorX = ImGui::GetCursorScreenPos().x;
-    if (EditorUI::ToolButton("vp_view", Icon::Grid, false, true,
-                             "Sahne görünümü seçenekleri", ImVec2(viewW, BTN.y), 0,
-                             "Görünüm")) {
-        // Liste düğmenin ÜSTÜNE açılır (sahnenin alt kenarındayız).
-        ImGui::SetNextWindowPos(ImVec2(anchorX, ImGui::GetItemRectMin().y - 8.f),
-                                ImGuiCond_Always, ImVec2(0.f, 1.f));
-        ImGui::OpenPopup("##viewport_view");
-    }
-    ImGui::SameLine(0.f, 1.f);
-    if (EditorUI::DropdownArrow("vp_view_more", "##viewport_view", anchorX,
-                                ImVec2(arrowW, BTN.y))) {
-        // DropdownArrow listeyi aşağı konumlar; burada yukarı açılsın.
-        ImGui::SetNextWindowPos(ImVec2(anchorX, ImGui::GetItemRectMin().y - 8.f),
-                                ImGuiCond_Always, ImVec2(0.f, 1.f));
-    }
-    ImGui::PopStyleVar();
-    const ImRect r = pill.finish(pad);
-    addViewOverlayRect(r.Min, r.Max);
-
-    if (ImGui::BeginPopup("##viewport_view")) {
-        MenuSection("Göster");
-        ImGui::MenuItem("Izgara", nullptr, &m_showGrid);
-        ImGui::MenuItem("Cetvel ve kılavuzlar", nullptr, &m_showRulers);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("Cetvelden sahneye sürükle: kılavuz çizgisi. Kılavuzu cetvele geri bırakınca silinir.");
-        if (ImGui::MenuItem("Kılavuzları temizle", nullptr, false, !sceneGuides().empty())) {
-            sceneGuides().clear();
-            saveGuides();
+    if (m_view3D) {
+        if (a.menu("##vp_more3d", Icon::More, tr("3D görünüm: bakış, gösterilenler, tutamaçlar"))) {
+            drawView3DMenu();
+            MenuSection(tr("Kenetleme"));
+            ImGui::MenuItem(tr("Izgaraya kenetle"), nullptr, &m_snap);
+            a.endMenu();
         }
-        if (bool show = Application::showColliders(); ImGui::MenuItem("Çarpıştırıcılar", "F1", &show))
-            Application::setShowColliders(show);
-        ImGui::MenuItem("Oyun kamerasının çerçevesi", nullptr, &m_showCamPreview);
-        ImGui::MenuItem("Parçacık önizleme", nullptr, &m_particlePreview);
-        ImGui::MenuItem("Parallax önizlemesi", nullptr, &m_previewParallax);
+    } else
+    if (a.menu("##vp_more", Icon::More, tr("Sahne görünümü: gösterilenler, kenetleme, kılavuzlar"))) {
+        MenuSection(tr("Göster"));
+        ImGui::MenuItem(tr("Izgara"), nullptr, &m_showGrid);
+        ImGui::MenuItem(tr("Cetvel ve kılavuzlar"), nullptr, &m_showRulers);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("Parallax katmanları, oyun kamerası bu görünümün ortasındaymış gibi kayar\n"
-                              "(Oyun panelindeki gibi). Kapalıyken nesneler yazıldıkları yerde durur.");
-        ImGui::MenuItem("Degrade arka plan", nullptr, &m_showGradient);
-        MenuSection("Yakınlaştırma");
-        const float presets[] = { 0.25f, 0.5f, 1.f, 2.f, 4.f };
-        for (float z : presets) {
+            ImGui::SetTooltip(tr("Cetvelden sahneye sürükle: kılavuz çizgisi. Kılavuzu cetvele geri bırakınca silinir."));
+        if (bool show = Application::showColliders(); ImGui::MenuItem(tr("Çarpıştırıcılar"), "F1", &show))
+            Application::setShowColliders(show);
+        ImGui::MenuItem(tr("Oyun kamerasının çerçevesi"), nullptr, &m_showCamPreview);
+        ImGui::MenuItem(tr("Parçacık önizleme"), nullptr, &m_particlePreview);
+        ImGui::MenuItem(tr("Parallax önizlemesi"), nullptr, &m_previewParallax);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip(tr("Parallax katmanları, oyun kamerası bu görünümün ortasındaymış gibi kayar\n"
+                              "(Oyun panelindeki gibi). Kapalıyken nesneler yazıldıkları yerde durur."));
+        MenuSection(tr("Kenetleme"));
+        drawSnapMenu();
+        if (!sceneGuides().empty()) {
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("Kılavuzları temizle"))) {
+                sceneGuides().clear();
+                saveGuides();
+            }
+        }
+        a.endMenu();
+    }
+    if (m_playing) return;   // oyun kendi kamerasıyla görünür
+    // 2D / 3D: Sahne sekmesinin gösterdiği dünya (Godot'nun 2D ve 3D çalışma alanları).
+    if (a.menu("##vp_dim", Icon::Cube, tr("Görünüm: 2D dünya (sprite, arayüz) ya da 3D dünya (mesh, 3D kamera)"),
+               m_view3D ? "3D" : "2D")) {
+        if (ImGui::MenuItem(tr("2D görünüm"), nullptr, !m_view3D)) setView3D(false);
+        if (ImGui::MenuItem(tr("3D görünüm"), nullptr, m_view3D)) setView3D(true);
+        a.endMenu();
+    }
+    if (m_view3D) return;   // 3D'de yakınlaştırma tekerlekle; ön ayar çipi yok
+    char zoomLabel[16];
+    std::snprintf(zoomLabel, sizeof(zoomLabel), tr("%%%d"), static_cast<int>(std::lround(m_zoom * 100.f)));
+    if (a.menu("##vp_zoom", Icon::Crosshair, tr("Yakınlaştırma (fare tekerleği)"), zoomLabel)) {
+        for (float z : { 0.25f, 0.5f, 1.f, 2.f, 4.f }) {
             char lbl[16];
-            std::snprintf(lbl, sizeof(lbl), "%%%d", (int)(z * 100.f));
+            std::snprintf(lbl, sizeof(lbl), tr("%%%d"), static_cast<int>(z * 100.f));
             if (ImGui::MenuItem(lbl, nullptr, std::fabs(m_zoom - z) < 0.001f)) m_zoom = z;
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Seçiliye odaklan", "F", false, m_selected != entt::null))
-            focusSelected();
-        if (ImGui::MenuItem("Başlangıca dön")) { m_camPos = { 0,0 }; m_zoom = 1.f; }
-        ImGui::EndPopup();
+        if (ImGui::MenuItem(tr("Oyun ekranına sığdır"), nullptr, false,
+                            m_editScene && m_editScene->getPrimaryCamera() != entt::null))
+            frameGameCamera();
+        if (ImGui::MenuItem(tr("Seçiliye odaklan"), "F", false, m_selected != entt::null)) focusSelected();
+        if (ImGui::MenuItem(tr("Başlangıca dön"))) { m_camPos = { 0, 0 }; m_zoom = 1.f; }
+        a.endMenu();
     }
 }
 
@@ -762,18 +806,25 @@ void EditorApp::drawViewportOverlay() {
 //  Sağ tık menüsü — tıklanan nesnenin eylemleri ve "buraya ekle"
 // ════════════════════════════════════════════════════════════════════════════
 void EditorApp::drawViewportContextMenu() {
-    if (!ImGui::BeginPopup("##viewport_ctx")) return;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f, 8.f));   // sahne penceresininki sıfır
+    const bool open = ImGui::BeginPopup("##viewport_ctx");
+    ImGui::PopStyleVar();
+    if (!open) return;
     auto& reg = m_editScene->getRegistry();
     const bool hasEntity = m_ctxEntity != entt::null && reg.valid(m_ctxEntity);
 
     auto addHere = [this] {
         EntityTemplates::Kind kind{};
-        if (EntityTemplates::drawMenu(kind)) spawnTemplate(kind, m_ctxWorld);
+        if (!EntityTemplates::drawMenu(kind)) return;
+        if (m_view3D && (EntityTemplates::is3DKind(kind) || EntityTemplates::isNeutralKind(kind)))
+            spawnTemplate3D(kind, spawnPoint3D(&m_ctxMouseLocal));
+        else
+            spawnTemplate(kind, m_ctxWorld);
     };
 
     if (hasEntity) {
         const auto* tag = reg.try_get<TagComponent>(m_ctxEntity);
-        MenuSection(tag ? tag->name.c_str() : "Nesne");
+        MenuSection(tag ? tag->name.c_str() : tr("Nesne"));
         m_selected = m_ctxEntity;
         m_actions.menuItem("edit.cut");
         m_actions.menuItem("edit.copy");
@@ -783,7 +834,7 @@ void EditorApp::drawViewportContextMenu() {
         ImGui::Separator();
         m_actions.menuItem("edit.delete");
         ImGui::Separator();
-        if (ImGui::BeginMenu("Buraya ekle")) {
+        if (ImGui::BeginMenu(tr("Buraya ekle"))) {
             addHere();
             ImGui::EndMenu();
         }
@@ -791,9 +842,12 @@ void EditorApp::drawViewportContextMenu() {
         addHere();
         ImGui::Separator();
         const char* clip = ImGui::GetClipboardText();
-        if (ImGui::MenuItem("Buraya yapıştır", nullptr, false, clip && SceneSerializer::isClipboardText(clip)))
+        if (ImGui::MenuItem(tr("Buraya yapıştır"), nullptr, false, clip && SceneSerializer::isClipboardText(clip)))
             pasteClipboard(&m_ctxWorld);
-        if (ImGui::MenuItem("Görünümü buraya ortala")) m_camPos = m_ctxWorld;
+        if (ImGui::MenuItem(tr("Görünümü buraya ortala"))) {
+            if (m_view3D) m_cam3D.pivot = spawnPoint3D(&m_ctxMouseLocal);
+            else m_camPos = m_ctxWorld;
+        }
         m_actions.menuItem("scene.settings");
     }
     ImGui::EndPopup();
@@ -817,27 +871,25 @@ void EditorApp::drawViewportEmptyHint() {
     const ImVec2 mx(mn.x + size.x, mn.y + size.y);
     if (m_viewportSize.x < size.x + 40.f || m_viewportSize.y < size.y + 120.f) return;
 
-    dl->AddRectFilled(mn, mx, EditorTheme::U32(EditorTheme::alpha(pal.bg0, 0.94f)), 16.f);
-    dl->AddRect(mn, mx, EditorTheme::U32(pal.border), 16.f);
+    dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.light ? pal.bg1 : pal.bg0), EditorTheme::kRadiusLg);
 
-    // Aksan daire içinde +
     const ImVec2 ic(c.x, mn.y + 36.f);
-    dl->AddCircleFilled(ic, 17.f, EditorTheme::U32(EditorTheme::alpha(pal.accent, 0.18f)));
-    EditorUI::DrawIcon(dl, EditorUI::Icon::Plus, ic, 8.f, EditorTheme::U32(pal.accent), 2.f);
+    EditorUI::DrawIcon(dl, EditorUI::Icon::Plus, ic, 10.f, EditorTheme::U32(pal.light ? pal.accentLo : pal.accent), 1.6f);
 
     auto centered = [&](const char* text, float y, const ImVec4& col) {
         const ImVec2 ts = ImGui::CalcTextSize(text);
         dl->AddText(ImVec2(c.x - ts.x * 0.5f, y), EditorTheme::U32(col), text);
     };
-    centered("Sahne henüz boş", mn.y + 62.f, pal.text);
-    centered("Sahnede sağ tıkla ya da Proje panelinden", mn.y + 86.f, pal.textDim);
-    centered("bir görseli buraya sürükle.", mn.y + 104.f, pal.textDim);
+    centered(tr("Sahne henüz boş"), mn.y + 62.f, pal.text);
+    centered(m_view3D ? tr("Sağ tıkla ya da Proje panelinden bir model") : tr("Sahnede sağ tıkla ya da Proje panelinden"),
+             mn.y + 86.f, pal.textDim);
+    centered(m_view3D ? tr("ya da görsel sürükle.") : tr("bir görseli buraya sürükle."), mn.y + 104.f, pal.textDim);
 
     const float bw = 150.f;
     ImGui::SetCursorScreenPos(ImVec2(c.x - bw * 0.5f, mx.y - 42.f));
-    if (EditorUI::FilledButton("empty_add", EditorUI::Icon::Plus, "Nesne ekle",
+    if (EditorUI::FilledButton("empty_add", EditorUI::Icon::Plus, tr("Nesne ekle"),
                                EditorTheme::U32(pal.accent), ImVec2(bw, 30.f))) {
-        ImGui::SetNextWindowPos(ImVec2(c.x - bw * 0.5f, ImGui::GetItemRectMax().y + 6.f));
+        m_addMenuPos = ImVec2(c.x - bw * 0.5f, ImGui::GetItemRectMax().y + 6.f);
         ImGui::OpenPopup("##viewport_add");
     }
     addViewOverlayRect(mn, mx);
@@ -888,6 +940,67 @@ static bool hasSuffix(const std::string& s, const char* suf) {
 }
 
 
+void EditorApp::processDroppedFiles() {
+    if (!m_hasProject || m_showProjectManager) {
+        m_droppedFiles.clear();
+        m_dropBatch = {};
+        m_status = tr("Dosya eklemek için önce bir proje açın.");
+        return;
+    }
+    if (m_assets.importPending()) return;
+    auto& batch = m_dropBatch;
+    if (batch.directory.empty()) {
+        batch.directory = m_assets.currentDirectory();
+        batch.scene = m_editScene;
+    }
+    // Onay penceresi birden çok kare açık kalabilir. Sonuç gelene kadar
+    // sıradaki dosyayı ve bu grupta başarıyla eklenenleri sakla.
+    while (batch.next < m_droppedFiles.size()) {
+        const auto source = std::filesystem::u8path(m_droppedFiles[batch.next]);
+        const auto ext = AssetTypes::lowerExtension(source);
+        batch.hasModel |= AssetTypes::isModel(ext);
+        auto path = batch.waiting ? m_assets.importResult() : m_assets.importExternalFile(source, batch.directory);
+        if (m_assets.importPending()) {
+            batch.waiting = true;
+            return;
+        }
+        batch.waiting = false;
+        ++batch.next;
+        if (!path.empty()) batch.imported.emplace_back(std::move(path));
+        else if (AssetTypes::isImage(ext) || AssetTypes::isModelPart(ext)) batch.missingPart = true;
+    }
+    m_droppedFiles.clear();
+    const auto completed = std::exchange(m_dropBatch, DropBatch{});
+    if (completed.imported.empty()) return;
+    if (!m_dropOnViewport || m_playing || !m_editScene || completed.scene.lock() != m_editScene) {
+        m_status = std::to_string(completed.imported.size()) + tr(" dosya projeye eklendi (Proje paneli). "
+                   "Sahneye koymak için sürükleyin.");
+        m_focusProjectPanel = true;
+        return;
+    }
+    if (completed.hasModel) MeshLibrary::reloadChanged();
+    for (const auto& path : completed.imported) {
+        const auto ext = AssetTypes::lowerExtension(std::filesystem::u8path(path));
+        if (completed.hasModel && (AssetTypes::isImage(ext) || AssetTypes::isModelPart(ext))) continue;
+        if (completed.missingPart && AssetTypes::isModel(ext)) {
+            m_status = tr("Modelin tüm dosyaları aktarılamadı. Eksikleri tamamlayıp modeli sahneye sürükleyin.");
+            continue;
+        }
+        dropOnScene(path, m_dropPoint - m_viewportTopLeft);
+    }
+}
+
+void EditorApp::dropOnScene(const std::string& path, const glm::vec2& mouseLocal) {
+    if (!m_editScene || m_playing) return;
+    const auto ext = AssetTypes::lowerExtension(std::filesystem::u8path(path));
+    if (AssetTypes::isModelPart(ext)) {
+        m_status = tr("Bu dosya bir modelin parçası. Asıl modeli 3D görünüme sürükleyin.");
+    } else if (!m_view3D && AssetTypes::isModel(ext)) {
+        m_status = tr("Modeli eklemek için 3D görünüme geçip Proje panelinden sürükleyin.");
+    } else if (m_view3D) handleViewportDrop3D(path, mouseLocal);
+    else handleViewportDrop(path, screenToWorld(mouseLocal));
+}
+
 void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& world) {
     if (!m_editScene) return;
     std::string ext = lowerExt(path);
@@ -895,10 +1008,10 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
     // ── Görsel → gerçek boyutunda sprite entity ─────────────────────────
     if (AssetTypes::isImage(ext)) {
         unsigned int tex = AssetManager::loadTexture(path);
-        if (!tex) { m_status = "Doku yüklenemedi: " + path; return; }
+        if (!tex) { m_status = tr("Doku yüklenemedi: ") + path; return; }
 
         namespace fs = std::filesystem;
-        Entity e = m_editScene->createEntity(fs::path(path).stem().string());
+        Entity e = m_editScene->createEntity(fs::u8path(path).stem().u8string());
         Hierarchy::makeNameUnique(m_editScene->getRegistry(), e.getHandle());
         auto& t = e.getComponent<TransformComponent>();
         t.position = { world.x, world.y, 0.f };
@@ -910,7 +1023,7 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
             sp.size = { (float)w, (float)h };
         m_selected = e.getHandle();
         pushHistory();
-        m_status = "Sprite eklendi: " + path;
+        m_status = tr("Sprite eklendi: ") + path;
         return;
     }
 
@@ -923,8 +1036,8 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
                 t->position = { world.x, world.y, 0.f };
             m_selected = h;
             pushHistory();
-            m_status = "Prefab örneği: " + path;
-        } else m_status = "Prefab açılamadı: " + path;
+            m_status = tr("Prefab örneği: ") + path;
+        } else m_status = tr("Prefab açılamadı: ") + path;
         return;
     }
 
@@ -934,9 +1047,9 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
         int n = TiledImporter::importTMJ(*m_editScene, path, &err);
         if (n > 0) {
             pushHistory();
-            m_status = std::to_string(n) + " katman aktarıldı" +
+            m_status = std::to_string(n) + tr(" katman aktarıldı") +
                        (err.empty() ? "" : ("  (" + err + ")"));
-        } else m_status = "Tiled aktarılamadı: " + err;
+        } else m_status = tr("Tiled aktarılamadı: ") + err;
         return;
     }
 
@@ -944,15 +1057,15 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
     // Her .json sahne değildir (project.json, oyun verisi): içeriğe bakılır.
     if (ext == ".json") {
         if (AssetPanel::isSceneFile(path)) requestOpenScene(path);
-        else m_status = "Sahne dosyası değil: " + std::filesystem::path(path).filename().u8string() +
-                        " (kod editöründe açmak için Proje panelinde çift tıklayın)";
+        else m_status = tr("Sahne dosyası değil: ") + std::filesystem::path(path).filename().u8string() +
+                        tr(" (kod editöründe açmak için Proje panelinde çift tıklayın)");
         return;
     }
 
     // ── Ses → AudioSource'lu entity ─────────────────────────────────────
     if (AssetTypes::isAudio(ext)) {
         namespace fs = std::filesystem;
-        Entity e = m_editScene->createEntity(fs::path(path).stem().string());
+        Entity e = m_editScene->createEntity(fs::u8path(path).stem().u8string());
         Hierarchy::makeNameUnique(m_editScene->getRegistry(), e.getHandle());
         e.getComponent<TransformComponent>().position = { world.x, world.y, 0.f };
         auto& a = e.addComponent<AudioSourceComponent>();
@@ -960,11 +1073,11 @@ void EditorApp::handleViewportDrop(const std::string& path, const glm::vec2& wor
         a.playOnStart = true;
         m_selected = e.getHandle();
         pushHistory();
-        m_status = "AudioSource eklendi: " + path;
+        m_status = tr("AudioSource eklendi: ") + path;
         return;
     }
 
-    m_status = "Bu dosya türü viewport'a bırakılamaz: " + ext;
+    m_status = tr("Bu dosya türü viewport'a bırakılamaz: ") + ext;
 }
 
 // Karo boyama: fırça basılı tuttukça boyar; çizgi ve dikdörtgen bırakınca,
@@ -1045,7 +1158,7 @@ std::vector<Autotile::Cell> EditorApp::tileToolCells(const TilemapComponent& map
 // Boyama önizlemesi: etkilenecek hücreler (silerken kırmızı). Dikdörtgen tek
 // çerçeve, dolgu yalnız imlecin hücresi olarak gösterilir (bölge büyük olabilir).
 void EditorApp::drawTilePreview(ImDrawList* dl) {
-    if (!m_tiles.paintMode || !(m_viewportHovered || m_tileDrag) || m_selected == entt::null) return;
+    if (!tilePaintingActive() || !(m_viewportHovered || m_tileDrag) || m_selected == entt::null) return;
     auto& reg = m_editScene->getRegistry();
     if (!reg.valid(m_selected)) return;
     const auto* tm = reg.try_get<TilemapComponent>(m_selected);
@@ -1084,7 +1197,7 @@ void EditorApp::drawTilePreview(ImDrawList* dl) {
 // Kare 31'deki görüntü öncesini, 45 sonrasını gösterir.
 void EditorApp::driveTilePaintCheck() {
     static const bool enabled = [] {
-        const char* focus = std::getenv("MYENGINE_EDITOR_FOCUS");
+        const char* focus = std::getenv("CROWENGINE_EDITOR_FOCUS");
         return focus && std::string(focus) == "tiles-paint";
     }();
     const int f = ImGui::GetFrameCount();
@@ -1113,35 +1226,35 @@ void EditorApp::driveTilePaintCheck() {
 
 void EditorApp::drawImportTilemapPopup() {
     if (m_openImportPopup) {
-        ImGui::OpenPopup("Tiled Haritası İçe Aktar");
+        ImGui::OpenPopup(tr("Tiled Haritası İçe Aktar"));
         m_openImportPopup = false;
     }
     ImVec2 cn = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(cn, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
-    if (ImGui::BeginPopupModal("Tiled Haritası İçe Aktar", nullptr,
+    if (ImGui::BeginPopupModal(tr("Tiled Haritası İçe Aktar"), nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextWrapped("Tiled'da 'Tile Layer Format: CSV' ve JSON (.tmj) "
+        ImGui::TextWrapped(tr("Tiled'da 'Tile Layer Format: CSV' ve JSON (.tmj) "
                            "olarak kaydedilmiş bir harita seçin. Tileset gömülü "
-                           "ya da .tsj olabilir.");
+                           "ya da .tsj olabilir."));
         ImGui::SetNextItemWidth(360.f);
         ImGui::InputText("##tmjpath", m_importBuf, sizeof(m_importBuf));
         ImGui::Separator();
 
-        if (ImGui::Button("İçe Aktar", ImVec2(120, 0))) {
+        if (ImGui::Button(tr("İçe Aktar"), ImVec2(120, 0))) {
             std::string err;
             int n = TiledImporter::importTMJ(*m_editScene, m_importBuf, &err);
             if (n > 0) {
                 pushHistory();
-                m_status = std::to_string(n) + " katman aktarıldı" +
+                m_status = std::to_string(n) + tr(" katman aktarıldı") +
                            (err.empty() ? "" : ("  (" + err + ")"));
                 ImGui::CloseCurrentPopup();
             } else {
-                m_status = "Tiled aktarılamadı: " + err;
+                m_status = tr("Tiled aktarılamadı: ") + err;
             }
         }
         ImGui::SameLine();
-        if (ImGui::Button("İptal", ImVec2(90, 0)))
+        if (ImGui::Button(tr("İptal"), ImVec2(90, 0)))
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }

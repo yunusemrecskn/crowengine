@@ -2,6 +2,7 @@
 #include "Core/Log.h"
 #include "Core/VirtualFS.h"
 #include "Renderer/ShaderMaterial.h"
+#include "Renderer/ShaderPackage.h"
 #include "RHI/GraphicsDevice.h"
 #include <chrono>
 #include <cmath>
@@ -45,6 +46,7 @@ std::unordered_map<std::string, std::string>& builtinSources() {
 }
 
 bool readFile(const std::string& path, std::string& out) {
+    if (VirtualFS::sealed()) return VirtualFS::readFile(path, out);
     const auto it = builtinSources().find(path);
     if (it != builtinSources().end()) { out = it->second; return true; }
     return VirtualFS::readFile(path, out);   // paket (dışa aktarılan oyun) ya da disk
@@ -55,8 +57,8 @@ bool readFile(const std::string& path, std::string& out) {
 bool rebuild(Entry& entry) {
     ShaderLibrary::Shader& s = entry.shader;
     std::error_code ec;
-    entry.mtime = fs::last_write_time(s.path, ec);
-    entry.hasMtime = !ec;
+    if (!VirtualFS::mounted()) entry.mtime = fs::last_write_time(s.path, ec);
+    entry.hasMtime = !VirtualFS::mounted() && !ec;
 
     std::string source;
     if (!readFile(s.path, source)) {
@@ -67,7 +69,9 @@ bool rebuild(Entry& entry) {
     const RenderBackend backend = dev ? dev->backend() : RenderBackend::Vulkan;
     CompiledShader compiled;
     std::string error;
-    if (!ShaderCompiler::compile(source, backend, compiled, error)) {
+    const bool ready = VirtualFS::sealed() ? ShaderPackage::load(source, backend, compiled, error)
+                                           : ShaderCompiler::compile(source, backend, compiled, error);
+    if (!ready) {
         s.error = error;
         return false;
     }
@@ -226,6 +230,7 @@ const ShaderLibrary::Resolved* ShaderLibrary::resolve(const ShaderMaterial& m) {
 void ShaderLibrary::setTextureLoader(TextureLoader loader) { g_textureLoader = loader; }
 
 int ShaderLibrary::pollChanges() {
+    if (VirtualFS::mounted()) return 0;
     int rebuilt = 0;
     for (auto& [path, entry] : g_shaders) {
         std::error_code ec;

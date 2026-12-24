@@ -173,7 +173,7 @@ def main():
         copied += 1
 
     with open(os.path.join(args.out, "script_sdk.txt"), "w", encoding="utf-8") as f:
-        f.write("# MyEngine script SDK (paketlenmiş uygulama)\n")
+        f.write("# CrowEngine script SDK (paketlenmiş uygulama)\n")
         f.write(f"version {sdk['version']}\n")
         f.write(f"std {sdk['std']}\n")
         if sdk["target"]:

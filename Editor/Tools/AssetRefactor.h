@@ -1,6 +1,8 @@
 #pragma once
+#include "Core/Digest.h"
 #include <filesystem>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -12,7 +14,9 @@
 //  "art/oyuncu.png", script'lerde spawn("prefabs/kivilcim.prefab.json"),
 //  project.json'da "startScene". Taşımada bu tırnaklı yollar bütün metin
 //  dosyalarında (sahne, prefab, script, shader, çeviri...) yeni yola yazılır;
-//  klasör taşınınca altındaki her yol ("art/...") da. Yan dosyalar dosyayla
+//  klasör taşınınca altındaki her yol ("art/...") da. Modeller (.gltf, .glb,
+//  .obj, .mtl) kendi klasörlerine göreli yazar; onları ModelRefs izler: hem
+//  başvurdukları dosya hem modelin kendisi taşınınca. Yan dosyalar dosyayla
 //  gider: oyuncu.png.meta (UUID, içe aktarma ayarı) ve karo görselinin
 //  oyuncu.tileset.json'u.
 // ══════════════════════════════════════════════════════════════════════════════
@@ -34,18 +38,22 @@ struct FileRefs {
     std::string path;   // köke göreli
     int count = 0;
 };
-// Diske dokunmaz: hangi metin dosyalarında kaç başvuru var. Taşınan yolun
+// Diske dokunmaz: hangi metin ve model dosyalarında kaç başvuru var. Taşınan yolun
 // kendisi (ve klasörün içi) de taranır: kendine başvuran sahne gibi.
 std::vector<FileRefs> findReferences(const std::filesystem::path& root, const std::string& rel,
                                      bool directory);
 int totalReferences(const std::vector<FileRefs>& refs);
 
 struct Result {
+    struct Rewrite {
+        Digest::Sha256 before, after;
+        std::size_t size;
+    };
     bool ok = false;
     std::string error;                 // ok değilse ne oldu (hiçbir şey taşınmadı)
     std::vector<std::string> warnings; // taşındı ama bir yan dosya / başvuru yazılamadı
     std::vector<std::pair<std::string, std::string>> moved;   // yan dosyalar dahil
-    std::vector<std::string> rewritten;                        // güncellenen dosyalar (yeni yerleri)
+    std::unordered_map<std::string, Rewrite> rewritten;        // yeni yol → yapılan değişiklik
     int references = 0;
 };
 // Yolu ve yan dosyalarını taşır; updateReferences ise başvuruları yazar.

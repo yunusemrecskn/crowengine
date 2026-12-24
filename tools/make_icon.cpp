@@ -1,36 +1,34 @@
-// MyEngine uygulama ikonu (1024×1024 PNG): editör başlığındaki logonun büyük
-// hali — turkuaz yuvarlak kare, koyu elmas, sağ üstte sarı nokta. macOS Big Sur
-// ikon ızgarasına göre gövde 824 px, altta yumuşak gölge.
+// CrowEngine uygulama simgesi ve logo görselleri. Karga çizimi ve piksele
+// dökülmesi Editor/UI/CrowMark.h'tan gelir (editördeki işaretle aynı kod):
+//
+//   make_icon AppIcon.png              1024 px macOS/Windows simgesi: kemik
+//                                      rengi yuvarlak kare, mürekkep karga,
+//                                      altta yumuşak gölge (Big Sur ızgarası)
+//   make_icon --mark logo.png [px]     zeminsiz karga (şeffaf), belgeler için
+//   make_icon --svg logo.svg           simgenin vektör hali (zeminli)
+//   make_icon --svg-mark karga.svg     zeminsiz karganın vektör hali
 //
 //   clang++ -std=c++17 -O2 -I. -IThirdParty tools/make_icon.cpp -o /tmp/make_icon
-//   /tmp/make_icon cmake/AppIcon.png
+//   tools/make_icons.sh   (PNG'den AppIcon.icns ve AppIcon.ico)
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb/stb_image_write.h"
+#include "Editor/UI/CrowMark.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
 
 struct Color { float r, g, b, a; };
 
-float roundedBox(float px, float py, float cx, float cy, float hw, float hh, float r) {
-    const float qx = std::fabs(px - cx) - hw + r;
-    const float qy = std::fabs(py - cy) - hh + r;
-    const float ox = std::max(qx, 0.f), oy = std::max(qy, 0.f);
-    return std::sqrt(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.f) - r;
-}
+Color rgb(int r, int g, int b, float a = 1.f) { return { r / 255.f, g / 255.f, b / 255.f, a }; }
 
-float diamond(float px, float py, float cx, float cy, float size, float round) {
-    // |x| + |y| ≤ size, köşeleri round kadar yumuşatılmış (L1 mesafe ölçeği).
-    const float d = (std::fabs(px - cx) + std::fabs(py - cy) - size) * 0.70710678f;
-    return d - round * 0.f;
-}
-
-float circle(float px, float py, float cx, float cy, float r) {
-    return std::hypot(px - cx, py - cy) - r;
-}
+// Simgenin iki rengi: kemik zemin, mürekkep karga.
+const Color kPaper = rgb(236, 232, 222);
+const Color kInk = rgb(17, 17, 19);
 
 Color over(Color dst, Color src) {
     const float a = src.a + dst.a * (1.f - src.a);
@@ -39,68 +37,114 @@ Color over(Color dst, Color src) {
     return { mix(src.r, dst.r), mix(src.g, dst.g), mix(src.b, dst.b), a };
 }
 
-Color lerp(Color a, Color b, float t) {
-    return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t,
-             a.a + (b.a - a.a) * t };
+bool writePng(const char* path, int N, const std::vector<Color>& px) {
+    std::vector<unsigned char> bytes(px.size() * 4);
+    for (size_t i = 0; i < px.size(); ++i) {
+        const Color& c = px[i];
+        bytes[i * 4 + 0] = static_cast<unsigned char>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255.f));
+        bytes[i * 4 + 1] = static_cast<unsigned char>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255.f));
+        bytes[i * 4 + 2] = static_cast<unsigned char>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255.f));
+        bytes[i * 4 + 3] = static_cast<unsigned char>(std::lround(std::clamp(c.a, 0.f, 1.f) * 255.f));
+    }
+    if (stbi_write_png(path, N, N, 4, bytes.data(), N * 4)) return true;
+    std::fprintf(stderr, "yazılamadı: %s\n", path);
+    return false;
 }
 
-Color rgb(int r, int g, int b) { return { r / 255.f, g / 255.f, b / 255.f, 1.f }; }
+// Simge: Big Sur ızgarasında 824 px gövde, altta yumuşak gölge, düz kemik
+// zemin üstünde mürekkep karga.
+int writeIcon(const char* path) {
+    const int N = 1024, SS = CrowMark::kSupersample;
+    const float cx = 512.f, cy = 500.f, half = 412.f, radius = 2.f * half * CrowMark::kTileRadius;
+    const float ox = cx - half, oy = cy - half, s = 2.f * half;
+    const std::vector<float> ink = CrowMark::coverage(CrowMark::polygons(false, ox, oy, s), N, SS);
+    const std::vector<float> cut = CrowMark::coverage(CrowMark::polygons(true, ox, oy, s), N, SS);
+    std::vector<Color> px(static_cast<size_t>(N) * N);
+    for (int y = 0; y < N; ++y) {
+        for (int x = 0; x < N; ++x) {
+            const size_t i = static_cast<size_t>(y) * N + x;
+            const float fx = x + 0.5f, fy = y + 0.5f;
+            Color c{ 0, 0, 0, 0 };
+            const float shadow = CrowMark::roundedBox(fx, fy, cx, cy + 18.f, half, half, radius);
+            const float sa = std::clamp(1.f - (shadow + 4.f) / 34.f, 0.f, 1.f);
+            c = over(c, { 0, 0, 0, 0.28f * sa * sa });
+            const float body = CrowMark::tileCoverage(fx, fy, cx, cy, half);
+            c = over(c, { kPaper.r, kPaper.g, kPaper.b, body });
+            c = over(c, { kInk.r, kInk.g, kInk.b, CrowMark::crowAlpha(ink[i], cut[i]) * body });
+            px[i] = c;
+        }
+    }
+    return writePng(path, N, px) ? 0 : 1;
+}
+
+// Zeminsiz karga: oyuklar gerçek boşluktur (şeffaf).
+int writeMark(const char* path, int N) {
+    const CrowMark::Masks masks = CrowMark::rasterize(N);
+    std::vector<Color> px(static_cast<size_t>(N) * N);
+    for (size_t i = 0; i < px.size(); ++i) px[i] = { kInk.r, kInk.g, kInk.b, masks.crow[i] };
+    return writePng(path, N, px) ? 0 : 1;
+}
+
+// Vektör hali. tile: kemik zeminli yuvarlak kare (simge); değilse zeminsiz
+// karga, oyuklar maskeyle gerçek boşluk olur (sunum, belge, koyu zemin).
+int writeSvg(const char* path, bool tile) {
+    // Her şekil ayrı <path>: üst üste binen parçaların (bacak, dal) sarım
+    // yönleri birbirini götürüp boşluk açmasın.
+    auto d = [](bool cuts, const char* fill) {
+        std::string out;
+        char buf[160];
+        for (int i = 0; i < CrowMark::kShapeCount; ++i) {
+            const CrowMark::Shape& shape = CrowMark::kShapes[i];
+            if (shape.cut != cuts) continue;
+            out += std::string("<path fill=\"") + fill + "\" d=\"";
+            if (shape.width > 0.f) {
+                // Çizgi: kenarları çokgen olarak yazılır.
+                char cmd = 'M';
+                CrowMark::flatten(shape, 24, [&](CrowMark::Pt p) {
+                    std::snprintf(buf, sizeof buf, "%c%.1f %.1f", cmd, p.x * 1024.f, p.y * 1024.f);
+                    out += buf;
+                    cmd = 'L';
+                });
+                out += "Z\"/>";
+                continue;
+            }
+            std::snprintf(buf, sizeof buf, "M%.1f %.1f", shape.start.x * 1024.f, shape.start.y * 1024.f);
+            out += buf;
+            for (int k = 0; k < shape.count; ++k) {
+                const CrowMark::Seg& sg = shape.segs[k];
+                std::snprintf(buf, sizeof buf, "C%.1f %.1f %.1f %.1f %.1f %.1f",
+                              sg.c1.x * 1024.f, sg.c1.y * 1024.f, sg.c2.x * 1024.f, sg.c2.y * 1024.f,
+                              sg.p.x * 1024.f, sg.p.y * 1024.f);
+                out += buf;
+            }
+            out += "Z\"/>";
+        }
+        return out;
+    };
+    FILE* f = std::fopen(path, "wb");
+    if (!f) { std::fprintf(stderr, "yazılamadı: %s\n", path); return 1; }
+    std::fprintf(f, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1024 1024\" role=\"img\" "
+                    "aria-label=\"CrowEngine\">\n");
+    if (tile) {
+        std::fprintf(f, "  <rect width=\"1024\" height=\"1024\" rx=\"231\" fill=\"#ece8de\"/>\n  %s\n  %s\n",
+                     d(false, "#111113").c_str(), d(true, "#ece8de").c_str());
+    } else {
+        std::fprintf(f,
+                     "  <mask id=\"oyuk\"><rect width=\"1024\" height=\"1024\" fill=\"#fff\"/>%s</mask>\n"
+                     "  <g mask=\"url(#oyuk)\">%s</g>\n",
+                     d(true, "#000").c_str(), d(false, "#111113").c_str());
+    }
+    std::fprintf(f, "</svg>\n");
+    std::fclose(f);
+    return 0;
+}
 
 } // namespace
 
 int main(int argc, char** argv) {
-    const char* out = argc > 1 ? argv[1] : "AppIcon.png";
-    const int N = 1024, SS = 4;
-    const float cx = 512.f, cy = 500.f, half = 412.f, radius = 186.f;
-    std::vector<unsigned char> pixels(static_cast<size_t>(N) * N * 4);
-    const Color top = rgb(62, 230, 208), bottom = rgb(16, 160, 145);
-    const Color ink = rgb(17, 22, 30), amber = rgb(251, 191, 36);
-
-    for (int y = 0; y < N; ++y) {
-        for (int x = 0; x < N; ++x) {
-            Color acc{ 0, 0, 0, 0 };
-            for (int sy = 0; sy < SS; ++sy) {
-                for (int sx = 0; sx < SS; ++sx) {
-                    const float px = x + (sx + 0.5f) / SS, py = y + (sy + 0.5f) / SS;
-                    Color c{ 0, 0, 0, 0 };
-                    // Gölge: gövdenin altında, yumuşak.
-                    const float shadow = roundedBox(px, py, cx, cy + 18.f, half, half, radius);
-                    const float sa = std::clamp(1.f - (shadow + 4.f) / 34.f, 0.f, 1.f);
-                    c = over(c, { 0, 0, 0, 0.28f * sa * sa });
-                    // Gövde: dikey degrade.
-                    const float body = roundedBox(px, py, cx, cy, half, half, radius);
-                    if (body < 0.f) {
-                        const float t = std::clamp((py - (cy - half)) / (2.f * half), 0.f, 1.f);
-                        Color g = lerp(top, bottom, t);
-                        // Üst kenarda ince parlaklık.
-                        const float rim = std::clamp(1.f - (-body) / 10.f, 0.f, 1.f) *
-                                          std::clamp(1.f - t * 3.f, 0.f, 1.f);
-                        g = lerp(g, rgb(255, 255, 255), 0.25f * rim);
-                        c = over(c, g);
-                    }
-                    // Elmas.
-                    if (diamond(px, py, cx, cy + 6.f, 250.f, 0.f) < 0.f) c = over(c, ink);
-                    // Sarı nokta (gövde rengiyle çevrili).
-                    const float dot = circle(px, py, cx + half - 52.f, cy - half + 52.f, 96.f);
-                    if (dot < 18.f && dot >= 0.f && body < 0.f) c = over(c, lerp(top, bottom, 0.08f));
-                    if (dot < 0.f) c = over(c, amber);
-                    acc.r += c.r * c.a; acc.g += c.g * c.a; acc.b += c.b * c.a; acc.a += c.a;
-                }
-            }
-            const float n = static_cast<float>(SS * SS);
-            const float a = acc.a / n;
-            unsigned char* p = &pixels[(static_cast<size_t>(y) * N + x) * 4];
-            const float inv = acc.a > 0.f ? 1.f / acc.a : 0.f;
-            p[0] = static_cast<unsigned char>(std::lround(std::clamp(acc.r * inv, 0.f, 1.f) * 255.f));
-            p[1] = static_cast<unsigned char>(std::lround(std::clamp(acc.g * inv, 0.f, 1.f) * 255.f));
-            p[2] = static_cast<unsigned char>(std::lround(std::clamp(acc.b * inv, 0.f, 1.f) * 255.f));
-            p[3] = static_cast<unsigned char>(std::lround(std::clamp(a, 0.f, 1.f) * 255.f));
-        }
-    }
-    if (!stbi_write_png(out, N, N, 4, pixels.data(), N * 4)) {
-        std::fprintf(stderr, "yazılamadı: %s\n", out);
-        return 1;
-    }
-    std::printf("%s\n", out);
-    return 0;
+    if (argc >= 3 && std::strcmp(argv[1], "--mark") == 0)
+        return writeMark(argv[2], argc >= 4 ? std::max(16, std::atoi(argv[3])) : 512);
+    if (argc >= 3 && std::strcmp(argv[1], "--svg") == 0) return writeSvg(argv[2], /*tile=*/true);
+    if (argc >= 3 && std::strcmp(argv[1], "--svg-mark") == 0) return writeSvg(argv[2], /*tile=*/false);
+    return writeIcon(argc > 1 ? argv[1] : "AppIcon.png");
 }

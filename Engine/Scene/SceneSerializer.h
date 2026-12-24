@@ -2,6 +2,7 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include "Core/Digest.h"
 #include "Scene/Scene.h"
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -27,9 +28,19 @@ class SceneSerializer {
 public:
     // ── Dosya tabanlı ────────────────────────────────────────────────────
     static bool serialize(Scene& scene, const std::string& path);
+    // Yeni sahne oluştururken arada aynı adla yazılan dosyayı korur.
+    static bool serializeNew(Scene& scene, const std::string& path);
     // Mevcut entity'ler TEMİZLENMEZ. Girdi önce geçici sahnede tamamen
     // doğrulanır; hata halinde canlı sahneye hiçbir entity eklenmez.
     static bool deserialize(Scene& scene, const std::string& path);
+    // Editör, açtığı ve yazdığı baytları tanır. Aynı dosyayı başarılı
+    // okuma/yazmadan sonra ikinci kez açarak farklı bir sürümü kabul etmez.
+    struct FileRevision {
+        std::size_t size = 0;  // henüz diskte olmayan yeni sahne
+        Digest::Sha256 digest{};
+    };
+    static bool readDocument(Scene& scene, const std::string& path, FileRevision* revision);
+    static bool writeDocument(Scene& scene, const std::string& path, bool createOnly, FileRevision* revision);
     // Son başarısız deserialize çağrısının nedeni ("entity.AnimationPlayer…: unknown ease"); başarıda boş.
     static const std::string& lastError();
 

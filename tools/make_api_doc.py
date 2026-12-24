@@ -35,6 +35,7 @@ HEADERS = [
     ("Core/Random.h", ["Random"]),
     ("Core/MathUtils.h", []),
     ("Core/Localization.h", ["Localization"]),
+    ("Core/BackgroundTasks.h", []),
 ]
 
 POLICY = """\
@@ -49,7 +50,7 @@ Script SDK'sı motorla aynı sürüm numarasını taşır (`MAJOR.MINOR.PATCH`, 
 - **MINOR** (5.1 → 5.2): yalnız ekleme (yeni işlev, bileşen, alan, olay).
   Mevcut script'ler kaynak olarak değişmeden derlenir. Bileşen ya da `Script`
   düzeni değiştiyse modülün yeniden derlenmesi gerekir: motor eski modülü
-  `myengine_module_abi` denetimiyle reddeder ve editör kaynakları kendiliğinden
+  `crowengine_module_abi` denetimiyle reddeder ve editör kaynakları kendiliğinden
   yeniden derler (`ModuleAbi::kInterfaceRevision`).
 - **MAJOR** (5 → 6): bir şey kaldırılabilir ya da adı değişebilir. Önce en az
   bir MINOR sürüm boyunca eski ad yönlendirici olarak kalır ve
@@ -64,7 +65,7 @@ Script SDK'sı motorla aynı sürüm numarasını taşır (`MAJOR.MINOR.PATCH`, 
 """
 
 SECTION = re.compile(r"^//\s*─+\s*(.+?)\s*─*\s*$")
-SCOPE = re.compile(r"^(?:template\s*<[^>]*>\s*)?(class|struct|namespace)\s+(?:MYENGINE_API\s+)?([A-Za-z_]\w*)\b[^;]*$")
+SCOPE = re.compile(r"^(?:template\s*<[^>]*>\s*)?(class|struct|namespace)\s+(?:CROWENGINE_API\s+)?([A-Za-z_]\w*)\b[^;]*$")
 ACCESS = re.compile(r"^(public|private|protected)\s*:")
 SKIP_DECL = re.compile(r"^(#|using\b|friend\b|static_assert\b|typedef\b|template\s*<[^>]*>\s*$|namespace\b)")
 
@@ -80,6 +81,23 @@ def code_part(line):
     line = strip_strings(line)
     i = line.find("//")
     return line if i < 0 else line[:i]
+
+
+def decl_end(text):
+    """Bildirimin sonu: parantez dışındaki ilk "{" (gövde) ya da ";". Varsayılan
+    değerdeki ayraçlar (upHint = { 0.f, 1.f, 0.f }) parantez içinde kalır.
+    ("body" | "semi" | None, konum)."""
+    depth = 0
+    for k, ch in enumerate(text):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif depth == 0 and ch == "{":
+            return "body", k
+        elif depth == 0 and ch == ";":
+            return "semi", k
+    return None, -1
 
 
 def parse(path, wanted):
@@ -152,21 +170,22 @@ def parse(path, wanted):
             template = line + " "
             continue
         if direct and top[3] == "public" and "(" in code and not SKIP_DECL.match(line) \
-                and not line.startswith(("return", "if", "for", "while", "}", "MYENGINE_")):
+                and not line.startswith(("return", "if", "for", "while", "}", "CROWENGINE_")):
             # Bildirimi ";" ya da gövdenin "{"'sine kadar topla; gövdeyi atla.
             sig = [line]
-            text = code
-            while "{" not in text and ";" not in text and i < len(lines):
+            end, at = decl_end(code_part(line))
+            while end is None and i < len(lines):
                 nxt = lines[i].strip()
                 i += 1
                 sig.append(nxt)
-                text = code_part(nxt)
+                end, at = decl_end(" ".join(code_part(s) for s in sig))
             joined = " ".join(s for s in sig)
             body = 0
-            if "{" in text:
-                body = text.count("{") - text.count("}")
-                cut = code_part(joined)
-                joined = cut[:cut.find("{")].rstrip()
+            if end == "body":
+                cut = " ".join(code_part(s) for s in sig)
+                rest = cut[at:]
+                body = rest.count("{") - rest.count("}")
+                joined = cut[:at].rstrip()
                 while body > 0 and i < len(lines):
                     c = code_part(lines[i])
                     i += 1

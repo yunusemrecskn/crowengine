@@ -76,8 +76,9 @@ void ProjectTrust::save() const {
 
 bool ProjectTrust::hasCode(const fs::path& root) {
     if (root.empty()) return false;
-    if (!ScriptBuilder::findSources(root).empty()) return true;
     std::error_code ec;
-    const fs::path build = root / ".myengine" / "build";
+    if (fs::is_symlink(root / "Scripts", ec) || fs::is_symlink(root / ".crowengine", ec)) return true;
+    if (!ScriptBuilder::findSources(root).empty()) return true;
+    const fs::path build = root / ".crowengine" / "build";
     return fs::is_directory(build, ec) && !fs::is_empty(build, ec);
 }

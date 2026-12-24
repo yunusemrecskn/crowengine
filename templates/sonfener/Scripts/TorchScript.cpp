@@ -52,4 +52,4 @@ struct TorchScript : Script {
         if (on) addToGroup("isik");
     }
 };
-MYENGINE_REGISTER_SCRIPT(TorchScript, "Torch");
+CROWENGINE_REGISTER_SCRIPT(TorchScript, "Torch");

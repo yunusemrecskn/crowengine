@@ -57,7 +57,7 @@
       ]
      },
      "Tag": {
-      "name": "Gorsel"
+      "name": "Görsel"
      },
      "Transform": {
       "position": [
@@ -243,7 +243,7 @@
       "width": 3.5
      },
      "Tag": {
-      "name": "Atki"
+      "name": "Atkı"
      },
      "Transform": {
       "position": [
@@ -302,7 +302,7 @@
       ]
      },
      "Tag": {
-      "name": "Iz"
+      "name": "İz"
      },
      "Transform": {
       "position": [
@@ -396,7 +396,7 @@
     "name": "Player"
    },
    "Tag": {
-    "name": "Player"
+    "name": "Oyuncu"
    },
    "Transform": {
     "position": [

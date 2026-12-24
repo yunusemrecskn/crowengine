@@ -1,4 +1,5 @@
 #include "Editor/Tools/CodeCompletion.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/Tools/ScriptBuilder.h"
 #include "Platform/PlatformPaths.h"
 #include "Core/FileUtil.h"
@@ -277,9 +278,9 @@ const Index& index() {
         addScope("Gameplay/Script.h", "", "struct Script : ", {});
         ScopeOptions statics; statics.staticOnly = true; statics.defaultPrivate = true;
         addScope("Scene/GameData.h", "GameData", "class GameData", statics);
-        addScope("Platform/Input.h", "Input", "class MYENGINE_API Input", statics);
+        addScope("Platform/Input.h", "Input", "class CROWENGINE_API Input", statics);
         addScope("Audio/AudioEngine.h", "AudioEngine", "class AudioEngine", statics);
-        addScope("Runtime/SceneManager.h", "SceneManager", "class MYENGINE_API SceneManager", statics);
+        addScope("Runtime/SceneManager.h", "SceneManager", "class CROWENGINE_API SceneManager", statics);
         addScope("Core/MathUtils.h", "Math", "namespace Math", {});
         addScope("Core/Random.h", "Random", "namespace Random", {});
         addScope("Core/Localization.h", "Localization", "namespace Localization", {});
@@ -347,7 +348,7 @@ const std::vector<std::string>& keywords() {
         "delete", "do", "double", "else", "enum", "false", "float", "for", "if", "int", "nullptr",
         "override", "private", "public", "return", "static", "std::string", "std::vector", "struct",
         "switch", "this", "true", "unsigned", "void", "while", "glm::vec2", "glm::vec4", "Entity",
-        "Script", "TimerHandle", "MYENGINE_REGISTER_SCRIPT",
+        "Script", "TimerHandle", "CROWENGINE_REGISTER_SCRIPT",
     };
     return list;
 }
@@ -581,7 +582,7 @@ bool suggest(const std::string& text, std::size_t cursor, bool explicitRequest,
             it.label = type;
             it.insert = type;
             it.kind = Kind::Type;
-            it.detail = "bileşen";
+            it.detail = tr("bileşen");
             add(std::move(it));
         }
         for (const std::string& k : keywords()) {

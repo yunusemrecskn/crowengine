@@ -16,7 +16,7 @@
 //  bir .cpp koyup dosyanın sonuna kayıt makrosunu yazmak yeterlidir:
 //
 //    struct PlayerScript : Script { ... };
-//    MYENGINE_REGISTER_SCRIPT(PlayerScript, "Player");
+//    CROWENGINE_REGISTER_SCRIPT(PlayerScript, "Player");
 //
 //  CMake, Scripts/*.cpp dosyalarını otomatik derlemeye alır; makro da türü
 //  main() çalışmadan önce kaydeder. Editörün Inspector listesinde ad anında
@@ -33,7 +33,7 @@ public:
 
     // Yeni script türünü kaydet.
     //
-    // announce=false yalnız otomatik kayıt (MYENGINE_REGISTER_SCRIPT) için
+    // announce=false yalnız otomatik kayıt (CROWENGINE_REGISTER_SCRIPT) için
     // kullanılır: makro main()'den ÖNCE, statik başlatma sırasında çalışır ve
     // o anda günlük sink'i ile std::cout henüz kurulmuş olmayabilir. Kayıtların
     // dökümü sonradan logRegistered() ile tek seferde yazılır.
@@ -143,10 +143,13 @@ struct ScriptAutoRegister {
     }
 };
 
-#define MYENGINE_SCRIPT_CONCAT_IMPL(a, b) a##b
-#define MYENGINE_SCRIPT_CONCAT(a, b) MYENGINE_SCRIPT_CONCAT_IMPL(a, b)
+#define CROWENGINE_SCRIPT_CONCAT_IMPL(a, b) a##b
+#define CROWENGINE_SCRIPT_CONCAT(a, b) CROWENGINE_SCRIPT_CONCAT_IMPL(a, b)
 
-// Script dosyasının sonuna yazılır:  MYENGINE_REGISTER_SCRIPT(PlayerScript, "Player");
-#define MYENGINE_REGISTER_SCRIPT(Type, Name)                                   \
+// Script dosyasının sonuna yazılır:  CROWENGINE_REGISTER_SCRIPT(PlayerScript, "Player");
+#define CROWENGINE_REGISTER_SCRIPT(Type, Name)                                 \
     static const ScriptAutoRegister<Type>                                      \
-        MYENGINE_SCRIPT_CONCAT(myengine_script_autoregister_, __LINE__){Name}
+        CROWENGINE_SCRIPT_CONCAT(crowengine_script_autoregister_, __LINE__){Name}
+
+// Eski ad (motor MyEngine 2D iken yazılmış script'ler değiştirilmeden derlensin).
+#define MYENGINE_REGISTER_SCRIPT(Type, Name) CROWENGINE_REGISTER_SCRIPT(Type, Name)

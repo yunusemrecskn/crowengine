@@ -1,6 +1,7 @@
 #include "Platform/Process.h"
 #include <algorithm>
 #include <cwchar>
+#include <thread>
 
 #if defined(_WIN32)
   #ifndef NOMINMAX
@@ -126,6 +127,29 @@ std::wstring resolveProgram(const std::wstring& name) {
     return found;
 }
 
+std::vector<wchar_t> makeEnvironmentBlock(const std::vector<std::string>& environment) {
+    // Ortam bloğu: "AD=değer\0...\0\0", adlara göre (büyük/küçük harf duyarsız) sıralı.
+    std::vector<wchar_t> envBlock;
+    if (!environment.empty()) {
+        std::vector<std::wstring> vars;
+        bool noCurrentDirectory = false;
+        for (const std::string& e : environment) {
+            vars.push_back(widen(e));
+            noCurrentDirectory |= _wcsnicmp(vars.back().c_str(), L"NoDefaultCurrentDirectoryInExePath=", 35) == 0;
+        }
+        if (!noCurrentDirectory) vars.push_back(L"NoDefaultCurrentDirectoryInExePath=1");
+        std::sort(vars.begin(), vars.end(), [](const std::wstring& a, const std::wstring& b) {
+            return _wcsicmp(a.c_str(), b.c_str()) < 0;
+        });
+        for (const std::wstring& v : vars) {
+            envBlock.insert(envBlock.end(), v.begin(), v.end());
+            envBlock.push_back(L'\0');
+        }
+        envBlock.push_back(L'\0');
+    }
+    return envBlock;
+}
+
 } // namespace
 
 void hardenSearchPaths() {
@@ -137,7 +161,8 @@ void hardenSearchPaths() {
     SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", L"1");
 }
 
-bool launchDetached(const std::vector<std::string>& argv, std::string* error) {
+bool launchDetached(const std::vector<std::string>& argv, std::string* error,
+                    const std::vector<std::string>& environment) {
     if (argv.empty()) {
         if (error) *error = "boş komut";
         return false;
@@ -157,8 +182,10 @@ bool launchDetached(const std::vector<std::string>& argv, std::string* error) {
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
+    auto envBlock = makeEnvironmentBlock(environment);
     if (!CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, FALSE,
-                        DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, nullptr, nullptr, &si, &pi)) {
+                        DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | (envBlock.empty() ? 0 : CREATE_UNICODE_ENVIRONMENT),
+                        envBlock.empty() ? nullptr : envBlock.data(), nullptr, &si, &pi)) {
         if (error) *error = "başlatılamadı: " + argv[0] + " (hata " + std::to_string(GetLastError()) + ")";
         return false;
     }
@@ -201,25 +228,7 @@ int run(const std::vector<std::string>& argv, const Options& options, std::strin
     const std::wstring cwd = widen(options.workingDirectory);
     std::vector<wchar_t> mutableCommand(commandLine.begin(), commandLine.end());
     mutableCommand.push_back(L'\0');
-    // Ortam bloğu: "AD=değer\0...\0\0", adlara göre (büyük/küçük harf duyarsız) sıralı.
-    std::vector<wchar_t> envBlock;
-    if (!options.environment.empty()) {
-        std::vector<std::wstring> vars;
-        bool noCurrentDirectory = false;
-        for (const std::string& e : options.environment) {
-            vars.push_back(widen(e));
-            noCurrentDirectory |= _wcsnicmp(vars.back().c_str(), L"NoDefaultCurrentDirectoryInExePath=", 35) == 0;
-        }
-        if (!noCurrentDirectory) vars.push_back(L"NoDefaultCurrentDirectoryInExePath=1");
-        std::sort(vars.begin(), vars.end(), [](const std::wstring& a, const std::wstring& b) {
-            return _wcsicmp(a.c_str(), b.c_str()) < 0;
-        });
-        for (const std::wstring& v : vars) {
-            envBlock.insert(envBlock.end(), v.begin(), v.end());
-            envBlock.push_back(L'\0');
-        }
-        envBlock.push_back(L'\0');
-    }
+    auto envBlock = makeEnvironmentBlock(options.environment);
     const BOOL started = CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, TRUE,
                                         CREATE_NO_WINDOW | (envBlock.empty() ? 0 : CREATE_UNICODE_ENVIRONMENT),
                                         envBlock.empty() ? nullptr : envBlock.data(),
@@ -249,7 +258,8 @@ int run(const std::vector<std::string>& argv, const Options& options, std::strin
 
 void hardenSearchPaths() {}
 
-bool launchDetached(const std::vector<std::string>& argv, std::string* error) {
+bool launchDetached(const std::vector<std::string>& argv, std::string* error,
+                    const std::vector<std::string>& environment) {
     if (argv.empty()) {
         if (error) *error = "boş komut";
         return false;
@@ -257,6 +267,10 @@ bool launchDetached(const std::vector<std::string>& argv, std::string* error) {
     std::vector<char*> args;
     for (const std::string& a : argv) args.push_back(const_cast<char*>(a.c_str()));
     args.push_back(nullptr);
+    std::vector<char*> envp;
+    for (const auto& entry : environment) envp.push_back(const_cast<char*>(entry.c_str()));
+    envp.push_back(nullptr);
+    char** env = environment.empty() ? environ : envp.data();
     posix_spawnattr_t attr;
     posix_spawnattr_init(&attr);
 #if defined(POSIX_SPAWN_SETSID)
@@ -265,13 +279,17 @@ bool launchDetached(const std::vector<std::string>& argv, std::string* error) {
 #endif
     pid_t pid = 0;
     const bool hasSlash = argv[0].find('/') != std::string::npos;
-    const int rc = hasSlash ? posix_spawn(&pid, argv[0].c_str(), nullptr, &attr, args.data(), environ)
-                            : posix_spawnp(&pid, argv[0].c_str(), nullptr, &attr, args.data(), environ);
+    const int rc = hasSlash ? posix_spawn(&pid, argv[0].c_str(), nullptr, &attr, args.data(), env)
+                            : posix_spawnp(&pid, argv[0].c_str(), nullptr, &attr, args.data(), env);
     posix_spawnattr_destroy(&attr);
     if (rc != 0) {
         if (error) *error = "başlatılamadı: " + argv[0] + " (" + std::strerror(rc) + ")";
         return false;
     }
+    // Oyun kapandıktan sonra editör açıkken zombi süreç bırakma.
+    std::thread([pid] {
+        while (waitpid(pid, nullptr, 0) == -1 && errno == EINTR) {}
+    }).detach();
     return true;
 }
 

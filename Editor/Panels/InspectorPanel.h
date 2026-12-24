@@ -1,5 +1,6 @@
 #pragma once
 #include <entt/entt.hpp>
+#include <imgui.h>
 #include <functional>
 #include <string>
 #include <vector>
@@ -44,11 +45,18 @@ public:
     // Metin dosyasını (ör. .shader) editörün kod panelinde aç.
     std::function<void(const std::string&)> onOpenText;
     std::function<void()> onOpenAnimation;   // Animasyon panelini aç
+    bool view3D = false;                     // Sahne 3D görünümde: dönüşüm 3 eksenli
+    bool playing = false;                    // oyun oynuyor (önizleme denetimleri gizlenir)
+    // Oyun dışında klibi ilerletilen (önizlenen) model animasyonu; editör her
+    // kare Animation3D::refresh'e verir. Yoksa entt::null.
+    entt::entity animation3DPreview = entt::null;
     std::function<void()> onOpenAnimationTree;   // Durum Makinesi panelini aç
     std::function<void(entt::entity)> onOpenSlicer;   // sprite sayfası dilimleyici
     std::function<void()> onEditLayers;      // Ayarlar > Fizik katmanları
     std::function<void()> onNewScript;       // seçili nesneye yeni script yaz
     std::function<void(const std::string&)> onOpenScript;   // kayıtlı adın kaynak dosyası
+    // Başlıktaki ⋯ menüsünün nesne eylemleri (çoğalt, prefab, sil; editör bağlar).
+    std::function<void()> onEntityMenu;
 
     // Projenin çarpışma katmanı adları (Ayarlar > Fizik katmanları).
     void setLayerNames(const PhysicsLayerSettings& layers) { m_layers = layers; }
@@ -71,6 +79,8 @@ private:
 
     char m_addFilter[64] = "";
     bool m_openAddMenu = false;
+    bool m_addFromHeader = false;      // liste başlıktaki + düğmesinin altında açılır
+    ImVec2 m_addAnchor{};
     std::string m_openAddFilter;
     char m_newGroup[64] = "";
     PhysicsLayerSettings m_layers;

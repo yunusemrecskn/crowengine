@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# MyEngine 2D ↔ Godot 4 render hızı kıyası (aynı makine, aynı sahneler).
+# CrowEngine ↔ Godot 4 render hızı kıyası (aynı makine, aynı sahneler).
 #
-# İki motor da aynı senaryoyu (bench/godot/bench.gd ↔ tests/render_bench.cpp
+# İki motor da aynı senaryoyu (tools/godot_bench/bench.gd ↔ tests/render_bench.cpp
 # --window) 1280×720 piksellik pencereye, VSync kapalı ve kare sınırı olmadan
 # çizer. Her senaryo her motorda --reps kez, sırayla dönüşümlü çalıştırılır
 # (ısınma/termal etki iki tarafa eşit dağılsın); her motorun EN İYİ koşusu
@@ -19,8 +19,8 @@
 #   FPS ort   = 1000 / (toplam süre / kare) — kullanıcının gördüğü hız
 #   p50 ms    = medyan kare süresi (pencere sunucusunun ara sıra beklettiği
 #               kareleri dışarıda bırakır; motor maliyetini daha iyi gösterir)
-#   CPU ms    = MyEngine: SceneRenderer süresi; Godot: render CPU + kare kurulumu
-#   fizik ms  = MyEngine: Scene::onUpdate (adım + ECS eşitleme);
+#   CPU ms    = CrowEngine: SceneRenderer süresi; Godot: render CPU + kare kurulumu
+#   fizik ms  = CrowEngine: Scene::onUpdate (adım + ECS eşitleme);
 #               Godot: Performance.TIME_PHYSICS_PROCESS
 set -euo pipefail
 export LC_ALL=C   # awk/sort ondalık ayırıcı: nokta
@@ -59,11 +59,11 @@ if [ -z "$GODOT" ]; then
     done
 fi
 [ -x "$GODOT" ] || { echo "Godot bulunamadi (GODOT=/yol/Godot verin)"; exit 1; }
-BENCH="$BUILD/MyEngineRenderBench"
+BENCH="$BUILD/CrowEngineRenderBench"
 [ -x "$BENCH" ] || { echo "Bulunamadi: $BENCH (cmake --build --preset mac-release)"; exit 1; }
 
 # Proje ilk kez açılıyorsa içe aktarma (.godot/) bir kez yapılır.
-[ -d bench/godot/.godot ] || "$GODOT" --headless --path bench/godot --import >/dev/null 2>&1 || true
+[ -d tools/godot_bench/.godot ] || "$GODOT" --headless --path tools/godot_bench --import >/dev/null 2>&1 || true
 
 godot_args() {
     case "$1" in
@@ -89,7 +89,7 @@ run_pair() {
                    --count "$count" 2>/dev/null | grep '^RESULT' || true)
         [ -n "$line" ] && me_runs+="$line"$'\n'
         # shellcheck disable=SC2046
-        line=$("$GODOT" --path bench/godot --disable-vsync $(godot_args "$backend") "$@" \
+        line=$("$GODOT" --path tools/godot_bench --disable-vsync $(godot_args "$backend") "$@" \
                    -- --scenario="$sc" --frames="$FRAMES" --count="$count" 2>/dev/null \
                    | grep '^RESULT' || true)
         [ -n "$line" ] && gd_runs+="$line"$'\n'
@@ -113,7 +113,7 @@ row() {
 }
 
 header() {
-    printf "%-16s | %9s %9s %7s | %8s %8s | %9s %9s\n" "senaryo" "MyEngine" "Godot" "kat" \
+    printf "%-16s | %9s %9s %7s | %8s %8s | %9s %9s\n" "senaryo" "CrowEngine" "Godot" "kat" \
            "ME p50" "Gd p50" "ME $1" "Gd $1"
     printf "%-16s | %9s %9s %7s | %8s %8s | %9s %9s\n" "" "FPS ort" "FPS ort" "" "ms" "ms" "ms" "ms"
 }
@@ -137,4 +137,4 @@ for backend in $BACKENDS; do
     fi
 done
 echo
-echo "kat = MyEngine FPS / Godot FPS (1'den buyuk: MyEngine daha hizli)"
+echo "kat = CrowEngine FPS / Godot FPS (1'den buyuk: CrowEngine daha hizli)"

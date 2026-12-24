@@ -32,7 +32,7 @@ using SceneFactory = std::function<std::shared_ptr<Scene>()>;
 
 class SessionScope;
 
-class MYENGINE_API SceneManager {
+class CROWENGINE_API SceneManager {
 public:
     // Sahne türü kaydı — ismi ve nasıl oluşturulacağı. Hot reload modülünden
     // yapılan kayıtlar modül kapanırken kendiliğinden silinir (fabrikanın
@@ -48,7 +48,12 @@ public:
     // Editörün Oynat modu, dosyadan kurduğu RuntimeScene'i bununla push eder.
     static void pushScene(std::shared_ptr<Scene> scene);
     static void pop();                             // En üsttekini çıkar
-    static void replace(const std::string& name);  // En üstekini değiştir
+    // En üsttekini değiştirir. Fabrika (sahnenin kurucusu) eski sahne
+    // KAPANMADAN çalışır: kurulum başarısız olursa (istisna ya da null) eski
+    // sahne yerinde kalır. Bu yüzden kurucu genel durumu (müzik, statik
+    // değişken) değiştirmemeli; eski sahnenin onDestroy'u bunu geri alabilir.
+    // Böyle işler yeni sahnenin ilk karesinde (ör. bir script'in onCreate'i) yapılır.
+    static void replace(const std::string& name);
     // Tüm stack'i temizler. Kuyruktaki bekleyen geçişleri ve süren kararma
     // efektini de iptal eder (editör Durdur'da oyundan hiçbir şey sızmasın).
     static void clear();

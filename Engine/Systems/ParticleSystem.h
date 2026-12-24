@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene/SystemPipeline.h"
 #include "RHI/RHITypes.h"   // BlendMode
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
@@ -40,10 +41,9 @@ class ParticleSystem {
 public:
     // Tüm emitter'ları dt kadar ilerletir. onlyPreview=true → yalnız
     // preview bayrağı açık emitter'lar (editör EDIT modu önizlemesi).
-    // deferDestroy=true: biten tek seferlik efektler hemen silinmez, sahnenin
-    // kare sonu silme kuyruğuna konur (boru hattında paralel çalışırken
-    // kayıt defterinin yapısı değişmesin diye).
-    static void update(Scene& scene, float dt, bool onlyPreview = false, bool deferDestroy = false);
+    static void update(Scene& scene, float dt, bool onlyPreview = false);
+
+    static SystemPipeline::Work prepare(Scene& scene, float dt, bool onlyPreview = false);
 
     // Verilen katmandaki tüm canlı parçacıkları çizer.
     // Renderer2D::beginScene ↔ endScene ARASINDA çağrılmalıdır.

@@ -1,9 +1,13 @@
 #include "Editor/Tools/AssetRefactor.h"
+#include "Editor/UI/EditorLang.h"
 #include "Assets/AssetMeta.h"
 #include "Core/FileUtil.h"
 #include "Editor/Content/AssetTypes.h"
+#include "Editor/Tools/ModelRefs.h"
 #include "Editor/Tools/TextSearch.h"
 #include "Scene/Autotile.h"
+#include <algorithm>
+#include <fstream>
 
 namespace fs = std::filesystem;
 
@@ -44,6 +48,22 @@ std::vector<std::pair<std::string, std::string>> sidecarMoves(const fs::path& ro
     if (AssetTypes::isImage(fs::u8path(move.from).extension().u8string()))
         add(Autotile::sidecarPath(move.from), Autotile::sidecarPath(move.to));
     return out;
+}
+
+// Modelin başvurularını saymaya yeten içerik. GLB'de yalnız baştaki JSON parçası
+// okunur: gerisi (köşeler, gömülü dokular) yüzlerce MB olabilir.
+bool readModelRefs(const fs::path& path, std::string& bytes) {
+    if (AssetTypes::lowerExtension(path) != ".glb") return FileUtil::readFile(path, bytes);
+    std::ifstream in(path, std::ios::binary);
+    bytes.assign(20, '\0');
+    if (!in.read(bytes.data(), 20)) return false;
+    std::size_t length = 0;
+    for (std::size_t i = 4; i-- > 0;) length = length << 8 | static_cast<unsigned char>(bytes[12 + i]);
+    std::error_code ec;
+    const std::uintmax_t size = fs::file_size(path, ec);
+    if (ec || size < 20 || length > size - 20) return false;
+    bytes.resize(20 + length);
+    return length == 0 || static_cast<bool>(in.read(&bytes[20], static_cast<std::streamsize>(length)));
 }
 
 bool present(const fs::path& path) {
@@ -87,8 +107,16 @@ std::vector<FileRefs> findReferences(const fs::path& root, const std::string& re
     const Move probe{ rel, rel, directory };
     for (const std::string& file : TextSearch::listProjectFiles(root)) {
         const fs::path path = root / fs::u8path(file);
-        if (!TextSearch::isTextFile(path)) continue;
         std::string text;
+        if (ModelRefs::supports(file)) {
+            // Klasörün içindeki model klasörle birlikte gider; göreli yolu bozulmaz.
+            if ((directory && !remap(file, probe).empty()) || !readModelRefs(path, text)) continue;
+            int count = 0;
+            ModelRefs::list(text, file, [&](const std::string& target) { count += !remap(target, probe).empty(); });
+            if (count) out.push_back({ file, count });
+            continue;
+        }
+        if (!TextSearch::isTextFile(path)) continue;
         if (!FileUtil::readFile(path, text) || text.size() > 4u * 1024u * 1024u) continue;
         if (const int count = scan(text, probe, nullptr)) out.push_back({ file, count });
     }
@@ -107,35 +135,41 @@ Result move(const fs::path& root, const Move& move, bool updateReferences) {
         result.error = std::move(why);
         return result;
     };
-    if (move.from.empty() || move.to.empty() || move.from == move.to) return fail("Yeni yer eskisiyle aynı.");
+    if (move.from.empty() || move.to.empty() || move.from == move.to) return fail(tr("Yeni yer eskisiyle aynı."));
     const fs::path from = root / fs::u8path(move.from);
     const fs::path to = root / fs::u8path(move.to);
     if (!FileUtil::isInside(from, root) || !FileUtil::isInside(to, root) ||
         from.lexically_normal() == root.lexically_normal())
-        return fail("Proje klasörünün dışına taşınamaz.");
+        return fail(tr("Proje klasörünün dışına taşınamaz."));
     std::error_code ec;
-    if (!present(from)) return fail("Bulunamadı: " + move.from);
+    if (!present(from)) return fail(tr("Bulunamadı: ") + move.from);
     if (move.directory && !remap(move.to, move).empty())
-        return fail("Klasör kendi içine taşınamaz.");
-    if (!fs::is_directory(to.parent_path(), ec)) return fail("Hedef klasör yok.");
-    if (!targetFree(from, to)) return fail("Bu adda bir öğe zaten var: " + to.filename().u8string());
+        return fail(tr("Klasör kendi içine taşınamaz."));
+    if (!fs::is_directory(to.parent_path(), ec)) return fail(tr("Hedef klasör yok."));
+    if (!targetFree(from, to)) return fail(tr("Bu adda bir öğe zaten var: ") + to.filename().u8string());
 
     const auto sides = sidecarMoves(root, move);
     for (const auto& [sideFrom, sideTo] : sides)
         if (!targetFree(root / fs::u8path(sideFrom), root / fs::u8path(sideTo)))
-            return fail("Yan dosya zaten var: " + sideTo);
+            return fail(tr("Yan dosya zaten var: ") + sideTo);
 
     // Başvurular taşımadan önce eski yerlerinde bulunur.
-    const std::vector<FileRefs> refs =
+    std::vector<FileRefs> refs =
         updateReferences ? findReferences(root, move.from, move.directory) : std::vector<FileRefs>{};
+    // Taşınan model de başka klasöre gidince kendi dosyalarını (.bin, .mtl, doku) bulabilmeli.
+    if (updateReferences)
+        for (const std::string& file : TextSearch::listProjectFiles(root))
+            if (ModelRefs::supports(file) && !remap(file, move).empty() &&
+                std::none_of(refs.begin(), refs.end(), [&](const FileRefs& r) { return r.path == file; }))
+                refs.push_back({ file, 0 });
 
     fs::rename(from, to, ec);
-    if (ec) return fail("Taşınamadı: " + ec.message());
+    if (ec) return fail(tr("Taşınamadı: ") + ec.message());
     result.ok = true;
     result.moved.emplace_back(move.from, move.to);
     for (const auto& [sideFrom, sideTo] : sides) {
         fs::rename(root / fs::u8path(sideFrom), root / fs::u8path(sideTo), ec);
-        if (ec) result.warnings.push_back(sideFrom + " taşınamadı: " + ec.message());
+        if (ec) result.warnings.push_back(sideFrom + tr(" taşınamadı: ") + ec.message());
         else result.moved.emplace_back(sideFrom, sideTo);
     }
 
@@ -147,16 +181,19 @@ Result move(const fs::path& root, const Move& move, bool updateReferences) {
         const fs::path path = root / fs::u8path(now);
         std::string text, error;
         if (!FileUtil::readFile(path, text)) {
-            result.warnings.push_back(now + " okunamadı");
+            result.warnings.push_back(now + tr(" okunamadı"));
             continue;
         }
-        const int count = rewrite(text, move);
+        const auto before = Digest::sha256(text);
+        const int count = ModelRefs::supports(now)
+            ? ModelRefs::rewrite(text, ref.path, now, [&](const std::string& target) { return remap(target, move); })
+            : rewrite(text, move);
         if (count == 0) continue;
         if (!FileUtil::writeFileAtomically(path, text, &error)) {
-            result.warnings.push_back(now + " yazılamadı: " + error);
+            result.warnings.push_back(now + tr(" yazılamadı: ") + error);
             continue;
         }
-        result.rewritten.push_back(now);
+        result.rewritten.emplace(now, Result::Rewrite{before, Digest::sha256(text), text.size()});
         result.references += count;
     }
     return result;

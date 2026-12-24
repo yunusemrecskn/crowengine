@@ -1,0 +1,772 @@
+{
+ "entities": [
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Küp"
+   },
+   "Transform": {
+    "position": [
+     70.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "sphere",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Küre"
+   },
+   "Transform": {
+    "position": [
+     72.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "offset": [
+     0.0,
+     -0.05000000074505806,
+     0.0
+    ],
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     0.10000000149011612,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.550000011920929,
+     0.5699999928474426,
+     0.6000000238418579,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "plane",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Zemin"
+   },
+   "Transform": {
+    "position": [
+     74.0,
+     0.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     10.0,
+     1.0,
+     10.0
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Silindir"
+   },
+   "Transform": {
+    "position": [
+     76.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "capsule",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Kapsül"
+   },
+   "Transform": {
+    "position": [
+     78.0,
+     1.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Koni"
+   },
+   "Transform": {
+    "position": [
+     80.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "torus",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Simit"
+   },
+   "Transform": {
+    "position": [
+     82.0,
+     0.125,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Camera3D": {
+    "far": 500.0,
+    "fov": 60.0,
+    "near": 0.10000000149011612,
+    "orthoSize": 10.0,
+    "primary": true,
+    "projection": "perspective"
+   },
+   "Tag": {
+    "name": "Kamera 3D"
+   },
+   "Transform": {
+    "position": [
+     84.0,
+     2.0,
+     5.0
+    ],
+    "rotation": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": true,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "enabled": true,
+    "intensity": 1.0,
+    "range": 10.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "directional"
+   },
+   "Tag": {
+    "name": "Güneş"
+   },
+   "Transform": {
+    "position": [
+     86.0,
+     6.0,
+     -1.0
+    ],
+    "rotation": [
+     -50.0,
+     -30.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": false,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "enabled": true,
+    "intensity": 1.0,
+    "range": 8.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "point"
+   },
+   "Tag": {
+    "name": "Nokta Işık"
+   },
+   "Transform": {
+    "position": [
+     88.0,
+     2.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": false,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "enabled": true,
+    "intensity": 1.0,
+    "range": 12.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "spot"
+   },
+   "Tag": {
+    "name": "Spot Işık"
+   },
+   "Transform": {
+    "position": [
+     90.0,
+     4.0,
+     -1.0
+    ],
+    "rotation": [
+     -90.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Sprite": {
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "flipX": false,
+    "flipY": false,
+    "layer": 1,
+    "size": [
+     100.0,
+     100.0
+    ],
+    "texturePath": "",
+    "uvOffset": [
+     0.0,
+     0.0
+    ],
+    "uvSize": [
+     1.0,
+     1.0
+    ]
+   },
+   "Sprite3D": {
+    "billboard": "axisY",
+    "pixelSize": 0.009999999776482582
+   },
+   "Tag": {
+    "name": "Sprite 3D"
+   },
+   "Transform": {
+    "position": [
+     92.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.9300000071525574,
+     0.6200000047683716,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Fizik Küpü"
+   },
+   "Transform": {
+    "position": [
+     94.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.5,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.36000001430511475,
+     0.6200000047683716,
+     0.949999988079071,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "sphere",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Fizik Topu"
+   },
+   "Transform": {
+    "position": [
+     96.0,
+     0.5,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "CharacterBody3D": {
+    "floorMaxAngle": 45.0,
+    "floorSnap": 0.30000001192092896,
+    "gravityScale": 1.0,
+    "mass": 70.0,
+    "pushForce": 1.0,
+    "stepHeight": 0.30000001192092896
+   },
+   "Collider3D": {
+    "category": 2,
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "capsule",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.800000011920929,
+     0.550000011920929,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "capsule",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Karakter 3D"
+   },
+   "Transform": {
+    "position": [
+     98.0,
+     1.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   "Tag": {
+    "name": "Tetik Alanı 3D"
+   },
+   "Transform": {
+    "position": [
+     100.0,
+     1.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "ParticleEmitter3D": {
+    "additive": true,
+    "colorEnd": [
+     0.8999999761581421,
+     0.20000000298023224,
+     0.05000000074505806,
+     0.0
+    ],
+    "colorStart": [
+     1.0,
+     0.75,
+     0.30000001192092896,
+     1.0
+    ],
+    "direction": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "emitting": true,
+    "gravity": [
+     0.0,
+     0.6000000238418579,
+     0.0
+    ],
+    "lifeMax": 1.100000023841858,
+    "lifeMin": 0.5,
+    "maxParticles": 200,
+    "radius": 0.15000000596046448,
+    "rate": 60.0,
+    "shape": "sphere",
+    "sizeEnd": 0.05000000074505806,
+    "sizeStart": 0.3499999940395355,
+    "speedMax": 1.399999976158142,
+    "speedMin": 0.6000000238418579,
+    "spread": 15.0
+   },
+   "Tag": {
+    "name": "Ateş 3D"
+   },
+   "Transform": {
+    "position": [
+     102.0,
+     0.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "ParticleEmitter3D": {
+    "additive": false,
+    "colorEnd": [
+     0.3499999940395355,
+     0.3499999940395355,
+     0.3499999940395355,
+     0.0
+    ],
+    "colorStart": [
+     0.550000011920929,
+     0.550000011920929,
+     0.550000011920929,
+     0.6000000238418579
+    ],
+    "direction": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "drag": 0.30000001192092896,
+    "emitting": true,
+    "gravity": [
+     0.0,
+     0.15000000596046448,
+     0.0
+    ],
+    "lifeMax": 3.5,
+    "lifeMin": 2.0,
+    "lit": true,
+    "maxParticles": 120,
+    "radius": 0.20000000298023224,
+    "rate": 12.0,
+    "shape": "sphere",
+    "sizeEnd": 1.399999976158142,
+    "sizeStart": 0.4000000059604645,
+    "speedMax": 0.800000011920929,
+    "speedMin": 0.4000000059604645,
+    "spread": 25.0
+   },
+   "Tag": {
+    "name": "Duman 3D"
+   },
+   "Transform": {
+    "position": [
+     104.0,
+     0.0,
+     -1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  }
+ ],
+ "name": "Nesneler3D",
+ "settings": {
+  "gravity": [
+   0.0,
+   -800.0
+  ],
+  "music": "",
+  "musicVolume": 0.5
+ }
+}

@@ -1,5 +1,6 @@
 #pragma once
 #include "Runtime/Application.h"
+#include "Scene/SceneSerializer.h"
 #include "Renderer/Framebuffer.h"
 #include "Editor/Panels/AnimationPanel.h"
 #include "Editor/Panels/SceneHierarchyPanel.h"
@@ -9,6 +10,8 @@
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/App/EditorHistory.h"
 #include "Editor/UI/Gizmo.h"
+#include "Editor/UI/Gizmo3D.h"
+#include "Editor/Viewport/EditorCamera3D.h"
 #include "Editor/App/EditorActions.h"
 #include "Editor/App/Selection.h"
 #include "Editor/Tools/TextSearch.h"
@@ -28,7 +31,9 @@
 #include "Editor/Play/DebugClient.h"
 #include "Editor/Viewport/Snapping.h"
 #include "Editor/Tools/UpdateChecker.h"
+#include "Editor/Dialogs/ExportTemplatesDialog.h"
 #include "Editor/Panels/SettingsWindow.h"
+#include "Editor/Shell/Workspace.h"
 #include <array>
 #include <chrono>
 #include <map>
@@ -42,6 +47,7 @@
 #include <mutex>
 #include <thread>
 #include "Editor/Tools/GameExporter.h"
+#include "Editor/Tools/Export/Publisher.h"
 #include "Runtime/GameSession.h"
 
 class Scene;
@@ -50,11 +56,13 @@ class Scene;
 //  EditorApp — Dear ImGui tabanlı görsel editör
 //
 //  Düzen:
-//    • Başlık (tek satır) — Dosya/Düzen/Görünüm/Yardım · sahne ▾ | Oynat ▾ ·
-//                           Duraklat · Tek kare | Geri al · Yinele · Kaydet ▾
-//    • Sol etkinlik çubuğu — Sahne, Oyun, Kod, Dosyalar, Konsol, Performans,
-//                           Tile Paleti; en altta ⚙ (tema galerisi, yerleşim)
-//    • Hiyerarşi | Sahne · Oyun · Kod | Inspector; altta Proje · Konsol
+//    • Başlık (tek satır) — fener · Dosya/Düzen/Görünüm/Yardım · çalışma alanı
+//                           (Sahne · Animasyon · Kod) | Oynat ▾ (oynarken
+//                           Duraklat · Tek kare) | sahne ▾ · Geri al · Yinele ·
+//                           Kaydet ▾ · ⚙
+//    • Kilitli yerleşim (Editor/Shell/Workspace.h): Hiyerarşi | Sahne · Oyun ·
+//      Kod | Inspector; altta Proje · Konsol. Paneller yüzen pencereye
+//      dönüşmez; yan bölgeler durum çubuğundan ya da Ctrl/⌘+B/I/J ile gizlenir.
 //    • Sahne görünümü — sol üstte araç kutusu (Q/W/E/R, kenetleme, + Ekle),
 //                       sağ altta yakınlaştırma + Görünüm ▾, sağ tık menüsü
 //
@@ -86,27 +94,64 @@ public:
     static std::string savedRenderer();
     // Ayarlar > Çizim > "Şimdi yeniden başlat" istendi mi (main çıkışta açar).
     static bool restartRequested();
+    // Editör her zaman Proje Yöneticisi'yle açılır. Yeniden başlatmada
+    // (main --reopen-project görünce çağırır) son proje ve sahne yeniden açılır.
+    static void setReopenLastProject(bool reopen);
+    static constexpr const char* kReopenProjectArg = "--reopen-project";
+    // Pencerenin ilk boyutu (main pencereyi açmadan önce okur).
+    static void initialWindowSize(int& width, int& height);
 
 protected:
     void onInit() override;
     void onUpdate(float dt) override;
     void onRender() override;
     void onShutdown() override;
+    void onDeviceLost() override;      // kaydedilmemiş belgelerin kurtarma kopyası
     bool onEvent(const SDL_Event& e) override;
     void onQuitRequested() override;   // oyunun quitGame(): yalnız oynatma durur
+    int  idleWaitMs() override;        // odak dışında düşük kare hızı
+    // Editör taraması (CROWENGINE_EDITOR_SWEEP=1): bütün yüzeyleri sırayla açar (Editor/App/Sweep.cpp).
+    struct Sweep;
+    std::shared_ptr<Sweep> m_sweep;
+    void sweepTick();
 
 private:
     // ── UI çizimi (parça parça) ─────────────────────────────────────────
     void handleEditorShortcuts();
     void drawViewport();
-    void setupDockLayout(unsigned int dockspaceId);
+    void setupDockLayout(unsigned int dockspaceId, ImVec2 size);
     void drawThemeMenu();                     // "Tema" alt menüsü (galeri)
     void drawThemeGallery();                  // tema kartları (her tema kendi renkleriyle)
-    void drawGradientBackground(float vw, float vh);
+    void drawSceneBackdrop(float vw, float vh);
     void drawImportTilemapPopup();            // Dosya > Tiled haritası içe aktar
     void drawToolbar();                       // başlık: menüler + oynatma + sahne + kaydet
-    void drawActivityBar(float height);       // sol dikey gezinme çubuğu
-    void drawViewportOverlay();               // Sahne panelinin "Görünüm ▾" katmanı
+    void drawSettingsMenu();                  // ⚙ listesi: tema galerisi, yerleşim, yardım
+
+    // ── Çalışma alanları ve kilitli yerleşim (Editor/Shell/Workspace.h) ──
+    void setWorkspace(Workspace::Id id);
+    void toggleRegion(Workspace::Region region);
+    void toggleFocusMode();                   // yan bölgelerin hepsini gizle / geri getir
+    bool regionShown(Workspace::Region region) const;
+    // Panelin (ImGui pencere adı) bölgesi bu çalışma alanında görünür mü.
+    bool panelShown(const char* window) const;
+    // Panelin bölgesi gizliyse açar; yerleşim bir sonraki karede yeniden kurulur.
+    void revealPanel(const char* window);
+    // Yeniden kurmadan önce: bölge oranları ve her bölgenin seçili sekmesi.
+    void captureWorkspaceLayout();
+    // Yerleşim kurulduktan sonra odak istekleri (sekme seçimleri) uygulanır.
+    void applyPanelFocus();
+    // Karo boyama yalnız Tile Paleti görünürken: kapalı paletle boyanmaz.
+    bool tilePaintingActive() const;
+    // Panel başlığı (EditorUI::BeginPanel kancası): bölgenin sekmeleri ve
+    // panelin eylemleri. Sekme çubuğu ImGui'nin değil editörün kendisinindir.
+    void drawPanelHeader(const char* window, const EditorUI::HeaderActions& actions);
+    bool closePanel(const char* window);      // ikincil paneli kapatır; ana paneller kapanmaz
+    // Editör penceresinin boyutu/konumu (açılışta geri gelir) ve açılış ekranı boyutu.
+    void restoreWindowGeometry(bool launcher);
+    void rememberWindowGeometry();
+    void fitWindowForEditor();                // açılış ekranından projeye geçerken
+    void drawViewportHeader(EditorUI::HeaderActions& actions);   // yakınlaştırma çipi + ⋯
+    void drawSnapMenu();                                         // kenetleme ayarları
     void drawSceneTools();                    // Sahne panelinde sol üst araç kutusu
     void drawViewportContextMenu();           // Sahnede sağ tık: buraya ekle / nesne
     void drawViewportEmptyHint();             // boş sahnede yol gösteren ipucu
@@ -118,13 +163,39 @@ private:
     bool mouseOverViewOverlay() const;
     // Hazır nesneyi verilen noktada (kenetleme açıksa ızgaraya oturtarak) ekler.
     void spawnTemplate(EntityTemplates::Kind kind, glm::vec2 at);
+    void spawnTemplate3D(EntityTemplates::Kind kind, const glm::vec3& at);
+
+    // ── 3D görünüm (Editor/Viewport/Viewport3D.cpp) ───────────────────────
+    // Sahne sekmesi 2D ya da 3D dünyayı gösterir (Godot'nun 2D/3D
+    // çalışma alanları gibi). 3D'de kamera yörüngede döner, nesneler ışınla
+    // seçilir, tutamaçlar 3B'dir.
+    void setView3D(bool on);
+    void viewport3DInput(const glm::vec2& mouseLocal, bool dragFromView);   // drawViewport'tan
+    void drawViewport3DOverlay(ImDrawList* dl, ImVec2 rmin, ImVec2 rmax);  // işaretler, tutamaç, eksenler
+    void renderViewport3D(int vw, int vh, int& culled);                     // sahne → m_fbo
+    void drawView3DMenu();                                                  // başlıktaki görünüm listesi
+    Gizmo3D::View gizmoView3D() const;
+    // Görüntüdeki noktanın ışını ve imlecin altındaki 3D nesne. precise:
+    // üçgen düzeyinde (tıklama); değilse kutular (üzerine gelme).
+    void ray3D(const glm::vec2& mouseLocal, glm::vec3& origin, glm::vec3& dir) const;
+    entt::entity pick3D(const glm::vec2& mouseLocal, bool precise, float* distance = nullptr) const;
+    // Yeni nesnenin 3D yeri: imleçteki zemin (y = 0) ya da kameranın önü.
+    glm::vec3 spawnPoint3D(const glm::vec2* mouseLocal = nullptr) const;
+    void focusSelected3D();
+    void frameScene3D();
+    void handleViewportDrop3D(const std::string& path, const glm::vec2& mouseLocal);
+    void dropOnScene(const std::string& path, const glm::vec2& mouseLocal);
+    void processDroppedFiles();
+    // Sahne 3D mi (2D içerik yok, 3D kamera ya da mesh var)? Açılışta görünüm seçilir.
+    bool sceneLooks3D() const;
     void drawStatusBar();                     // v3.5: alt durum çubuğu
     void drawGameView();                      // v3.5: Oyun Önizleme paneli
     void drawExportPopup();                   // v3.5: exe dışa aktarma
-    void startExport();
-    // Oyunu editörsüz, ayrı pencerede çalıştırır (MyEnginePlayer --project).
+    bool startExport(std::string& error);
+    // Oyunu editörsüz, ayrı pencerede çalıştırır (CrowEnginePlayer --project).
     void playInSeparateWindow();
     void drawAboutPopup();
+    void drawFileTypesPopup();
     void drawCommandPalette();
     void drawQuickOpen();          // Ctrl/⌘+P: dosya ya da @nesne (C2.4)
     void openProjectFile(const std::string& relativePath);
@@ -167,13 +238,20 @@ private:
     void openScriptSource(const std::string& registryName);
 
     // ── Otomatik kayıt ve kurtarma ───────────────────────────────────────
-    // Kaydedilmemiş sahne değişiklikleri aralıklarla .myengine/autosave'e
+    // Kaydedilmemiş sahne değişiklikleri aralıklarla .crowengine/autosave'e
     // yazılır; editör çökerse sahne yeniden açılınca geri yükleme önerilir.
     void autosaveTick();
+    bool writeAutosave(Scene& scene, const std::string& scenePath);
+    // Kaydedilmemiş sahneler, kod dosyaları ve çeviri tablosu.
+    struct RecoveryCopies { int saved = 0; std::vector<std::string> failed; };
+    RecoveryCopies writeRecoveryCopies();
     std::filesystem::path autosavePath(const std::string& scenePath) const;
     void clearAutosave();
     void checkAutosave();
+    void recoverUnreadableScene(const std::string& path);
     void drawRecoverPopup();
+    std::filesystem::path gameSaveDirectory() const;
+    void drawClearSavesPopup();
 
     // ── Çeviri ───────────────────────────────────────────────────────────
     // translations.csv ve translations/*.csv: proje açılınca ve dosyalar
@@ -207,7 +285,16 @@ private:
     void copySelected(bool cut);              // Ctrl/⌘+C, Ctrl/⌘+X (sistem panosu)
     void pasteClipboard(const glm::vec2* at = nullptr);   // Ctrl/⌘+V; at: ilk nesne oraya
     void focusSelected();                     // F — kamerayı seçiliye getir
-    void saveScene();                         // Ctrl+S ortak yolu
+    // Görünümü oyun kamerasının gördüğü alana sığdırır (sahne açılınca ve
+    // Görünüm ▾ > Oyun ekranına sığdır). Kamera yoksa false.
+    bool frameGameCamera();
+    void resetSceneView();
+    void cancelSceneGestures();
+    bool m_frameCameraPending = false;        // sahne açıldı: görünüm boyutu belli olunca sığdır
+    bool saveScene();                         // Ctrl+S ortak yolu; yazılamazsa false
+    bool writeSceneDocument(const std::string& destination, bool createOnly);
+    bool checkSceneRevision(const std::string& path, const SceneSerializer::FileRevision& revision);
+    bool checkDirtyScenes();
     // force=false iken kaydedilmemiş değişiklik varsa açmaz; kullanıcıya
     // sormak için requestOpenScene / requestNewScene kullanılır.
     void openScene(const std::string& path, bool force = false);  // + geçmişi sıfırla
@@ -218,6 +305,7 @@ private:
     void showSceneSettings();
     // Diskte olmayan, yalnız kameralı bir sahneyle başlar (sahnesiz proje).
     void loadBlankScene();
+    void openEmptyProject();
 
     // ── Sahne yönetimi (araç çubuğundaki sahne listesi) ─────────────────
     void requestOpenScene(const std::string& path);  // açıksa sekmesine geçer, değilse yeni sekme
@@ -235,17 +323,24 @@ private:
         int                    id = 0;   // ImGui kimliği (sekme kapanınca kaymasın)
         std::shared_ptr<Scene> scene;
         std::string            path;
+        SceneSerializer::FileRevision revision;
         EditorHistory          history;
         bool                   dirty = false;
         entt::entity           selected = entt::null;
         Selection              selection;
         glm::vec2              camPos{ 0.f, 0.f };
         float                  zoom = 1.f;
+        bool                   frameCameraPending = false;
+        bool                   reloadFromCode = false;
+        bool                   view3D = false;
+        EditorCamera3D         cam3D;
     };
     void ensureSceneTabs();
     void stashActiveTab();
     void restoreSceneTab(int index);
     void switchSceneTab(int index);
+    void sceneTextSaved(const std::string& path);
+    void refreshEditedScene();
     void openSceneTab(const std::string& path);   // açıksa geçer; değilse yeni sekmede açar
     void requestCloseSceneTab(int index);
     void closeSceneTab(int index);
@@ -253,6 +348,9 @@ private:
     int  findSceneTab(const std::string& path) const;
     bool anySceneDirty() const;
     bool saveAllScenes();
+    bool anyDocumentDirty() const;
+    bool codeDocumentFocused() const { return m_showCode && m_code.hasFocus() && panelShown("Kod Editörü"); }
+    bool saveAllDocuments(std::string& error);
     void clearAllAutosaves();
     void resetSceneTabs();
     void drawSceneTabs();
@@ -269,6 +367,7 @@ private:
     bool m_tabSelectRequest = false;   // ImGui sekme çubuğunda etkin sekmeyi seçtir
     int  m_closeTabId = 0;             // "kaydedilsin mi?" sorulan sekme
     bool m_openCloseTabPopup = false;
+    std::string m_closeTabError;
     // Script derleyicisinin kurulumu: ne indirileceğini söyleyen onay penceresi.
     void drawInstallCompilerPopup();
     void startScriptCompilerInstall();
@@ -319,7 +418,9 @@ private:
     long long           m_lastUpdateCheck = 0;
     std::chrono::steady_clock::time_point m_lastAutosave = std::chrono::steady_clock::now();
     std::string         m_recoverPath;           // önerilen otomatik kayıt
+    std::string         m_unreadableScene;
     bool                m_openRecoverPopup = false;
+    bool                m_confirmClearSaves = false;
     std::filesystem::path m_sessionLock;         // çökme tespiti (kapanışta silinir)
     bool                m_hasProject = false;          // bir proje açık mı
     bool                m_showProjectManager = false;  // açılış ekranı görünüyor
@@ -334,7 +435,7 @@ private:
     // ortasında değil, bir sonraki karenin başında uygulanır.
     int  m_pendingCodeFont = -1;
     bool m_prefsDirty = false;
-    CodeTheme::Id m_lastCodeTheme = CodeTheme::Id::OneDark;
+    CodeTheme::Id m_lastCodeTheme = CodeTheme::kDefault;
 
     bool  m_playing    = false;
     bool  m_paused     = false;   // v3.5: PLAY duraklatıldı (çizim sürer)
@@ -344,6 +445,27 @@ private:
     std::unique_ptr<GameSession> m_playSession;
     bool  m_firstFrame = true;
     bool  m_resetLayout = false;
+    Workspace::Id m_workspace = Workspace::Id::Scene;
+    unsigned int  m_dockspaceId = 0;          // "EditorDockspace" (host penceresinde hesaplanır)
+    std::array<Workspace::Layout, Workspace::kCount> m_layouts{
+        Workspace::defaults(Workspace::Id::Scene), Workspace::defaults(Workspace::Id::Animation),
+        Workspace::defaults(Workspace::Id::Code) };
+    // Odak kipi (Ctrl/⌘+.) öncesinin bölge görünürlüğü.
+    std::array<Workspace::Layout, Workspace::kCount> m_beforeFocusMode{};
+    std::array<bool, Workspace::kCount> m_focusMode{};
+    // Yerleşim yeniden kurulurken korunan seçili sekmeler (bölge sırasıyla:
+    // sol, orta, sağ, alt; pencere adları, boş = bölgenin varsayılanı).
+    std::array<std::string, 4> m_regionTabs{};
+    // Kurulumdan sonra birkaç kare yeniden uygulanan sekme seçimleri: ilk
+    // karelerde sekmeler çubuğa sırayla eklenir ve ImGui her yenisini seçer.
+    std::array<std::string, 4> m_pendingTabs{};
+    int m_pendingTabFrames = 0;
+    // Panel bu karede çizilecek mi (görünürlük bayrağı; bölgesi ayrıca denetlenir).
+    bool panelWillDraw(const char* window) const;
+    // Editör penceresinin son geometrisi (tercih dosyası) ve açılış ekranı kipi.
+    struct WindowGeometry { int x = 0, y = 0, w = 0, h = 0; bool maximized = false; bool valid = false; };
+    WindowGeometry m_editorGeometry;
+    bool  m_launcherSized = false;            // pencere açılış ekranı boyutunda açıldı
     bool  m_focusProjectPanel = false;
     bool  m_focusProfilerPanel = false;
     bool  m_focusViewportPanel = false;
@@ -356,24 +478,48 @@ private:
     std::vector<glm::vec4> m_viewOverlayRects, m_viewOverlayRectsNext;
     // Sahnede sağ tık menüsü: tıklanan dünya noktası ve altındaki nesne.
     glm::vec2    m_ctxWorld{ 0.f, 0.f };
+    glm::vec2    m_ctxMouseLocal{ 0.f, 0.f };   // 3D: sağ tıkın görüntüdeki yeri (buraya ekle)
     entt::entity m_ctxEntity = entt::null;
     bool         m_ctxPressed = false;   // sağ tuş sahnede basıldı
     bool         m_leftPressInView = false;  // sol tuş sahnede basıldı (taşıma)
     bool         m_midPressInView = false;   // orta tuş sahnede basıldı (kaydırma)
 
-    EditorTheme::Id m_theme = EditorTheme::Id::Grafit;
-    bool m_showGradient = true;
+    EditorTheme::Id m_theme = EditorTheme::kDefault;
+    std::string m_language = "auto";          // editörün dili (EditorLang)
+    void setEditorLanguage(const std::string& preference);
+    void drawEditorLanguageMenu();         // dişli menüsündeki "Dil" (editörün dili)
     bool m_openSettings = false;              // ayarlar (dişli) listesini aç
     int  m_openHeaderMenu = -1;               // başlık menüsünü aç (0 Dosya … 3 Yardım)
     bool m_openSceneList = false;             // Ctrl/⌘+O: başlıktaki sahne listesini aç
 
     // Çıkış onayı
     bool m_quitRequested = false;
+    std::string m_quitError;
     bool m_openQuitPopup = false;
 
     // Serbest editör kamerası
     glm::vec2 m_camPos = { 0.f, 0.f };
     float     m_zoom   = 1.f;
+    // 3D görünüm
+    bool           m_view3D = false;
+    EditorCamera3D m_cam3D;
+    Gizmo3D        m_gizmo3D;
+    bool           m_gizmoLocal = false;     // 3D tutamaçlar nesnenin eksenlerinde
+    bool           m_showGrid3D = true;
+    bool           m_showHelpers3D = true;   // ışık, kamera ve ses yardımcı çizgileri
+    float          m_snapMove3D = 0.5f;      // metre
+    float          m_snapScale3D = 0.1f;
+    bool           m_orbiting3D = false, m_panning3D = false, m_flying3D = false;
+    entt::entity   m_hovered3D = entt::null;
+    // 3D serbest taşıma (araç Seç iken nesneyi zemine paralel sürükleme)
+    bool           m_drag3D = false;
+    float          m_drag3DPlaneY = 0.f;
+    glm::vec3      m_drag3DGrab{ 0.f };
+    glm::vec3      m_drag3DStart{ 0.f };
+    // Tutamaç sürüklemesinin başı: birincilin ölçeği, diğer seçililerin dünya matrisleri
+    glm::vec3      m_gizmo3DStartScale{ 1.f };
+    glm::mat4      m_gizmo3DStartWorld{ 1.f };
+    std::vector<std::pair<entt::entity, glm::mat4>> m_group3DStarts;
 
     // Viewport durumu
     glm::vec2 m_viewportSize = { 1280.f, 720.f };
@@ -476,6 +622,9 @@ private:
     // v3.5: dışa aktarma iletişim kutusu durumu
     bool m_openExportPopup = false;
     bool m_openAboutPopup  = false;
+    bool m_openFileTypes = false;
+    int m_guidePage = 0;
+    char m_typeFilter[96]{};
     bool m_openCommandPalette = false;
     int  m_commandSelection = 0;
     char m_commandFilter[128]{};
@@ -490,26 +639,32 @@ private:
     bool m_findFilesCase = false;
     std::vector<TextSearch::FileHit> m_findFilesHits;
     std::string m_findFilesDone;             // son aranan metin
-    char m_expDir[512]  = "export";
-    char m_expName[96]  = "Oyunum";
-    char m_expTitle[128] = "Oyunum";
-    char m_expScene[260] = "";
-    char m_expVersion[32] = "1.0.0";
-    char m_expIcon[260] = "";
+    std::string m_expDir = "export", m_expName, m_expTitle, m_expScene, m_expIcon;
+    std::string m_expVersion = "1.0.0";
+    Publisher::Settings m_expPublish;
+    std::string m_exportError;
+    bool m_expLoaded = false;
     std::string m_expLanguage = "auto";
     int  m_expW = 1280, m_expH = 720;
     bool m_expFull = false;
     bool m_expZip = true;
     bool m_expAtlas = true;
-    // Dışa aktarma arka planda (script derleme saniyeler sürebilir).
+    // Hedef platformlar (RenderPlatform sırasıyla: macOS, Windows); en az biri seçili.
+    bool m_expTargets[2] = { false, false };
+    ExportTemplatesDialog m_templatesDialog;
+    // Dışa aktarma arka planda (script derleme saniyeler sürebilir); seçilen
+    // platformlar sırayla üretilir.
     struct ExportJob {
+        ~ExportJob() { if (thread.joinable()) thread.join(); }
         std::thread       thread;
         std::atomic<bool> done{ false };
         std::mutex        mutex;
         std::string       progress;     // son ilerleme satırı
+        std::string       log;          // sınırlandırılmış derleme günlüğü
         bool              ok = false;
         std::string       summary, error;
-        ExportReport      report;
+        std::vector<ExportReport> reports;   // başarılı her platform için
+        std::vector<std::string>  summaries; // reports ile aynı sırada
     };
     std::unique_ptr<ExportJob> m_exportJob;
     bool m_exportFinished = false;      // pencere sonuç görünümünde
@@ -518,6 +673,7 @@ private:
     bool        m_playMusic    = false;   // Oynat modunda sahne müziği çalsın mı
     bool        m_showGrid     = true;
     std::string m_scenePath;
+    SceneSerializer::FileRevision m_sceneRevision;
     std::string m_projectRoot  = ".";
     std::string m_status       = "Hazır";
     std::string m_imguiIniPath;
@@ -546,14 +702,24 @@ private:
     // Finder/Gezgin'den pencereye bırakılan dosyalar (sonraki karede eklenir)
     // ve bırakıldıkları an fare sahne görünümünün üstünde miydi.
     std::vector<std::string> m_droppedFiles;
+    struct DropBatch {
+        std::filesystem::path directory;
+        std::weak_ptr<Scene> scene;
+        std::vector<std::string> imported;
+        std::size_t next = 0;
+        bool waiting = false, hasModel = false, missingPart = false;
+    } m_dropBatch;
     bool        m_dropOnViewport = false;
     glm::vec2   m_dropPoint{ 0.f, 0.f };   // bırakıldığı yer (pencere noktası)
     bool        m_openSceneSwitchPopup = false;
     bool m_openInstallCompilerPopup = false;
     bool        m_openSaveAsPopup = false;
-    char        m_saveAsName[128] = "";
+    bool        m_saveAsOverwrite = false;
+    std::string m_saveAsError;
+    char        m_saveAsName[256] = "";
     bool        m_openNewScenePopup = false;
     bool        m_openAddMenu = false;       // görsel doğrulama: "Ekle" listesi açık başlar
+    ImVec2      m_addMenuPos{ 0.f, 0.f };     // "Ekle" listesinin açılacağı yer (düğmenin altı)
     char        m_newSceneName[128] = "";
     int         m_newSceneKind = 0;
 };

@@ -31,6 +31,9 @@ namespace fs = std::filesystem;
 namespace GameLauncher {
 namespace {
 
+#if defined(CROWENGINE_SHIPPING)
+void (*s_platformCallbacks)() = nullptr;
+#else
 // Paket bağlandı mı (runIfGame): paketi olup kimliği olmayan oyun bozuktur.
 bool s_packed = false;
 
@@ -80,6 +83,7 @@ void selectContentRoot(const std::string& embeddedTemplate) {
              << initial.string());
 }
 
+#endif
 // ══════════════════════════════════════════════════════════════════════════
 //  OYUN ÇALIŞTIRICISI — herhangi bir oyunu başlangıç sahnesinden açar
 //
@@ -92,13 +96,17 @@ public:
 
     std::string startScene;   // boşsa project.json ya da projedeki ilk sahne
     std::string language = "auto";   // çeviri dili (project.json → game.language)
+#if !defined(CROWENGINE_SHIPPING)
     fs::path    scriptModule; // boşsa script modülü yok (script'ler gömülü ya da hiç yok)
     int         debugPort = 0; // editörün canlı hata ayıklayıcısı (--debug-port); 0 = yok
+#endif
+    bool        startupSucceeded = false;
 
     void onInit() override {
         // Arayüz, oyunun tasarlandığı (taban) çözünürlüğe göre ölçeklenir.
         UI::setReferenceSize({ static_cast<float>(Application::screenScaling().baseWidth),
                                static_cast<float>(Application::screenScaling().baseHeight) });
+#if !defined(CROWENGINE_SHIPPING)
         // Script host derlemesinde oyunun script'leri ayrı modüldedir (dışa
         // aktarılan .app: Contents/Frameworks/GameScripts.dylib).
         if (ScriptModule::enabled() && !scriptModule.empty()) {
@@ -111,12 +119,15 @@ public:
             }
         }
         ScriptRegistry::logRegistered();   // oyuna özgü kayıt yok: motor oyunu tanımaz
+#endif
         // Çeviri tabloları (translations.csv, translations/*.csv) sahneden önce.
         if (Localization::loadProject() > 0) {
             Localization::setLanguage(language);
             LOG_INFO("Oyun dili: " << Localization::language() << " (ayar: " << language << ")");
         }
+#if !defined(CROWENGINE_SHIPPING)
         if (startScene.empty()) startScene = ProjectSettings::resolveStartScene(".");
+#endif
         if (startScene.empty()) {
             LOG_ERROR("Oynatılacak sahne yok: project.json'da \"startScene\" "
                       "tanımlayın ya da projeye bir sahne dosyası ekleyin.");
@@ -126,11 +137,21 @@ public:
         LOG_INFO("Başlangıç sahnesi: " << startScene);
         SceneManager::loadScene(startScene);
         SceneManager::processPending();
-        if (!SceneManager::getCurrent())
+        if (!SceneManager::getCurrent()) {
             fail("Başlangıç sahnesi açılamadı: " + startScene);
+            return;
+        }
+        startupSucceeded = true;
+#if !defined(CROWENGINE_SHIPPING)
         if (debugPort > 0) m_debug.connect(debugPort, getConfig().title);
+#endif
     }
 
+#if defined(CROWENGINE_SHIPPING)
+    void onUpdate(float) override {
+        if (s_platformCallbacks) s_platformCallbacks();
+    }
+#else
     void onUpdate(float dt) override {
         if (!m_debug.connected()) return;
         DebugServer::Stats stats;
@@ -146,18 +167,20 @@ public:
     }
 
     void onShutdown() override { m_debug.shutdown(); }
-
+#endif
 private:
+#if !defined(CROWENGINE_SHIPPING)
     DebugServer m_debug;
     int         m_lastDrawCalls = 0;
-
+#endif
     // Oynayan kişi terminal görmez: hata bir pencereyle söylenir, günlük yeri eklenir.
     void fail(const std::string& message) {
         std::string text = message;
         if (const fs::path logs = PlatformPaths::logDirectory(getConfig().title); !logs.empty())
             text += "\n\nAyrıntılar: " + (logs / "game.log").string();
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, getConfig().title.c_str(), text.c_str(),
-                                 getWindow().getSDLWindow());
+        if (!std::getenv("CROWENGINE_NO_ERROR_DIALOGS"))
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, getConfig().title.c_str(), text.c_str(),
+                                     getWindow().getSDLWindow());
         quit();
     }
 };
@@ -223,12 +246,13 @@ bool loadGameBoot(GameBoot& out) {
     } catch (...) { return false; }
 }
 
+#if !defined(CROWENGINE_SHIPPING)
 // Dışa aktarılan oyunun paketi: macOS .app'te Resources/game.pak, Windows'ta
 // .exe'nin yanında ya da sonuna eklenmiş. Bulunursa çalışma dizini paketin
 // klasörü olur (paketten okunmayan göreli yollar da oraya göre çözülür).
 bool mountGamePack() {
     std::vector<fs::path> candidates;
-    if (const char* pak = std::getenv("MYENGINE_GAME_PAK"); pak && pak[0]) candidates.emplace_back(pak);
+    if (const char* pak = std::getenv("CROWENGINE_GAME_PAK"); pak && pak[0]) candidates.emplace_back(pak);
     candidates.push_back(PlatformPaths::resourceDirectory() / "game.pak");
     candidates.push_back(PlatformPaths::executablePath());   // sonuna eklenmiş paket
     for (const fs::path& candidate : candidates) {
@@ -253,22 +277,52 @@ fs::path bundledScriptModule() {
     return {};
 }
 
+#endif
 // Oyunu verilen pencere ayarlarıyla oynatır.
 int play(const AppConfig& cfg, const std::string& startScene, const std::string& language,
          const fs::path& scriptModule, int debugPort = 0) {
     GameRuntime game(cfg);
     game.startScene = startScene;
     game.language = language;
+#if !defined(CROWENGINE_SHIPPING)
     game.scriptModule = scriptModule;
     game.debugPort = debugPort;
+#else
+    (void)scriptModule;
+    (void)debugPort;
+#endif
     game.run();
-    return 0;
+    return game.startupSucceeded ? 0 : 1;
+}
+
+int playBoot(AppConfig cfg, const GameBoot& boot, const fs::path& module) {
+    cfg.title      = boot.title;
+    cfg.width      = boot.windowWidth > 0 ? boot.windowWidth : boot.width;
+    cfg.height     = boot.windowHeight > 0 ? boot.windowHeight : boot.height;
+    Application::setScreenScaling(boot.screen);
+    cfg.fullscreen = boot.fullscreen;
+    cfg.backend    = rendererFromSetting(boot.renderer);
+    cfg.debugKeys  = false;   // oyuncunun F1/F12'si hata ayıklama yapmasın
+    cfg.icon       = boot.icon;
+    PhysicsWorld::setScriptPixelUnits(boot.scriptUnits == "pixels");
+    PhysicsWorld::setInterpolationEnabled(boot.interpolation);
+    AudioEngine::applyMix(boot.audio);
+    if (const fs::path logs = PlatformPaths::logDirectory(boot.title); !logs.empty()) {
+        Log::openFile((logs / "game.log").string());
+        CrashHandler::install(boot.title, logs / "crash.log", /*dialog=*/true);
+    }
+    // Oyun kayıtları oyuncunun kullanıcı klasöründe (günlüklerin yanında).
+    if (const fs::path data = PlatformPaths::userDataDirectory(boot.title); !data.empty())
+        GameData::setSaveDirectory(data / "saves");
+    // Dışa aktarmanın paketlediği sprite atlası (yoksa sessizce atlanır).
+    AssetManager::loadAtlas("atlas/atlas.json");
+    return play(cfg, boot.scene, boot.language, module);
 }
 
 } // namespace
 
 void prepareProcess() {
-    // Günlük bir dosyaya yönlendirildiğinde (MyEngine.command motoru böyle
+    // Günlük bir dosyaya yönlendirildiğinde (CrowEngine.command motoru böyle
     // başlatır) stdout blok tamponlu olur ve satırlar ancak tampon dolunca
     // görünürdü; `tail -f` ile canlı izlemek imkânsız olurdu. Satır tamponu
     // terminalde de aynı davranışı verir, kaybı yoktur.
@@ -288,18 +342,20 @@ AppConfig windowDefaults() {
     cfg.width = 1280;
     cfg.height = 720;
     cfg.vsync = true;
+#if !defined(CROWENGINE_SHIPPING)
     // Görsel doğrulama: pencere boyutu ("1600x1200"). Normal açılışta yoktur.
-    if (const char* requestedSize = std::getenv("MYENGINE_WINDOW_SIZE")) {
+    if (const char* requestedSize = std::getenv("CROWENGINE_WINDOW_SIZE")) {
         int w = 0, h = 0;
         if (std::sscanf(requestedSize, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 240) {
             cfg.width = w;
             cfg.height = h;
         }
     }
-    if (const char* requestedVsync = std::getenv("MYENGINE_VSYNC")) {
+    if (const char* requestedVsync = std::getenv("CROWENGINE_VSYNC")) {
         const std::string value(requestedVsync);
         cfg.vsync = !(value == "0" || value == "false" || value == "off");
     }
+#endif
     return cfg;
 }
 
@@ -307,6 +363,32 @@ std::optional<RenderBackend> rendererFromSetting(const std::string& name) {
     return rendererFromSettingImpl(name);
 }
 
+#if defined(CROWENGINE_SHIPPING)
+int runSealed(const std::string& root, bool verifyOnly, void (*platformCallbacks)()) {
+    const auto resources = PlatformPaths::resourceDirectory();
+    std::string error;
+    GameBoot boot;
+    if (resources.empty() || !VirtualFS::mountSealed(resources / "game.pak", root, error) ||
+        !loadGameBoot(boot) || boot.scene.empty() || !VirtualFS::inPack(boot.scene) ||
+        (verifyOnly && !VirtualFS::verifyAll(error))) {
+        if (error.empty()) error = "Oyun paketi veya başlangıç sahnesi geçersiz.";
+        std::fprintf(stderr, "%s\n", error.c_str());
+        if (!verifyOnly && !std::getenv("CROWENGINE_NO_ERROR_DIALOGS")) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Oyun", "Oyun dosyaları doğrulanamadı. "
+                                     "Lütfen oyun dosyalarının bütünlüğünü denetleyin.", nullptr);
+        }
+        return 1;
+    }
+    if (verifyOnly) {
+        std::printf("OK MEPAK002 %zu\n", VirtualFS::entryCount());
+        return 0;
+    }
+    s_platformCallbacks = platformCallbacks;
+    const int result = playBoot(windowDefaults(), boot, {});
+    s_platformCallbacks = nullptr;
+    return result;
+}
+#else
 bool runIfGame(int argc, char** argv, int& exitCode, const Options& options) {
     // --project <klasör>: oyunu proje klasöründen, editörsüz çalıştır (editörün
     // "Ayrı pencerede oyna" komutu; dışa aktarmadan son halini denemek için).
@@ -334,18 +416,19 @@ bool runIfGame(int argc, char** argv, int& exitCode, const Options& options) {
         cfg.height     = info.game.openHeight();
         Application::setScreenScaling(info.game.screenScaling());
         cfg.fullscreen = info.game.fullscreen;
-        cfg.backend    = rendererFromSetting(info.game.renderer);
+        cfg.backend    = rendererFromSetting(info.game.renderer());
         if (!info.game.icon.empty()) cfg.icon = (root / fs::u8path(info.game.icon)).u8string();
         PhysicsWorld::setScriptPixelUnits(info.layers.scriptUnits == "pixels");
         PhysicsWorld::setInterpolationEnabled(info.layers.interpolation);
         AudioEngine::applyMix(info.audio);
         Log::openFile((PlatformPaths::logDirectory() / "play.log").string());
         CrashHandler::install(cfg.title, PlatformPaths::logDirectory() / "play_crash.log", /*dialog=*/true);
-        GameData::setSaveDirectory(root / ".myengine" / "saves");
+        ProjectSettings::adoptLegacyStateFolder(root);
+        GameData::setSaveDirectory(root / ".crowengine" / "saves");
         // Otomasyon: başlangıç sahnesi yerine verilen sahne (görsel doğrulama).
         std::string start;
-        if (const char* scene = std::getenv("MYENGINE_START_SCENE"); scene && scene[0]) start = scene;
-        fs::path module = root / ".myengine" / "build" / "debug" / ScriptModule::defaultFileName();
+        if (const char* scene = std::getenv("CROWENGINE_START_SCENE"); scene && scene[0]) start = scene;
+        fs::path module = root / ".crowengine" / "build" / "debug" / ScriptModule::defaultFileName();
         if (!fs::is_regular_file(module, ec)) module.clear();
         exitCode = play(cfg, start, info.game.language, module, debugPort);
         return true;
@@ -354,27 +437,7 @@ bool runIfGame(int argc, char** argv, int& exitCode, const Options& options) {
     // ── Dışa aktarılmış oyun ─────────────────────────────────────────────
     GameBoot boot;
     if (loadGameBoot(boot)) {
-        cfg.title      = boot.title;
-        cfg.width      = boot.windowWidth > 0 ? boot.windowWidth : boot.width;
-        cfg.height     = boot.windowHeight > 0 ? boot.windowHeight : boot.height;
-        Application::setScreenScaling(boot.screen);
-        cfg.fullscreen = boot.fullscreen;
-        cfg.backend    = rendererFromSetting(boot.renderer);
-        cfg.debugKeys  = false;   // oyuncunun F1/F12'si hata ayıklama yapmasın
-        cfg.icon       = boot.icon;
-        PhysicsWorld::setScriptPixelUnits(boot.scriptUnits == "pixels");
-        PhysicsWorld::setInterpolationEnabled(boot.interpolation);
-        AudioEngine::applyMix(boot.audio);
-        if (const fs::path logs = PlatformPaths::logDirectory(boot.title); !logs.empty()) {
-            Log::openFile((logs / "game.log").string());
-            CrashHandler::install(boot.title, logs / "crash.log", /*dialog=*/true);
-        }
-        // Oyun kayıtları oyuncunun kullanıcı klasöründe (günlüklerin yanında).
-        if (const fs::path data = PlatformPaths::userDataDirectory(boot.title); !data.empty())
-            GameData::setSaveDirectory(data / "saves");
-        // Dışa aktarmanın paketlediği sprite atlası (yoksa sessizce atlanır).
-        AssetManager::loadAtlas("atlas/atlas.json");
-        exitCode = play(cfg, boot.scene, boot.language, bundledScriptModule());
+        exitCode = playBoot(cfg, boot, bundledScriptModule());
         return true;
     }
     return false;
@@ -382,22 +445,24 @@ bool runIfGame(int argc, char** argv, int& exitCode, const Options& options) {
 
 int runWorkingDirectoryProject() {
     if (s_packed || !ProjectSettings::isProject(".")) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MyEngine 2D",
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "CrowEngine",
             "Oyun verisi bulunamadı (game.pak). Oyunu yeniden indirin ya da "
             "editörde yeniden dışa aktarın.", nullptr);
         return 1;
     }
     AppConfig cfg = windowDefaults();
-    cfg.title = "MyEngine 2D — Oyun";
-    GameData::setSaveDirectory(fs::current_path() / ".myengine" / "saves");
+    cfg.title = "CrowEngine — Oyun";
+    GameData::setSaveDirectory(fs::current_path() / ".crowengine" / "saves");
     ProjectInfo info;
     ProjectSettings::load(".", info);
-    cfg.backend = rendererFromSetting(info.game.renderer);
+    cfg.backend = rendererFromSetting(info.game.renderer());
     Application::setScreenScaling(info.game.screenScaling());
     PhysicsWorld::setScriptPixelUnits(info.layers.scriptUnits == "pixels");
     PhysicsWorld::setInterpolationEnabled(info.layers.interpolation);
     AudioEngine::applyMix(info.audio);
     return play(cfg, {}, info.game.language, {});
 }
+
+#endif
 
 } // namespace GameLauncher

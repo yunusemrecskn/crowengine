@@ -12,7 +12,7 @@
 //     Her çıktı ayrıca kararlıdır: okunup yeniden yazılınca değişmez.
 //  2) Sistem sırası: Scene::onUpdate'in adımları bugünkü sırayla çalışır.
 //
-//  Biçim BİLEREK değiştiyse: MYENGINE_UPDATE_GOLDEN=1 ile çalıştırıp
+//  Biçim BİLEREK değiştiyse: CROWENGINE_UPDATE_GOLDEN=1 ile çalıştırıp
 //  tests/golden altındaki farkı gözden geçirerek commit'leyin.
 // ══════════════════════════════════════════════════════════════════════════════
 #include "Scene/Components/Components.h"
@@ -37,9 +37,9 @@ namespace {
 
 
 
-const fs::path kSource = MYENGINE_TEST_SOURCE_DIR;
+const fs::path kSource = CROWENGINE_TEST_SOURCE_DIR;
 const fs::path kGolden = kSource / "tests" / "golden";
-const bool kUpdate = std::getenv("MYENGINE_UPDATE_GOLDEN") != nullptr;
+const bool kUpdate = std::getenv("CROWENGINE_UPDATE_GOLDEN") != nullptr;
 // Farklı çıktının yazıldığı yer, açılıştaki dizin (derleme klasörü): testler
 // şablon klasörüne geçtiğinde oraya yazılıp sonraki koşuda sahne sanılmasın.
 const fs::path kActualRoot = fs::current_path() / "golden_actual";
@@ -173,6 +173,13 @@ void buildAllComponents(Scene& scene) {
     { auto e = add("Kaydirici"); reg.emplace<UIRectComponent>(e); reg.emplace<UISliderComponent>(e); }
     { auto e = add("Onay"); reg.emplace<UIRectComponent>(e); reg.emplace<UICheckBoxComponent>(e); }
     { auto e = add("Kutu"); reg.emplace<UIRectComponent>(e); reg.emplace<UIContainerComponent>(e); }
+    // 3D: görüntü ve fizik (Jolt) bileşenleri.
+    { auto e = add("Mesh"); reg.emplace<MeshRendererComponent>(e); }
+    { auto e = add("Kamera3D"); reg.emplace<Camera3DComponent>(e); }
+    { auto e = add("Isik3D"); reg.emplace<Light3DComponent>(e); }
+    { auto e = add("Sprite3D"); reg.emplace<SpriteComponent>(e); reg.emplace<Sprite3DComponent>(e); }
+    { auto e = add("Govde3D"); reg.emplace<RigidBody3DComponent>(e); reg.emplace<Collider3DComponent>(e); }
+    { auto e = add("Karakter3D"); reg.emplace<CharacterBody3DComponent>(e); }
     Entity parent = scene.createEntity("Ebeveyn");
     scene.createChild(parent.getHandle(), "Cocuk");
 }
@@ -186,14 +193,14 @@ int main() {
     const fs::path startDir = fs::current_path();
     {
         // Şablonların sahneleri, proje kökünden açılır (prefab ve doku yolları göreli).
-        for (const char* tmpl : { "sonfener", "empty" }) {
+        for (const char* tmpl : { "sonfener", "empty", "kristal3d", "mahzen25d" }) {
             const fs::path root = kSource / "templates" / tmpl;
             std::error_code ec;
             fs::current_path(root, ec);
             for (auto it = fs::recursive_directory_iterator(root, ec);
                  !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
                 const fs::directory_entry& entry = *it;
-                // Gizli klasörler (.myengine: derleme, kayıtlar) şablonun parçası değil.
+                // Gizli klasörler (.crowengine: derleme, kayıtlar) şablonun parçası değil.
                 if (entry.path().filename().string().rfind('.', 0) == 0) {
                     if (entry.is_directory()) it.disable_recursion_pending();
                     continue;
@@ -213,7 +220,9 @@ int main() {
         // çalışma klasöründeki fontu yazar: sabit bir proje kökünde kurulur.
         std::error_code cwdEc;
         fs::current_path(kSource / "templates" / "empty", cwdEc);
-        const char* sceneNames[] = { "empty", "platformer", "topdown", "menu" };
+        const char* sceneNames[] = { "empty", "platformer", "topdown", "menu", "world3d", "iso25d" };
+        static_assert(sizeof(sceneNames) / sizeof(sceneNames[0]) ==
+                      static_cast<size_t>(EntityTemplates::SceneKind::COUNT), "every scene template has a golden name");
         for (int k = 0; k < static_cast<int>(EntityTemplates::SceneKind::COUNT); ++k) {
             Scene scene("Sablon");
             EntityTemplates::buildScene(scene, static_cast<EntityTemplates::SceneKind>(k));
@@ -224,6 +233,13 @@ int main() {
             for (int k = 0; k <= static_cast<int>(EntityTemplates::Kind::UIMenu); ++k)
                 EntityTemplates::create(scene, static_cast<EntityTemplates::Kind>(k), { 20.f * k, 0.f });
             checkScene("editor/entity_templates.json", scene);
+        }
+        {
+            Scene scene("Nesneler3D");
+            for (int k = static_cast<int>(EntityTemplates::Kind::Cube3D);
+                 k <= static_cast<int>(EntityTemplates::Kind::Smoke3D); ++k)
+                EntityTemplates::create(scene, static_cast<EntityTemplates::Kind>(k), glm::vec3(2.f * static_cast<float>(k), 0.f, -1.f));
+            checkScene("editor/entity_templates_3d.json", scene);
         }
         fs::current_path(startDir, cwdEc);
 
@@ -276,7 +292,7 @@ int main() {
         const std::vector<std::string> expected = {
             "states", "persist", "ui", "scripts.start", "chains.build", "paths", "physics", "chains.line", "parallax", "scripts.update", "navigation",
             "animation_tree", "sprite_animation", "particles", "audio_sources", "timers", "tweens", "animation",
-            "animation_tree.blend",
+            "animation_tree.blend", "animation3d", "particles3d",
             "scripts.late", "cameras", "destroy_queue",
         };
         if (trace != expected) {

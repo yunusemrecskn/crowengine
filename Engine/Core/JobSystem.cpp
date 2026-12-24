@@ -27,7 +27,7 @@ namespace {
 thread_local std::uint32_t t_workerIndex = 0;
 
 std::uint32_t defaultWorkerCount() {
-    if (const char* env = std::getenv("MYENGINE_WORKERS")) {
+    if (const char* env = std::getenv("CROWENGINE_WORKERS")) {
         const int n = std::atoi(env);
         if (n >= 1) return static_cast<std::uint32_t>(std::min(n, 64));
     }

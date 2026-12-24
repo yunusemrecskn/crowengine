@@ -21,18 +21,18 @@
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer) || __has_feature(undefined_behavior_sanitizer) || __has_feature(thread_sanitizer)
-#define MYENGINE_SANITIZED 1
+#define CROWENGINE_SANITIZED 1
 #endif
 #endif
 #if defined(__SANITIZE_ADDRESS__)
-#define MYENGINE_SANITIZED 1
+#define CROWENGINE_SANITIZED 1
 #endif
 
 namespace CrashHandler {
 namespace {
 
 // Çökme anında bellek ayırmamak için her şey önceden sabit tamponlarda.
-char s_app[128] = "MyEngine";
+char s_app[128] = "CrowEngine";
 char s_reportPath[1024] = "";
 #if defined(_WIN32)
 wchar_t s_reportPathW[1024] = L"";
@@ -231,7 +231,7 @@ void onAbort(int) {
 }
 
 #else
-// ── macOS / Linux ───────────────────────────────────────────────────────────
+// ── macOS ───────────────────────────────────────────────────────────────
 const char* signalName(int sig) {
     switch (sig) {
     case SIGSEGV: return "SIGSEGV (geçersiz bellek erişimi)";
@@ -265,18 +265,18 @@ void onSignal(int sig, siginfo_t* info, void*) {
 } // namespace
 
 void install(const std::string& appName, const std::filesystem::path& reportFile, bool dialog) {
-#if defined(MYENGINE_SANITIZED)
+#if defined(CROWENGINE_SANITIZED)
     (void)appName; (void)reportFile; (void)dialog;
     return;   // sanitizer kendi raporunu yazar
 #else
-    std::snprintf(s_app, sizeof(s_app), "%s", appName.empty() ? "MyEngine" : appName.c_str());
+    std::snprintf(s_app, sizeof(s_app), "%s", appName.empty() ? "CrowEngine" : appName.c_str());
     const std::string report = reportFile.empty() ? std::string() : reportFile.u8string();
     std::snprintf(s_reportPath, sizeof(s_reportPath), "%s", report.c_str());
 #if defined(_WIN32)
     const std::wstring wide = reportFile.wstring();
     wcsncpy_s(s_reportPathW, wide.c_str(), _TRUNCATE);
 #endif
-    s_dialog = dialog;
+    s_dialog = dialog && !std::getenv("CROWENGINE_NO_ERROR_DIALOGS");
     std::set_terminate(&onTerminate);
     if (s_installed) return;
     s_installed = true;

@@ -16,7 +16,7 @@
 //  klasöründe değil, yani proje kendini güvenilir ilan edemez. Dosya ilk kez
 //  oluşturulurken son açılan projeler güvenilir sayılır (bu sürümden önce
 //  zaten açılıp derlenmişlerdi). Dosya yolu boşsa liste yalnız bellektedir
-//  (MYENGINE_EDITOR_NO_PERSIST).
+//  (CROWENGINE_EDITOR_NO_PERSIST).
 // ══════════════════════════════════════════════════════════════════════════════
 class ProjectTrust {
 public:
@@ -30,7 +30,7 @@ public:
     const std::vector<std::string>& items() const { return m_items; }
 
     // Projede çalıştırılabilecek kod var mı: Scripts/ altında kaynak ya da
-    // hazır derlenmiş modül (.myengine/build). Kodsuz proje sorulmadan açılır.
+    // hazır derlenmiş modül (.crowengine/build). Kodsuz proje sorulmadan açılır.
     static bool hasCode(const std::filesystem::path& root);
     // Karşılaştırma anahtarı: mutlak, kanonik yol (Windows'ta küçük harf).
     static std::string key(const std::string& root);

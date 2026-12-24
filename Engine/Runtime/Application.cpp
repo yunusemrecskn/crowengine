@@ -2,6 +2,8 @@
 #include "Runtime/DefaultSystems.h"
 #include "Core/Types.h"
 #include "Core/Log.h"
+#include "Core/BackgroundTasks.h"
+#include "Platform/AutoreleasePool.h"
 #include "Platform/Input.h"
 #include "Platform/InputMap.h"
 #include "Renderer/Renderer2D.h"
@@ -57,23 +59,31 @@ void Application::run() {
     // Oyuncunun önceki oyunda değiştirdiği tuşlar (kayıt klasörü varsa: oyun).
     PlayerInput::begin();
 
+    m_running = true;
     onInit();
     SceneManager::processPending();
 
+#if !defined(CROWENGINE_SHIPPING)
     // Otomatik ekran görüntüsü (bkz. ana döngüdeki kullanım).
-    const char* autoShotPath = std::getenv("MYENGINE_SCREENSHOT");
-    const char* autoShotFrameEnv = std::getenv("MYENGINE_SCREENSHOT_FRAME");
-    const bool  autoShotExit = std::getenv("MYENGINE_SCREENSHOT_EXIT") != nullptr;
+    const char* autoShotPath = std::getenv("CROWENGINE_SCREENSHOT");
+    const char* autoShotFrameEnv = std::getenv("CROWENGINE_SCREENSHOT_FRAME");
+    const bool  autoShotExit = std::getenv("CROWENGINE_SCREENSHOT_EXIT") != nullptr;
     const long  autoShotFrame = autoShotFrameEnv ? std::strtol(autoShotFrameEnv, nullptr, 10) : 60;
     long frameCounter = 0;
 
-    m_running = true;
+#endif
     Uint64 prev = SDL_GetPerformanceCounter();
     const double freq = static_cast<double>(SDL_GetPerformanceFrequency());
+    // Ayar dosyaları her yazmada diske senkronlanır (fsync): kaydırıcı
+    // sürüklenirken her karede yazmak ana iş parçacığını takardı. En fazla
+    // yarım saniyede bir yazılır; kapanışta bekleyen her şey yazılır.
+    const Uint64 settingsInterval = SDL_GetPerformanceFrequency() / 2;
+    Uint64 lastSettingsFlush = prev;
 
     LOG_INFO("Main loop started.");
 
     while (m_running && m_window.isOpen()) {
+        const AutoreleasePool framePool;   // Metal/Cocoa'nın bu karedeki geçici nesneleri
         Input::beginFrame();
         processEvents();
         Input::setWindowSize({ static_cast<float>(m_window.getWidth()),
@@ -89,17 +99,14 @@ void Application::run() {
         }
 
         const Uint64 now = SDL_GetPerformanceCounter();
-        float dt = static_cast<float>(static_cast<double>(now - prev) / freq);
+        measureFrame(static_cast<float>(static_cast<double>(now - prev) / freq));
         prev = now;
-        dt = std::clamp(dt, 0.f, 0.05f);
-
-        m_lastDt = dt;
-        float instantFPS = (dt > 0.f) ? (1.f / dt) : 0.f;
-        if (m_smoothFPS == 0.f) m_smoothFPS = instantFPS;
-        else m_smoothFPS = m_smoothFPS * 0.9f + instantFPS * 0.1f;
+        const float dt = getDeltaTime();
 
         Renderer2D::resetStats();
         s_lastCulled = 0;
+        // Biten arka plan işlerinin geri çağrıları (ana iş parçacığı, sahneden önce).
+        BackgroundTasks::pump();
 
         // Editör PLAY modunda duraklatma: bayrak açıkken sahne DONAR
         // (çizim sürer, simülasyon durur). Kare-kare ilerletme editörde.
@@ -122,7 +129,15 @@ void Application::run() {
         // hazır değil) bu kareyi atla — endFrame ÇAĞRILMAMALI. Kısa bir bekleme
         // koyuyoruz: hedef kalıcı olarak hazır değilse (ör. sıfır boyutlu
         // pencere) döngü CPU'yu boşa tüketmesin.
-        if (!m_window.beginFrame()) {
+        const auto frameStatus = m_window.beginFrameStatus();
+        if (frameStatus == GraphicsDevice::FrameStatus::DeviceLost) {
+            LOG_ERROR("Renderer device failed; stopping the render loop.");
+            try { onDeviceLost(); }
+            catch (const std::exception& ex) { LOG_ERROR("Kapanış hazırlığı hata verdi: " << ex.what()); }
+            m_running = false;
+            break;
+        }
+        if (frameStatus != GraphicsDevice::FrameStatus::Ready) {
             SDL_Delay(8);
             prev = SDL_GetPerformanceCounter();
             SceneManager::processPending();
@@ -144,10 +159,11 @@ void Application::run() {
         m_window.endFrame();
         ScreenCapture::processPending();
 
+#if !defined(CROWENGINE_SHIPPING)
         // Otomasyon kancası: backend'ler arası görsel doğrulama (CI) için
         // belirli bir karede ekran görüntüsü alıp isteğe bağlı olarak çıkar.
-        //     MYENGINE_SCREENSHOT=cikti.png MYENGINE_SCREENSHOT_FRAME=90 \
-        //     MYENGINE_SCREENSHOT_EXIT=1 ./MyEngine
+        //     CROWENGINE_SCREENSHOT=cikti.png CROWENGINE_SCREENSHOT_FRAME=90 \
+        //     CROWENGINE_SCREENSHOT_EXIT=1 ./CrowEngine
         if (autoShotPath && frameCounter == autoShotFrame)
             ScreenCapture::requestScreenshot(autoShotPath);
         if (autoShotPath && autoShotExit && frameCounter > autoShotFrame &&
@@ -155,13 +171,19 @@ void Application::run() {
             m_running = false;
         ++frameCounter;
 
+#endif
         SceneManager::processPending();
         if (SceneManager::consumeQuitRequest()) onQuitRequested();
-        Settings::flush();   // bu karede değişen oyuncu ayarları
-        PlayerInput::flush();
+        if (const Uint64 t = SDL_GetPerformanceCounter(); t - lastSettingsFlush >= settingsInterval) {
+            Settings::flush();   // son yazmadan beri değişen oyuncu ayarları
+            PlayerInput::flush();
+            lastSettingsFlush = t;
+        }
+        if (const int wait = idleWaitMs(); wait > 0) SDL_WaitEventTimeout(nullptr, wait);
     }
 
     onShutdown();
+    BackgroundTasks::shutdown();   // geri çağrılar kapanan sahnelere dokunmasın
     m_scaledTarget.destroy();   // cihaz kapanmadan
     Settings::flush();
     PlayerInput::flush();
@@ -184,12 +206,18 @@ void Application::processEvents() {
 
         const bool consumed = onEvent(e);
 
-        // Pencere yaşam döngüsü UI tarafından yutulamaz.
+        // Resize notifications always reach the device. Close requests may be
+        // consumed by the editor while it asks about unsaved documents.
         switch (e.type) {
         case SDL_QUIT:
-            m_window.close();
+            if (!consumed) m_window.close();
             break;
         case SDL_WINDOWEVENT:
+            if (e.window.event == SDL_WINDOWEVENT_CLOSE &&
+                e.window.windowID == SDL_GetWindowID(m_window.getSDLWindow())) {
+                if (!consumed) m_window.close();
+                break;
+            }
             if (e.window.event == SDL_WINDOWEVENT_RESIZED ||
                 e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
                 e.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
@@ -208,6 +236,7 @@ void Application::processEvents() {
         if (consumed) continue;
         if (!releaseEvent) Input::processEvent(e);
 
+#if !defined(CROWENGINE_SHIPPING)
         // Geliştirici kısayolları (dışa aktarılan oyunda kapalı). Sahneyi
         // diske yazan bir kısayol yoktur: Oynat sırasında projedeki sahne
         // dosyasının üzerine oyunun o anki hali yazılırdı.
@@ -229,7 +258,17 @@ void Application::processEvents() {
         // Sahne yönetimi (pause, geri dön vs.) için ESC sahnelere bırakılıyor.
         default: break;
         }
+#endif
     }
+}
+
+void Application::measureFrame(float seconds) {
+    m_frameSeconds = std::isfinite(seconds) && seconds > 0.f ? seconds : 0.f;
+    m_lastDt = std::min(m_frameSeconds, 0.05f);
+    // Uzun kareler de FPS ve yüzdeliklerde yer alır. Değişken hızda FPS'lerin
+    // ortalaması yanıltıcıdır, önce süreleri yumuşatıp sonra tersini al.
+    if (m_frameSeconds > 0.f)
+        m_smoothSeconds = m_smoothSeconds > 0.f ? m_smoothSeconds * 0.9f + m_frameSeconds * 0.1f : m_frameSeconds;
 }
 
 void Application::renderScene() {
@@ -296,7 +335,7 @@ ScreenLayout Application::renderGameScaled(int width, int height) {
 
 ScreenLayout Application::renderSceneScaled(Scene* scene, int width, int height) {
     const glm::vec4 bg = scene ? scene->settings().environment.background : EnvironmentSettings{}.background;
-    return renderScaled(width, height, bg, [this, scene](int w, int h, float snap) {
+    return renderScaled(width, height, bg, [scene](int w, int h, float snap) {
         if (!scene) return;
         SceneRenderer::Options options;
         options.drawColliders = s_showColliders;

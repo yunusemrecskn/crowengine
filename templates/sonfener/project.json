@@ -1,8 +1,8 @@
 {
-  "engineVersion": "5.1.0",
+  "engineVersion": "5.2.0",
   "formatVersion": 1,
   "game": {
-    "bundleId": "com.myengine.son-fener",
+    "bundleId": "com.crowengine.son-fener",
     "fullscreen": false,
     "height": 720,
     "icon": "art/icon.png",

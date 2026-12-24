@@ -27,7 +27,7 @@ union SDL_Event;   // SDL başlığı Window.h üzerinden zaten gelir; netlik i�
 //      • m_useDefaultSceneRender = false → varsayılan sahne çizimini kapat,
 //        renderSceneTo(...) ile istediğin hedefe (örn. framebuffer) kendin çiz.
 // ══════════════════════════════════════════════════════════════════════════════
-class MYENGINE_API Application {
+class CROWENGINE_API Application {
 public:
     Application();                                  // varsayılan AppConfig
     explicit Application(const AppConfig& config);  // özel config
@@ -42,13 +42,22 @@ public:
     virtual void onShutdown() {}
 
     // SDL olayı motor işlemeden önce çağrılır. true dönersen olay yutulur
-    // (Input'a ve yerleşik F1/F12 kısayollarına ulaşmaz). Editör ImGui'ye
+    // (kapanış isteği ertelenir; Input'a ve F1/F12 kısayollarına ulaşmaz). Editör ImGui'ye
     // olay iletmek ve UI odaklıyken oyunun girdi almasını engellemek için kullanır.
     virtual bool onEvent(const SDL_Event& e) { (void)e; return false; }
 
     // Oyun kodu quitGame() çağırdı. Varsayılan: uygulama kapanır. Editör
     // ezer ve yalnız oynatmayı durdurur (oyunun "Çıkış" düğmesi editörü kapatmasın).
     virtual void onQuitRequested() { quit(); }
+
+    // Kare sonunda en çok bu kadar (ms) beklenir; 0 → beklenmez. Bekleme bir
+    // olay (fare, klavye, pencere) gelince hemen biter. Editör, penceresi odakta
+    // değilken düzenleme ekranını saniyede ~10 kez çizer (pil, işlemci).
+    virtual int idleWaitMs() { return 0; }
+
+    // Ekran kartı hatası: bir daha kare çizilemez, döngü durur ve ardından
+    // onShutdown çağrılır. Kaydedilmemiş iş burada saklanır (editör).
+    virtual void onDeviceLost() {}
 
     static Application* get();
     Window&           getWindow()  { return m_engine.window(); }
@@ -74,8 +83,8 @@ public:
 
     // ── Performans ölçümleri (her frame güncellenir) ─────────────────────
     float getDeltaTime()   const { return m_lastDt; }
-    float getFPS()         const { return m_smoothFPS; }
-    float getFrameTimeMS() const { return m_lastDt * 1000.f; }
+    float getFPS()         const { return m_smoothSeconds > 0.f ? 1.f / m_smoothSeconds : 0.f; }
+    float getFrameTimeMS() const { return m_frameSeconds * 1000.f; }
     int   getEntityCount() const;
 
 protected:
@@ -106,6 +115,7 @@ protected:
     ScreenLayout renderSceneScaled(Scene* scene, int width, int height);
 
 private:
+    void measureFrame(float seconds);
     void processEvents();
     void renderScene();    // varsayılan yol: aktif sahneyi pencereye çiz
     // draw(viewW, viewH, pixelSnap) oyunu mantıksal çözünürlükte çizer.
@@ -114,6 +124,7 @@ private:
     Framebuffer m_scaledTarget;   // ölçeklemenin ara hedefi (gerekince kurulur)
 
     bool  m_running   = false;
-    float m_lastDt    = 0.f;
-    float m_smoothFPS = 0.f;   // exponential moving average
+    float m_lastDt        = 0.f;  // fizik ve oyun için sınırlı zaman adımı
+    float m_frameSeconds  = 0.f;  // gerçek kare aralığı
+    float m_smoothSeconds = 0.f;
 };

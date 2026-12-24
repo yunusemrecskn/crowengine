@@ -1,0 +1,17 @@
+# Filtre yalnız Scripts içindir. Projenin kendisi .worktrees gibi bir
+# dizinde olabilir. Editörle aynı kaynak uzantıları kullanılır.
+function(crowengine_shipping_sources scripts output)
+    if(IS_SYMLINK "${scripts}")
+        message(FATAL_ERROR "Script için sembolik bağlantı kullanılamaz: ${scripts}")
+    endif()
+    file(GLOB_RECURSE files RELATIVE "${scripts}" CONFIGURE_DEPENDS "${scripts}/*")
+    list(FILTER files INCLUDE REGEX "[.]([Cc][Pp][Pp]|[Cc][Cc]|[Cc][Xx][Xx])$")
+    list(FILTER files EXCLUDE REGEX "(^|/)[.]")
+    list(TRANSFORM files PREPEND "${scripts}/")
+    foreach(source IN LISTS files)
+        if(IS_SYMLINK "${source}")
+            message(FATAL_ERROR "Script için sembolik bağlantı kullanılamaz: ${source}")
+        endif()
+    endforeach()
+    set(${output} "${files}" PARENT_SCOPE)
+endfunction()

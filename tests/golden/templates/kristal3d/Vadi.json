@@ -1,0 +1,2326 @@
+{
+ "entities": [
+  {
+   "Camera3D": {
+    "far": 300.0,
+    "followOffset": [
+     0.0,
+     5.0,
+     9.0
+    ],
+    "followTag": "Oyuncu",
+    "fov": 55.0,
+    "near": 0.10000000149011612,
+    "orthoSize": 10.0,
+    "primary": true,
+    "projection": "perspective"
+   },
+   "Tag": {
+    "name": "Kamera 3D"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     6.0,
+     13.0
+    ],
+    "rotation": [
+     -25.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": true,
+    "color": [
+     1.0,
+     0.9599999785423279,
+     0.8999999761581421
+    ],
+    "enabled": true,
+    "intensity": 1.149999976158142,
+    "range": 10.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "directional"
+   },
+   "Tag": {
+    "name": "Güneş"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     10.0,
+     0.0
+    ],
+    "rotation": [
+     -52.0,
+     -35.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": false,
+    "color": [
+     1.0,
+     0.75,
+     0.44999998807907104
+    ],
+    "enabled": true,
+    "intensity": 3.0,
+    "range": 9.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "point"
+   },
+   "Tag": {
+    "name": "Fener Işığı"
+   },
+   "Transform": {
+    "position": [
+     2.5,
+     4.199999809265137,
+     -16.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "offset": [
+     0.0,
+     -0.05000000074505806,
+     0.0
+    ],
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     0.10000000149011612,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.4000000059604645,
+     0.6000000238418579,
+     0.36000001430511475,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "plane",
+    "roughness": 0.949999988079071,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Zemin"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     -4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     34.0,
+     1.0,
+     34.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.5600000023841858,
+     0.5799999833106995,
+     0.6200000047683716,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 1"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.125,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     0.25,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.4699999988079071,
+     0.5199999809265137,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 2"
+   },
+   "Transform": {
+    "position": [
+     6.0,
+     0.25,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     0.5,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.5600000023841858,
+     0.5799999833106995,
+     0.6200000047683716,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 3"
+   },
+   "Transform": {
+    "position": [
+     7.0,
+     0.375,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     0.75,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.4699999988079071,
+     0.5199999809265137,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 4"
+   },
+   "Transform": {
+    "position": [
+     8.0,
+     0.5,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.5600000023841858,
+     0.5799999833106995,
+     0.6200000047683716,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 5"
+   },
+   "Transform": {
+    "position": [
+     9.0,
+     0.625,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.25,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.4699999988079071,
+     0.5199999809265137,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Basamak 6"
+   },
+   "Transform": {
+    "position": [
+     10.0,
+     0.75,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.5,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.5600000023841858,
+     0.5799999833106995,
+     0.6200000047683716,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Teras"
+   },
+   "Transform": {
+    "position": [
+     12.5,
+     0.75,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     4.0,
+     1.5,
+     4.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.699999988079071,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Rampa"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.631600022315979,
+     4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     -15.0
+    ],
+    "scale": [
+     6.0,
+     0.30000001192092896,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.4699999988079071,
+     0.5199999809265137,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.8500000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Tepe"
+   },
+   "Transform": {
+    "position": [
+     -9.89780044555664,
+     0.7764999866485596,
+     4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     4.0,
+     1.552899956703186,
+     4.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.5600000023841858,
+     0.5799999833106995,
+     0.6200000047683716,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.800000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Kule"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     1.5,
+     -18.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     3.0,
+     3.0,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.8500000238418579,
+     0.699999988079071,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.6000000238418579,
+    "primitive": "cube",
+    "roughness": 0.3499999940395355,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "kinematic"
+   },
+   "Script": {
+    "name": "Asansor"
+   },
+   "Tag": {
+    "name": "Asansör"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.10000000149011612,
+     -14.800000190734863
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     3.0,
+     0.30000001192092896,
+     3.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 1"
+   },
+   "Transform": {
+    "position": [
+     -9.0,
+     0.75,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 1"
+   },
+   "Transform": {
+    "position": [
+     -9.0,
+     2.5999999046325684,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 2"
+   },
+   "Transform": {
+    "position": [
+     -11.0,
+     0.75,
+     -12.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 2"
+   },
+   "Transform": {
+    "position": [
+     -11.0,
+     2.5999999046325684,
+     -12.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 3"
+   },
+   "Transform": {
+    "position": [
+     8.0,
+     0.75,
+     6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 3"
+   },
+   "Transform": {
+    "position": [
+     8.0,
+     2.5999999046325684,
+     6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 4"
+   },
+   "Transform": {
+    "position": [
+     11.0,
+     0.75,
+     2.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 4"
+   },
+   "Transform": {
+    "position": [
+     11.0,
+     2.5999999046325684,
+     2.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 5"
+   },
+   "Transform": {
+    "position": [
+     -3.0,
+     0.75,
+     -22.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 5"
+   },
+   "Transform": {
+    "position": [
+     -3.0,
+     2.5999999046325684,
+     -22.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 1.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "cylinder",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.41999998688697815,
+     0.28999999165534973,
+     0.18000000715255737,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cylinder",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Ağaç 6"
+   },
+   "Transform": {
+    "position": [
+     9.0,
+     0.75,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     1.5,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "MeshRenderer": {
+    "color": [
+     0.23999999463558197,
+     0.5,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cone",
+    "roughness": 0.8999999761581421,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Yaprak 6"
+   },
+   "Transform": {
+    "position": [
+     9.0,
+     2.5999999046325684,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.7999999523162842,
+     2.4000000953674316,
+     1.7999999523162842
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.6000000238418579,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.75,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 4.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Sandık 1"
+   },
+   "Transform": {
+    "position": [
+     -2.5,
+     0.4000000059604645,
+     -1.5
+    ],
+    "rotation": [
+     0.0,
+     12.0,
+     0.0
+    ],
+    "scale": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.6000000238418579,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.75,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 4.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Sandık 2"
+   },
+   "Transform": {
+    "position": [
+     -2.5,
+     1.2000000476837158,
+     -1.5
+    ],
+    "rotation": [
+     0.0,
+     24.0,
+     0.0
+    ],
+    "scale": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.6000000238418579,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.75,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 4.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Sandık 3"
+   },
+   "Transform": {
+    "position": [
+     -3.4000000953674316,
+     0.4000000059604645,
+     -1.5
+    ],
+    "rotation": [
+     0.0,
+     36.0,
+     0.0
+    ],
+    "scale": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.6000000238418579,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.75,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 4.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Sandık 4"
+   },
+   "Transform": {
+    "position": [
+     -2.950000047683716,
+     2.0,
+     -1.5
+    ],
+    "rotation": [
+     0.0,
+     48.0,
+     0.0
+    ],
+    "scale": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.6000000238418579,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.6200000047683716,
+     0.41999998688697815,
+     0.23999999463558197,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.75,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 4.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Sandık 5"
+   },
+   "Transform": {
+    "position": [
+     3.0,
+     0.4000000059604645,
+     3.0
+    ],
+    "rotation": [
+     0.0,
+     60.0,
+     0.0
+    ],
+    "scale": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.44999998807907104,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.8999999761581421,
+     0.30000001192092896,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "sphere",
+    "roughness": 0.4000000059604645,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.30000001192092896,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Top 1"
+   },
+   "Transform": {
+    "position": [
+     1.5,
+     0.3499999940395355,
+     0.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.699999988079071,
+     0.699999988079071,
+     0.699999988079071
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.44999998807907104,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.30000001192092896,
+     0.550000011920929,
+     0.949999988079071,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "sphere",
+    "roughness": 0.4000000059604645,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.30000001192092896,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Top 2"
+   },
+   "Transform": {
+    "position": [
+     -1.0,
+     0.3499999940395355,
+     6.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.699999988079071,
+     0.699999988079071,
+     0.699999988079071
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.44999998807907104,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.949999988079071,
+     0.800000011920929,
+     0.25,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "sphere",
+    "roughness": 0.4000000059604645,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.30000001192092896,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Top 3"
+   },
+   "Transform": {
+    "position": [
+     6.0,
+     0.3499999940395355,
+     1.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.699999988079071,
+     0.699999988079071,
+     0.699999988079071
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 1.2000000476837158,
+    "restitution": 0.0,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "kristal"
+   ],
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.8999999761581421,
+     1.0,
+     1.0
+    ],
+    "emissive": [
+     0.20000000298023224,
+     0.75,
+     1.0
+    ],
+    "emissiveStrength": 1.600000023841858,
+    "metallic": 0.10000000149011612,
+    "primitive": "cube",
+    "roughness": 0.15000000596046448,
+    "source": "primitive"
+   },
+   "Script": {
+    "name": "Kristal"
+   },
+   "Tag": {
+    "name": "Kristal 1"
+   },
+   "Transform": {
+    "position": [
+     13.0,
+     2.299999952316284,
+     -6.0
+    ],
+    "rotation": [
+     0.0,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     0.6000000238418579,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 1.2000000476837158,
+    "restitution": 0.0,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "kristal"
+   ],
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.8999999761581421,
+     1.0,
+     1.0
+    ],
+    "emissive": [
+     0.20000000298023224,
+     0.75,
+     1.0
+    ],
+    "emissiveStrength": 1.600000023841858,
+    "metallic": 0.10000000149011612,
+    "primitive": "cube",
+    "roughness": 0.15000000596046448,
+    "source": "primitive"
+   },
+   "Script": {
+    "name": "Kristal"
+   },
+   "Tag": {
+    "name": "Kristal 2"
+   },
+   "Transform": {
+    "position": [
+     -10.0,
+     2.3499999046325684,
+     4.0
+    ],
+    "rotation": [
+     0.0,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     0.6000000238418579,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 1.2000000476837158,
+    "restitution": 0.0,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "kristal"
+   ],
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.8999999761581421,
+     1.0,
+     1.0
+    ],
+    "emissive": [
+     0.20000000298023224,
+     0.75,
+     1.0
+    ],
+    "emissiveStrength": 1.600000023841858,
+    "metallic": 0.10000000149011612,
+    "primitive": "cube",
+    "roughness": 0.15000000596046448,
+    "source": "primitive"
+   },
+   "Script": {
+    "name": "Kristal"
+   },
+   "Tag": {
+    "name": "Kristal 3"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     3.799999952316284,
+     -18.0
+    ],
+    "rotation": [
+     0.0,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     0.6000000238418579,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 1.2000000476837158,
+    "restitution": 0.0,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "kristal"
+   ],
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.8999999761581421,
+     1.0,
+     1.0
+    ],
+    "emissive": [
+     0.20000000298023224,
+     0.75,
+     1.0
+    ],
+    "emissiveStrength": 1.600000023841858,
+    "metallic": 0.10000000149011612,
+    "primitive": "cube",
+    "roughness": 0.15000000596046448,
+    "source": "primitive"
+   },
+   "Script": {
+    "name": "Kristal"
+   },
+   "Tag": {
+    "name": "Kristal 4"
+   },
+   "Transform": {
+    "position": [
+     -6.0,
+     0.8999999761581421,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     0.6000000238418579,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "isTrigger": true,
+    "radius": 1.2000000476837158,
+    "restitution": 0.0,
+    "shape": "sphere",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Groups": [
+    "kristal"
+   ],
+   "MeshRenderer": {
+    "color": [
+     0.44999998807907104,
+     0.8999999761581421,
+     1.0,
+     1.0
+    ],
+    "emissive": [
+     0.20000000298023224,
+     0.75,
+     1.0
+    ],
+    "emissiveStrength": 1.600000023841858,
+    "metallic": 0.10000000149011612,
+    "primitive": "cube",
+    "roughness": 0.15000000596046448,
+    "source": "primitive"
+   },
+   "Script": {
+    "name": "Kristal"
+   },
+   "Tag": {
+    "name": "Kristal 5"
+   },
+   "Transform": {
+    "position": [
+     7.0,
+     0.8999999761581421,
+     7.0
+    ],
+    "rotation": [
+     0.0,
+     45.0,
+     0.0
+    ],
+    "scale": [
+     0.3499999940395355,
+     0.6000000238418579,
+     0.3499999940395355
+    ]
+   }
+  },
+  {
+   "CharacterBody3D": {
+    "floorMaxAngle": 45.0,
+    "floorSnap": 0.30000001192092896,
+    "gravityScale": 1.0,
+    "mass": 70.0,
+    "pushForce": 1.0,
+    "stepHeight": 0.30000001192092896
+   },
+   "Children": [
+    {
+     "Animator3D": {
+      "blendTime": 0.15000000596046448,
+      "clip": "Bekle",
+      "loop": true,
+      "playing": true
+     },
+     "Children": [
+      {
+       "BoneAttachment3D": {
+        "bone": "El.R"
+       },
+       "Children": [
+        {
+         "MeshRenderer": {
+          "castShadows": false,
+          "color": [
+           0.44999998807907104,
+           0.8999999761581421,
+           1.0,
+           1.0
+          ],
+          "emissive": [
+           0.20000000298023224,
+           0.75,
+           1.0
+          ],
+          "emissiveStrength": 2.0,
+          "metallic": 0.10000000149011612,
+          "primitive": "cube",
+          "roughness": 0.15000000596046448,
+          "source": "primitive"
+         },
+         "Tag": {
+          "name": "Kristal Parçası"
+         },
+         "Transform": {
+          "position": [
+           0.0,
+           -0.10999999940395355,
+           -0.07000000029802322
+          ],
+          "rotation": [
+           35.0,
+           0.0,
+           45.0
+          ],
+          "scale": [
+           0.07000000029802322,
+           0.10999999940395355,
+           0.07000000029802322
+          ]
+         }
+        },
+        {
+         "Light3D": {
+          "castShadows": false,
+          "color": [
+           0.44999998807907104,
+           0.8500000238418579,
+           1.0
+          ],
+          "enabled": true,
+          "intensity": 1.5,
+          "range": 3.5,
+          "spotAngle": 35.0,
+          "spotBlend": 0.20000000298023224,
+          "type": "point"
+         },
+         "Tag": {
+          "name": "Parıltı"
+         },
+         "Transform": {
+          "position": [
+           0.0,
+           -0.10999999940395355,
+           -0.11999999731779099
+          ],
+          "rotation": [
+           0.0,
+           0.0,
+           0.0
+          ],
+          "scale": [
+           1.0,
+           1.0,
+           1.0
+          ]
+         }
+        }
+       ],
+       "Tag": {
+        "name": "Sağ El"
+       },
+       "Transform": {
+        "position": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "rotation": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "scale": [
+         1.0,
+         1.0,
+         1.0
+        ]
+       }
+      }
+     ],
+     "MeshRenderer": {
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "metallic": 0.0,
+      "modelPath": "Models/Robot.glb",
+      "primitive": "cube",
+      "roughness": 0.6000000238418579,
+      "source": "model"
+     },
+     "Tag": {
+      "name": "Robot"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       -1.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    }
+   ],
+   "Collider3D": {
+    "category": 2,
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "capsule",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Script": {
+    "name": "Oyuncu"
+   },
+   "Tag": {
+    "name": "Oyuncu"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     1.0,
+     5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Children": [
+    {
+     "Tag": {
+      "name": "Skor"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UILabel": {
+      "color": [
+       0.800000011920929,
+       0.949999988079071,
+       1.0,
+       1.0
+      ],
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 30.0,
+      "hAlign": "begin",
+      "text": "Kristal: 0 / 5",
+      "vAlign": "center",
+      "wrap": false
+     },
+     "UIRect": {
+      "anchorMax": [
+       0.0,
+       1.0
+      ],
+      "anchorMin": [
+       0.0,
+       1.0
+      ],
+      "mouseFilter": "ignore",
+      "offsetMax": [
+       420.0,
+       -20.0
+      ],
+      "offsetMin": [
+       24.0,
+       -64.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "Mesaj"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UILabel": {
+      "color": [
+       1.0,
+       0.9200000166893005,
+       0.550000011920929,
+       1.0
+      ],
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 40.0,
+      "hAlign": "center",
+      "text": "",
+      "vAlign": "center",
+      "wrap": false
+     },
+     "UIRect": {
+      "anchorMax": [
+       0.5,
+       0.5
+      ],
+      "anchorMin": [
+       0.5,
+       0.5
+      ],
+      "mouseFilter": "ignore",
+      "offsetMax": [
+       400.0,
+       110.0
+      ],
+      "offsetMin": [
+       -400.0,
+       40.0
+      ]
+     }
+    },
+    {
+     "Tag": {
+      "name": "İpucu"
+     },
+     "Transform": {
+      "position": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "rotation": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "scale": [
+       1.0,
+       1.0,
+       1.0
+      ]
+     },
+     "UILabel": {
+      "color": [
+       1.0,
+       1.0,
+       1.0,
+       0.800000011920929
+      ],
+      "fontPath": "fonts/PixelifySans.ttf",
+      "fontSize": 20.0,
+      "hAlign": "center",
+      "text": "WASD / oklar: yürü · Boşluk: zıpla · sandıkları it, kristalleri topla",
+      "vAlign": "center",
+      "wrap": false
+     },
+     "UIRect": {
+      "anchorMax": [
+       0.5,
+       0.0
+      ],
+      "anchorMin": [
+       0.5,
+       0.0
+      ],
+      "mouseFilter": "ignore",
+      "offsetMax": [
+       480.0,
+       52.0
+      ],
+      "offsetMin": [
+       -480.0,
+       16.0
+      ]
+     }
+    }
+   ],
+   "Tag": {
+    "name": "Gösterge"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "UIRect": {
+    "anchorMax": [
+     1.0,
+     1.0
+    ],
+    "anchorMin": [
+     0.0,
+     0.0
+    ],
+    "mouseFilter": "ignore",
+    "offsetMax": [
+     0.0,
+     0.0
+    ],
+    "offsetMin": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ ],
+ "name": "Vadi",
+ "settings": {
+  "environment3D": {
+   "fog": {
+    "color": [
+     0.7799999713897705,
+     0.8600000143051147,
+     0.9399999976158142
+    ],
+    "density": 0.0,
+    "enabled": true,
+    "end": 90.0,
+    "start": 30.0
+   },
+   "shadows": {
+    "bias": 1.0,
+    "distance": 45.0,
+    "size": 2048
+   },
+   "sky": {
+    "ground": [
+     0.36000001430511475,
+     0.4000000059604645,
+     0.36000001430511475
+    ],
+    "horizon": [
+     0.7799999713897705,
+     0.8600000143051147,
+     0.9399999976158142
+    ],
+    "lighting": true,
+    "top": [
+     0.3199999928474426,
+     0.5199999809265137,
+     0.8600000143051147
+    ]
+   }
+  },
+  "gravity": [
+   0.0,
+   0.0
+  ],
+  "music": "",
+  "musicVolume": 0.5
+ }
+}

@@ -64,6 +64,17 @@ float itemActive(float speed) {
     return approach(id, ImGui::IsItemActive() ? 1.f : 0.f, speed);
 }
 
+float glide(ImGuiID id, float target, float speed) {
+    const auto it = g_states.find(id);
+    if (it == g_states.end() || g_frame - it->second.lastFrame > 2) {
+        State& state = g_states[id];
+        state.value = target;
+        state.lastFrame = g_frame;
+        return target;
+    }
+    return approach(id, target, speed);
+}
+
 float toggle(ImGuiID id, bool on, float speed) {
     return approach(id ^ 0x85EBCA6Bu, on ? 1.f : 0.f, speed);
 }

@@ -4,7 +4,7 @@
  "entities": [
   {
    "Tag": {
-    "name": "Golge"
+    "name": "Gölge"
    },
    "Transform": {
     "position": [
@@ -151,7 +151,7 @@
     },
     {
      "Tag": {
-      "name": "Gozler"
+      "name": "Gözler"
      },
      "Transform": {
       "position": [

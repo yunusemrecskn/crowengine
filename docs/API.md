@@ -15,7 +15,7 @@ Script SDK'sı motorla aynı sürüm numarasını taşır (`MAJOR.MINOR.PATCH`, 
 - **MINOR** (5.1 → 5.2): yalnız ekleme (yeni işlev, bileşen, alan, olay).
   Mevcut script'ler kaynak olarak değişmeden derlenir. Bileşen ya da `Script`
   düzeni değiştiyse modülün yeniden derlenmesi gerekir: motor eski modülü
-  `myengine_module_abi` denetimiyle reddeder ve editör kaynakları kendiliğinden
+  `crowengine_module_abi` denetimiyle reddeder ve editör kaynakları kendiliğinden
   yeniden derler (`ModuleAbi::kInterfaceRevision`).
 - **MAJOR** (5 → 6): bir şey kaldırılabilir ya da adı değişebilir. Önce en az
   bir MINOR sürüm boyunca eski ad yönlendirici olarak kalır ve
@@ -30,7 +30,7 @@ Script SDK'sı motorla aynı sürüm numarasını taşır (`MAJOR.MINOR.PATCH`, 
 
 ## İçindekiler
 
-- [Script](#script) — `Gameplay/Script.h` (161)
+- [Script](#script) — `Gameplay/Script.h` (238)
 - [ScriptProperties](#scriptproperties) — `Scene/ScriptProperties.h` (11)
 - [Input](#input) — `Platform/Input.h` (50)
 - [InputMap](#inputmap) — `Platform/InputMap.h` (30)
@@ -44,10 +44,11 @@ Script SDK'sı motorla aynı sürüm numarasını taşır (`MAJOR.MINOR.PATCH`, 
 - [TweenManager::Builder](#tweenmanagerbuilder) — `Scene/TweenManager.h` (18)
 - [RayHit](#rayhit) — `Physics/PhysicsQuery.h` (1)
 - [Physics](#physics) — `Physics/PhysicsQuery.h`, `Physics/PhysicsHelpers.h` (22)
-- [AudioEngine](#audioengine) — `Audio/AudioEngine.h` (31)
+- [AudioEngine](#audioengine) — `Audio/AudioEngine.h` (35)
 - [Random](#random) — `Core/Random.h` (16)
 - [Math](#math) — `Core/MathUtils.h` (25)
-- [Localization](#localization) — `Core/Localization.h` (16)
+- [Localization](#localization) — `Core/Localization.h` (19)
+- [BackgroundTasks](#backgroundtasks) — `Core/BackgroundTasks.h` (6)
 
 ## Script
 
@@ -89,6 +90,11 @@ void setPosition(const glm::vec2& p);
 void translate(const glm::vec2& delta);
 float rotation() const;
 void setRotation(float degrees);
+// Bildirimli çizim isteğe bağlıdır; ham alan yazımından sonra markRenderDirty çağrılır.
+void setRenderUpdateMode(RenderUpdateMode mode);
+void markRenderDirty(RenderDirty flags=RenderDirty::All);
+auto editTransform();
+auto editSprite();
 glm::vec2 globalPosition() const;
 void setGlobalPosition(const glm::vec2& p);
 float globalRotation() const;
@@ -192,6 +198,131 @@ void moveToward(const glm::vec2& target, float step);
 void moveToward(Entity other, float step);
 ```
 
+### 3D konum ve yön
+
+```cpp
+// 1 birim = 1 metre, +Y yukarı; nesnenin önü -Z yönüdür (kamera ve ışık
+// oraya bakar). position3D / rotation3D ebeveyne göredir, global* dünyada
+// (ebeveyni olmayan nesnede aynı). Açılar derece: önce X, sonra Y, sonra Z.
+// translate3D(forward() * hiz * dt);   // baktığı yöne yürü
+// rotate3D({ 0.f, donus * dt, 0.f });   // sağa/sola dön (Y)
+// lookAt(find("Oyuncu"));               // hedefe dön
+glm::vec3 position3D() const;
+void setPosition3D(const glm::vec3& p);
+glm::vec3 rotation3D() const;
+void setRotation3D(const glm::vec3& eulerDegrees);
+// Açılara ekler: y sağa/sola döner (dünyanın dik ekseni), x yukarı/aşağı
+// bakar (nesnenin kendi yatay ekseni). Birinci şahıs kamerası için yeterli.
+void rotate3D(const glm::vec3& eulerDegrees);
+// Dünyadaki bir eksen çevresinde döndürür (derece).
+void rotateAround(const glm::vec3& worldAxis, float degrees);
+glm::vec3 scale3D() const;
+void setScale3D(const glm::vec3& s);
+glm::vec3 globalPosition3D() const;
+void setGlobalPosition3D(const glm::vec3& p);
+glm::quat globalRotation3D() const;
+void setGlobalRotation3D(const glm::quat& q);
+// Dünya ekseninde kaydırır.
+void translate3D(const glm::vec3& delta);
+// Kendi ekseninde kaydırır: x sağa, y yukarı, -z ileri.
+void moveLocal(const glm::vec3& delta);
+// Nesnenin dünyadaki yönleri (birim): ileri (-Z), sağ (+X), yukarı (+Y).
+glm::vec3 forward() const;
+glm::vec3 right() const;
+glm::vec3 up() const;
+// Önünü (-Z) hedefe çevirir.
+void lookAt(const glm::vec3& target, const glm::vec3& upHint = { 0.f, 1.f, 0.f });
+void lookAt(Entity other);
+float distance3D(const glm::vec3& point) const;
+float distance3D(Entity other) const;
+glm::vec3 directionTo3D(const glm::vec3& point) const;
+// Hedefe `step` metre yaklaşır (fizik kullanmayan takip). Vardıysa true.
+bool moveToward3D(const glm::vec3& target, float step);
+bool moveToward3D(Entity other, float step);
+```
+
+### 3D kamera, fare ve ışın
+
+```cpp
+// Ana 3D kamera (yoksa boş Entity).
+Entity camera3D() const;
+void shakeCamera3D(float strength, float duration);
+// Farenin altından dünyaya ışın (ana 3D kameradan; yön birim). Kamera yoksa false.
+bool mouseRay(glm::vec3& origin, glm::vec3& direction) const;
+// Farenin gösterdiği yatay düzlem noktası (y = planeY): tıklanan yere yürüme,
+// strateji oyununda yerleştirme. Düzlem görünmüyorsa false.
+bool mouseOnPlane(glm::vec3& out, float planeY = 0.f) const;
+// 3D noktanın oyun görüntüsündeki yeri: 0..1, sol alt köken (arayüz
+// tutunmasıyla aynı). Kameranın arkasındaysa ya da kamera yoksa (-1, -1).
+glm::vec2 worldToScreen3D(const glm::vec3& point) const;
+// Görünen mesh'lere ışın (fizik gerekmez): ilk değilen görünür nesne, nokta,
+// normal. Bu nesne (ve çocukları) sayılmaz. Çarpıştırıcılara ışın: raycast3D.
+// if (auto hit = meshRaycast3D(globalPosition3D(), forward(), 50.f)) hit->distance
+std::optional<MeshQuery::Hit> meshRaycast3D(const glm::vec3& origin, const glm::vec3& direction, float maxDistance = 1000.f) const;
+// Farenin altındaki görünen nesne (mesh ya da 3D sprite): tıklayarak seçme.
+std::optional<MeshQuery::Hit> mousePick3D(float maxDistance = 1000.f) const;
+```
+
+### 3D fizik
+
+```cpp
+// Birimler metre, kg, saniye; açısal hız derece/sn. Gövde işlevleri için
+// nesnede Fizik Gövdesi 3D (RigidBody3D) ya da Karakter Gövdesi 3D olmalı;
+// ışın ve küre sorguları 3D çarpıştırıcılara (Collider3D) bakar.
+// Birinci şahıs yürüyüş (WASD + Space):
+// auto& k = get<CharacterBody3DComponent>();
+// const glm::vec3 v = (forward() * ileri + right() * yan) * 5.f;
+// k.velocity.x = v.x;
+// k.velocity.z = v.z;
+// if (isOnFloor3D() && Input::isKeyPressed(Key::Space)) k.velocity.y = 5.f;
+// moveAndSlide3D(dt);
+PhysicsWorld3D* physics3D() const;
+// Karakter gövdesinde karakterin hızı, değilse fizik gövdesinin hızı (m/sn).
+glm::vec3 velocity3D() const;
+void setVelocity3D(const glm::vec3& v);
+// Başka nesnenin hızı (ör. az önce üretilen mermi).
+void setVelocity3DOf(Entity other, const glm::vec3& v);
+glm::vec3 angularVelocity3D() const;
+void setAngularVelocity3D(const glm::vec3& degreesPerSecond);
+// Sürekli itiş (N; roket, rüzgâr, mıknatıs): her karede (ya da
+// onFixedUpdate'te) çağrılır, etkisi kare hızından bağımsızdır.
+void applyForce3D(const glm::vec3& force);
+// Sürekli döndürme kuvveti (N·m); applyForce3D gibi her karede.
+void applyTorque3D(const glm::vec3& torque);
+// Anlık itme (N·sn = kütle × hız farkı): zıplama, vuruş, patlama.
+void applyImpulse3D(const glm::vec3& impulse);
+// Dünyadaki bir noktadan itme: nesne döner de (kenarından vurulan kutu).
+void applyImpulse3DAt(const glm::vec3& impulse, const glm::vec3& worldPoint);
+// Bu nesnenin Eklem 3D'si: menteşenin açısı (derece) ya da rayın konumu
+// (m), kurulduğu duruştan. Kapı açıldı mı, asansör yukarıda mı:
+// if (jointPosition3D() > 80.f) playSound("sfx/gicirti.wav");   // kapı sonuna dek açıldı
+float jointPosition3D() const;
+// Eklem kopma kuvvetini aşıp koptu mu (köprü yıkıldı, zincir kırıldı).
+bool isJointBroken3D() const;
+// Karakteri hızıyla bir kare yürütür: duvar boyunca kayar, basamağa çıkar,
+// yokuşta zeminde kalır, havadayken yerçekimini uygular (Godot
+// move_and_slide). Bir şeye değdiyse true. Nesnede Karakter Gövdesi 3D olmalı.
+bool moveAndSlide3D(float dt);
+// Karakter Gövdesi 3D'nin son moveAndSlide3D'sinin sonucu.
+bool isOnFloor3D() const;
+bool isOnWall3D() const;
+bool isOnCeiling3D() const;
+// Çarpıştırıcılara ışın: ilk değilen nesne, nokta, normal, uzaklık. Bu
+// nesne sayılmaz; tetik alanları atlanır. mask: hangi katmanlar.
+// if (RayHit3D hit = raycast3D(globalPosition3D(), forward(), 30.f)) destroy(Entity{ hit.entity, scene });
+RayHit3D raycast3D(const glm::vec3& origin, const glm::vec3& direction, float maxDistance = 1000.f, std::uint16_t mask = CollisionLayer::All) const;
+// Farenin altındaki çarpıştırıcı (nişan alma, tıklanan nesne).
+RayHit3D mouseRaycast3D(float maxDistance = 1000.f, std::uint16_t mask = CollisionLayer::All) const;
+// Bu nesnenin çevresindeki (radius metre) çarpıştırıcılı nesneler.
+std::vector<entt::entity> overlapSphere3D(float radius, std::uint16_t mask = CollisionLayer::All) const;
+std::vector<entt::entity> overlapSphere3D(const glm::vec3& center, float radius, std::uint16_t mask = CollisionLayer::All) const;
+// Prefab'ı 3D dünyada `at` noktasına kurar; fizik gövdesi hemen kurulur,
+// aynı karede hız verilebilir (mermi, sandık, düşman).
+// Entity mermi = spawn3D("prefabs/mermi.prefab.json", globalPosition3D() + forward());
+// setVelocity3DOf(mermi, forward() * 40.f);
+Entity spawn3D(const std::string& prefabPath, const glm::vec3& at);
+```
+
 ### Fizik
 
 ```cpp
@@ -266,6 +397,22 @@ Entity spawn(const std::string& prefabPath);
 glm::vec2 mouseWorldPosition() const;
 ```
 
+### Ekran
+
+```cpp
+// Dünya noktasının oyun görüntüsündeki yeri: 0..1, sol alt köken (arayüzün
+// tutunma noktasıyla aynı). Düşmanın üstünde can çubuğu, ekran dışındaki
+// hedefe kenarda ok. Kamera yoksa (-1, -1).
+glm::vec2 worldToScreen(const glm::vec2& point) const;
+// Bu nesne kameranın gördüğü alanda mı? Sprite'ı varsa boyutu (ölçek ve
+// her açı dahil) hesaba katılır. margin > 0 görüş alanını her yönde o kadar
+// (dünya birimi) genişletir. Ekrandan çıkan mermiyi silmek, görünmeyen
+// düşmanı bekletmek için:
+// if (!isOnScreen(64.f)) destroy();
+bool isOnScreen(float margin = 0.f) const;
+bool isOnScreen(Entity other, float margin = 0.f) const;
+```
+
 ### Yol bulma
 
 ```cpp
@@ -275,6 +422,8 @@ std::vector<glm::vec2> findPath(const glm::vec2& target) const;
 // Yol Bulma Ajanı varsa hedefe yürütür (ajan yoksa eklenir).
 void navigateTo(const glm::vec2& target);
 void navigateTo(Entity other);
+// Yolu ve otomatik takibi iptal eder. autoMove açıksa yürüyüş hızını
+// durdurur; platform karakterinin/gövdesinin düşüş hızını korur.
 void stopNavigation();
 bool navigationFinished() const;
 // Izgarayı hemen yeniden kurdurur. Statik fizik engelleri değişince
@@ -286,16 +435,20 @@ void refreshNavigation();
 ### Parçacıklar
 
 ```cpp
-// Bu nesnenin yayıcısını (CPU ya da GPU) açar/kapatır. Kapanınca yeni
+// Bu nesnenin yayıcısını (CPU, GPU ya da 3D) açar/kapatır. Kapanınca yeni
 // parçacık doğmaz, yaşayanlar ömrünü tamamlar.
 void setEmitting(bool on);
+// Bu nesnenin 3D yayıcısından anında count parçacık (count < 0: havuz dolana
+// kadar). Yayması kapalı bir yayıcıyla tek seferlik patlama:
+// setEmitting(false); burstParticles(60);
+int burstParticles(int count = -1);
 // GPU yayıcısını baştan başlatır (tek seferlik patlamayı yeniden oynatır).
 void restartParticles();
 // Tek seferlik patlama (bitince kendini siler). Renk sonunda saydamlaşır;
 // görünüm BurstStyle ile:
 // BurstStyle kivilcim; kivilcim.blend = BlendMode::Add; kivilcim.unshaded = true;
 // spawnBurst(konum, 24, { 1.f, 0.7f, 0.3f, 1.f }, kivilcim);
-Entity spawnBurst(const glm::vec2& at, int count, const glm::vec4& color, const BurstStyle& style =;
+Entity spawnBurst(const glm::vec2& at, int count, const glm::vec4& color, const BurstStyle& style = {});
 // Editörde tasarlanmış yayıcı prefab'ından patlama (count < 0: yayıcının en çoğu).
 Entity spawnBurst(const std::string& prefab, const glm::vec2& at, int count = -1);
 ```
@@ -322,7 +475,7 @@ bool framesFinished() const;
 bool playAnimation(const std::string& name, bool restart = false);
 bool playAnimation(Entity other, const std::string& name, bool restart = false);
 void stopAnimation(bool resetToStart = false);
-bool isAnimationPlaying(const std::string& name =;
+bool isAnimationPlaying(const std::string& name = {}) const;
 std::string currentAnimation() const;
 // Olay iz'indeki anahtar (ör. "adim", "vurus") bu nesnenin animasyonunda gelince.
 void onAnimationEvent(const std::string& name, std::function<void()> fn);
@@ -349,6 +502,38 @@ std::string animState() const;
 void travelAnimState(const std::string& state);
 // Bu nesnenin durumu değişince (önceki, yeni).
 void onAnimationState(std::function<void(const std::string& from, const std::string& to)> fn);
+```
+
+### 3D model animasyonu (Model Animasyonu bileşeni)
+
+```cpp
+// Animatör bu nesnede ya da altındaki bir nesnede olabilir (ör. Oyuncu'nun
+// çocuğu "Robot"): ilk bulunan kullanılır.
+// playAnimation3D("Koş");                 // blendTime'da geçer
+// playAnimation3D("Zıpla", 0.05f, true);   // hızlı geçiş, baştan
+// onAnimationFinished3D([this](const std::string& ad) { ... });
+// glm::vec3 el = bonePosition3D("El.R");    // kemiğin dünya konumu
+Entity animator3D() const;
+// fade < 0: bileşenin geçiş süresi. Klip modelde yoksa false.
+bool playAnimation3D(const std::string& name, float fade = -1.f, bool restart = false);
+bool playAnimation3D(Entity other, const std::string& name, float fade = -1.f, bool restart = false);
+// Pozu o anda dondurur (playAnimation3D sürdürür).
+void stopAnimation3D();
+// İstenen klip (geçiş sürerken de yeni klibin adı); animatör yoksa boş.
+std::string currentAnimation3D() const;
+// Döngüsüz klip son karesine vardı mı.
+bool isAnimationFinished3D() const;
+// Klibin içindeki an (sn) ve süresi.
+float animationTime3D() const;
+float animationLength3D(const std::string& name) const;
+void setAnimationSpeed3D(float speed);
+void setAnimationLoop3D(bool loop);
+std::vector<std::string> animations3D() const;
+// Kemiğin (modeldeki düğümün) dünya matrisi ve konumu; yoksa birim / nesnenin konumu.
+glm::mat4 boneMatrix3D(const std::string& bone) const;
+glm::vec3 bonePosition3D(const std::string& bone) const;
+// Döngüsüz 3D klip bitince (bu nesnenin ya da altındaki animatörün).
+void onAnimationFinished3D(std::function<void(const std::string&)> fn);
 ```
 
 ### Arayüz (UI)
@@ -416,6 +601,22 @@ std::vector<std::string> languages() const;
 TimerHandle after(float seconds, std::function<void()> fn);
 TimerHandle every(float seconds, std::function<void()> fn);
 void cancelTimer(TimerHandle handle);
+```
+
+### Arka plan işi (çoklu iş parçacığı)
+
+```cpp
+// Ağır bir hesap (prosedürel harita, uzun yol arama, büyük kayıt dosyası)
+// oyunu dondurmasın: work arka plandaki bir iş parçacığında çalışır, done
+// sonucu bir sonraki karenin başında ANA iş parçacığında alır — sahneye ve
+// bileşenlere orada dokunun. work içinde sahneye, bileşenlere ve bu
+// script'in üyelerine DOKUNMAYIN; girdileri değer olarak yakalayın.
+// Script silinirse done çağrılmaz (Core/BackgroundTasks.h).
+// runInBackground([w = genislik, h = yukseklik] { return labirentUret(w, h); },
+// [this](std::vector<int> harita) { haritayiKur(harita); });
+template <typename Work, typename Done> void runInBackground(Work work, Done done);
+// Sonucu beklenmeyen iş (ör. kayıt dosyasını sıkıştırıp yazmak).
+template <typename Work> void runInBackground(Work work);
 ```
 
 ### Tween
@@ -496,6 +697,9 @@ bool playAudio();
 void stopAudio();
 bool isAudioPlaying() const;
 void shakeCamera(float strength, float duration);
+// Bu nesnenin 3D konumundan tek seferlik ses: 3D kameraya uzaklığa göre
+// kısılır (maxDistance metrede sessiz), sağa/sola kayar.
+void playSound3D(const std::string& path, float volume = 1.f, float maxDistance = 30.f);
 ```
 
 ### Girdi kısayolu
@@ -792,6 +996,11 @@ static void push(const std::string& name);
 // Editörün Oynat modu, dosyadan kurduğu RuntimeScene'i bununla push eder.
 static void pushScene(std::shared_ptr<Scene> scene);
 static void pop();
+// En üsttekini değiştirir. Fabrika (sahnenin kurucusu) eski sahne
+// KAPANMADAN çalışır: kurulum başarısız olursa (istisna ya da null) eski
+// sahne yerinde kalır. Bu yüzden kurucu genel durumu (müzik, statik
+// değişken) değiştirmemeli; eski sahnenin onDestroy'u bunu geri alabilir.
+// Böyle işler yeni sahnenin ilk karesinde (ör. bir script'in onCreate'i) yapılır.
 static void replace(const std::string& name);
 // Tüm stack'i temizler. Kuyruktaki bekleyen geçişleri ve süren kararma
 // efektini de iptal eder (editör Durdur'da oyundan hiçbir şey sızmasın).
@@ -862,13 +1071,14 @@ static void processPending();
 static void setInt(const std::string& key, int value);
 static int getInt(const std::string& key, int fallback = 0);
 // Tamsayıya delta ekler ve YENİ değeri döndürür (yoksa 0'dan başlar).
+// Sonuç int aralığını aşarsa en yakın sınıra sabitlenir.
 static int addInt(const std::string& key, int delta);
 static void setFloat(const std::string& key, float value);
 static float getFloat(const std::string& key, float fallback = 0.f);
 static void setBool(const std::string& key, bool value);
 static bool getBool(const std::string& key, bool fallback = false);
 static void setString(const std::string& key, const std::string& value);
-static std::string getString(const std::string& key, const std::string& fallback =;
+static std::string getString(const std::string& key, const std::string& fallback = {});
 static bool has(const std::string& key);
 static void erase(const std::string& key);
 static void clear();
@@ -919,7 +1129,7 @@ static const std::filesystem::path& saveDirectory();
 // Oyun oturumu (Runtime/GameSession): depo boş başlar, kayıtlar verilen
 // klasöre yazılır (boşsa klasör değişmez). Oturum bitince önceki depo ve
 // klasör geri gelir: oyunun değerleri editöre ve sonraki Oynat'a taşınmaz.
-static SessionScope beginSession(const std::filesystem::path& saveDirectory =;
+static SessionScope beginSession(const std::filesystem::path& saveDirectory = {});
 ```
 
 ## Settings
@@ -934,11 +1144,12 @@ static float getFloat(const std::string& key, float fallback = 0.f);
 static void setBool(const std::string& key, bool value);
 static bool getBool(const std::string& key, bool fallback = false);
 static void setString(const std::string& key, const std::string& value);
-static std::string getString(const std::string& key, const std::string& fallback =;
+static std::string getString(const std::string& key, const std::string& fallback = {});
 static bool has(const std::string& key);
 static void erase(const std::string& key);
 static std::vector<std::string> keys();
-// Bekleyen değişiklikleri hemen yazar (uygulama her kare sonunda çağırır).
+// Bekleyen değişiklikleri hemen yazar (uygulama en fazla yarım saniyede bir
+// ve kapanışta çağırır).
 static void flush();
 // Ayar dosyası (kayıt klasörü ayarlı değilse boş: değerler yalnız bellekte).
 static std::filesystem::path file();
@@ -1126,6 +1337,9 @@ static void playSound(const std::string& path, float volume = 1.f, AudioBus bus 
 // Dünyadaki bir noktadan: dinleyiciye (kamera) uzaklığına göre kısılır ve
 // sağa/sola kayar (Audio2D). Dinleyici yoksa playSound gibi çalar.
 static void playSoundAt(const std::string& path, glm::vec2 position, float volume = 1.f, AudioBus bus = AudioBus::SFX, float minDistance = 100.f, float maxDistance = 1000.f);
+// 3D dünyadaki bir noktadan (metre): 3D dinleyiciye uzaklığa göre kısılır,
+// dinleyicinin sağına/soluna göre kayar.
+static void playSoundAt3D(const std::string& path, glm::vec3 position, float volume = 1.f, AudioBus bus = AudioBus::SFX, float minDistance = 1.f, float maxDistance = 30.f);
 ```
 
 ### Müzik / uzun ses
@@ -1175,6 +1389,20 @@ static void applyMix(const AudioMix& mix);
 static void setListener(glm::vec2 position, float halfWidth);
 static void clearListener();
 static bool hasListener();
+```
+
+### 3D dinleyici
+
+```cpp
+// Birincil 3D kamera: konum ve sağ yön (birim). 3D kaynaklar bunu dinler.
+static void setListener3D(glm::vec3 position, glm::vec3 right);
+static void clearListener3D();
+static bool hasListener3D();
+```
+
+### Durum ve oturum
+
+```cpp
 // Çalan tek seferlik ses sayısı (testler ve istatistik için).
 static int activeOneShots();
 // Tek seferlik sesleri, müziği ve ses kaynaklarını susturur (editör
@@ -1288,10 +1516,15 @@ inline bool aabbOverlap(const glm::vec2& centerA, const glm::vec2& halfA, const 
 std::vector<std::vector<std::string>> parseCsv(const std::string& text);
 // Gereken hücreleri tırnaklayarak yazar (çeviri tablosu düzenleyicisi).
 std::string writeCsv(const std::vector<std::vector<std::string>>& rows);
+TableIssue checkTable(const std::vector<std::vector<std::string>>& rows);
+std::string languageCode(const std::string& input);
 // CSV metnini tablolara ekler (aynı anahtar ezilir). Hata varsa false.
 bool loadCsvText(const std::string& text, std::string* error = nullptr);
 // Dosyadan (oyun paketinden ya da diskten).
 bool loadCsv(const std::string& path, std::string* error = nullptr);
+// Mevcut tabloları tek seferde değiştirir. Okuma veya biçim hatasında
+// çalışan çevirileri ve etkin dili korur.
+bool reloadCsvFiles(const std::vector<std::string>& files, std::string* error = nullptr);
 // Projenin tabloları: translations.csv ve translations/*.csv. Yüklenen dosya sayısı.
 int loadProject();
 void clear();
@@ -1316,4 +1549,26 @@ std::string translate(const std::string& key);
 std::string format(const std::string& key, const std::vector<std::string>& args);
 // Dil ya da tablolar değişince artar (çeviriyi önbelleğe alanlar için).
 std::uint64_t revision();
+```
+
+## BackgroundTasks
+
+`#include "Core/BackgroundTasks.h"` (Engine.h içerir)
+
+```cpp
+// İşi kuyruğa koyar. done (varsa) iş bitince ana iş parçacığında, pump'ta çalışır.
+TaskId run(std::function<void()> work, std::function<void()> done = {});
+// Ana iş parçacığı: bitmiş işlerin geri çağrıları (Application her karenin başında).
+// maxCallbacks < 0 → hepsi. Çağrılan geri çağrı sayısını döndürür.
+int pump(int maxCallbacks = -1);
+// Kuyrukta bekleyen + çalışan + geri çağrısı bekleyen iş sayısı.
+std::size_t pending();
+// Kuyruk ve çalışan işler bitene kadar bekler (testler, kapanış); geri
+// çağrılar pump'ta çalışır. Süre dolarsa false.
+bool waitIdle(double timeoutSeconds = 10.0);
+// İş parçacığı sayısı (henüz kurulmadıysa kurulacak sayı).
+int threadCount();
+// Kapanış: kuyrukta bekleyen işler ve geri çağrılar atılır, çalışanlar beklenir.
+// Sonra run yeniden çağrılırsa havuz yeniden kurulur.
+void shutdown();
 ```

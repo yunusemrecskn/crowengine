@@ -75,10 +75,10 @@ struct PlayerScript : Script {
     void onCreate() override {
         addToGroup("player");
         sf::ensureInput();
-        visual = findChild("Gorsel");
+        visual = findChild("Görsel");
         lantern = findChild("Fener");
-        scarfLine = findChild("Atki");
-        trail = findChild("Iz");
+        scarfLine = findChild("Atkı");
+        trail = findChild("İz");
         dust = findChild("Toz");
         flames = maxFlames;
         const glm::vec2 p = globalPosition();
@@ -462,4 +462,4 @@ struct PlayerScript : Script {
         st.flames = flames;
     }
 };
-MYENGINE_REGISTER_SCRIPT(PlayerScript, "Player");
+CROWENGINE_REGISTER_SCRIPT(PlayerScript, "Player");

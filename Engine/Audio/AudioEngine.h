@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include <memory>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 #include "Core/Types.h"
 #include "Audio/AudioMix.h"
 
@@ -38,6 +39,11 @@ public:
     static void playSoundAt(const std::string& path, glm::vec2 position, float volume = 1.f,
                             AudioBus bus = AudioBus::SFX, float minDistance = 100.f,
                             float maxDistance = 1000.f);
+    // 3D dünyadaki bir noktadan (metre): 3D dinleyiciye uzaklığa göre kısılır,
+    // dinleyicinin sağına/soluna göre kayar.
+    static void playSoundAt3D(const std::string& path, glm::vec3 position, float volume = 1.f,
+                              AudioBus bus = AudioBus::SFX, float minDistance = 1.f,
+                              float maxDistance = 30.f);
 
     // ── Müzik / uzun ses ─────────────────────────────────────────────────
     // Bir seferde tek müzik çalar. Yeni müzik başlayınca eski durur.
@@ -63,8 +69,6 @@ public:
     static void  setBusLowPass(AudioBus bus, float cutoffHz);
     // Yankı: gecikme (sn) ve geri besleme (0 kapatır, en çok 0.9).
     static void  setBusEcho(AudioBus bus, float delaySeconds, float amount);
-    // Oda yankısı (reverb): oda boyu 0..1 ve düzey (0 kapatır, en çok 1).
-    static void  setBusReverb(AudioBus bus, float room, float amount);
     static AudioBusSettings busSettings(AudioBus bus);
     static void  setBusSettings(AudioBus bus, const AudioBusSettings& settings);
     // Bütün yollar birden (proje ayarı, oturum geri yüklemesi).
@@ -77,7 +81,13 @@ public:
     static void  setListener(glm::vec2 position, float halfWidth);
     static void  clearListener();
     static bool  hasListener();
+    // ── 3D dinleyici ─────────────────────────────────────────────────────
+    // Birincil 3D kamera: konum ve sağ yön (birim). 3D kaynaklar bunu dinler.
+    static void  setListener3D(glm::vec3 position, glm::vec3 right);
+    static void  clearListener3D();
+    static bool  hasListener3D();
 
+    // ── Durum ve oturum ─────────────────────────────────────────────────
     // Çalan tek seferlik ses sayısı (testler ve istatistik için).
     static int   activeOneShots();
 
@@ -126,6 +136,8 @@ void setParams(AudioSourceRuntime& voice, bool loop, float volume);
 // Konumsal kanal: dinleyiciye uzaklığa göre kısılır ve kayar. clearPosition
 // kanalı yeniden konumsuz (ortada, tam düzeyde) yapar.
 void setPosition(AudioSourceRuntime& voice, glm::vec2 position, float minDistance, float maxDistance);
+// 3D konum (metre); 3D dinleyiciye göre.
+void setPosition3D(AudioSourceRuntime& voice, glm::vec3 position, float minDistance, float maxDistance);
 void clearPosition(AudioSourceRuntime& voice);
 // Konum ve dinleyiciden çıkan kazanç (0..1); konumsuz kanalda 1 (testler için).
 float spatialGain(const AudioSourceRuntime& voice);

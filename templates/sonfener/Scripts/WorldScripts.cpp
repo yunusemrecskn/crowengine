@@ -26,7 +26,7 @@ struct HazardScript : Script {
             emit(sf::HurtPlayer{ lethal ? 99 : 1, c, respawn });
     }
 };
-MYENGINE_REGISTER_SCRIPT(HazardScript, "Hazard");
+CROWENGINE_REGISTER_SCRIPT(HazardScript, "Hazard");
 
 // ── Spring: yay mantarı ─────────────────────────────────────────────────────
 struct SpringScript : Script {
@@ -50,7 +50,7 @@ struct SpringScript : Script {
         }
     }
 };
-MYENGINE_REGISTER_SCRIPT(SpringScript, "Spring");
+CROWENGINE_REGISTER_SCRIPT(SpringScript, "Spring");
 
 // ── FallingPlatform: basınca titrer, düşer, sonra geri gelir ────────────────
 //  Kinematik gövde: konumu script yazar, motor gövdeyi o konuma sürer
@@ -66,7 +66,7 @@ struct FallingPlatformScript : Script {
 
     void onCreate() override {
         home = globalPosition();
-        visual = findChild("Gorsel");
+        visual = findChild("Görsel");
         addToGroup("guvensiz");
     }
 
@@ -111,7 +111,7 @@ struct FallingPlatformScript : Script {
         return visual ? reg().try_get<SpriteComponent>(visual.getHandle()) : nullptr;
     }
 };
-MYENGINE_REGISTER_SCRIPT(FallingPlatformScript, "FallingPlatform");
+CROWENGINE_REGISTER_SCRIPT(FallingPlatformScript, "FallingPlatform");
 
 // ── Plate + Door: basınç plakası kapıyı açar ────────────────────────────────
 //  Sandık (grup "sandik") ya da üstünde duran oyuncu plakayı bastırır.
@@ -144,7 +144,7 @@ struct PlateScript : Script {
         playSound(pressed ? "sfx/plate_down.wav" : "sfx/plate_up.wav", 0.6f);
     }
 };
-MYENGINE_REGISTER_SCRIPT(PlateScript, "Plate");
+CROWENGINE_REGISTER_SCRIPT(PlateScript, "Plate");
 
 struct DoorScript : Script {
     glm::vec2 openOffset{ 0.f, 96.f };
@@ -176,7 +176,7 @@ struct DoorScript : Script {
         if (p == target) moving = false;
     }
 };
-MYENGINE_REGISTER_SCRIPT(DoorScript, "Door");
+CROWENGINE_REGISTER_SCRIPT(DoorScript, "Door");
 
 // ── Rope: çizgiyi bir nesne zincirinin üstünden geçirir ─────────────────────
 //  İp köprünün halatı ve sarkacın zinciri: Line2D'nin noktaları her kare
@@ -192,13 +192,17 @@ struct RopeScript : Script {
     std::vector<Entity> nodes;
 
     void onCreate() override {
+        // Virgülle ayrılmış adlar; adların içindeki boşluk korunur ("Tahta 3"),
+        // yalnız baş ve sondaki boşluk atılır.
         std::string name;
         for (char ch : chain + ",") {
             if (ch == ',') {
-                if (!name.empty())
-                    if (Entity e = find(name)) nodes.push_back(e);
+                const auto first = name.find_first_not_of(' ');
+                const auto last = name.find_last_not_of(' ');
+                if (first != std::string::npos)
+                    if (Entity e = find(name.substr(first, last - first + 1))) nodes.push_back(e);
                 name.clear();
-            } else if (ch != ' ') {
+            } else {
                 name += ch;
             }
         }
@@ -213,7 +217,7 @@ struct RopeScript : Script {
             if (e.isValid()) line->points.push_back(sf::worldPos(*this, e) + lift - origin);
     }
 };
-MYENGINE_REGISTER_SCRIPT(RopeScript, "Rope");
+CROWENGINE_REGISTER_SCRIPT(RopeScript, "Rope");
 
 // ── Trigger: oyuncu girince bir kez olay yayar ──────────────────────────────
 struct TriggerEvent { std::string name; };
@@ -235,7 +239,7 @@ struct TriggerScript : Script {
         if (!toastKey.empty()) emit(sf::Toast{ toastKey });
     }
 };
-MYENGINE_REGISTER_SCRIPT(TriggerScript, "Trigger");
+CROWENGINE_REGISTER_SCRIPT(TriggerScript, "Trigger");
 
 // ── RisingLava: tetiklenince yükselen lav (son bölümün kaçışı) ──────────────
 struct RisingLavaScript : Script {
@@ -270,7 +274,7 @@ struct RisingLavaScript : Script {
         if (p.y >= stopY) rising = false;
     }
 };
-MYENGINE_REGISTER_SCRIPT(RisingLavaScript, "RisingLava");
+CROWENGINE_REGISTER_SCRIPT(RisingLavaScript, "RisingLava");
 
 // ── Hint: oyuncu yaklaşınca belirip uzaklaşınca kaybolan dünya yazısı ───────
 struct HintScript : Script {
@@ -284,7 +288,7 @@ struct HintScript : Script {
         if (auto* t = tryGet<TextComponent>()) t->color.a = alpha * 0.9f;
     }
 };
-MYENGINE_REGISTER_SCRIPT(HintScript, "Hint");
+CROWENGINE_REGISTER_SCRIPT(HintScript, "Hint");
 
 // ── Beacon: Işık Taşı — bölüm sonu ──────────────────────────────────────────
 //  Yanma sırası AnimationPlayer'daki "yan" klibindedir (kristalin rengi,
@@ -314,4 +318,4 @@ struct BeaconScript : Script {
         playAnimation("yan");
     }
 };
-MYENGINE_REGISTER_SCRIPT(BeaconScript, "Beacon");
+CROWENGINE_REGISTER_SCRIPT(BeaconScript, "Beacon");

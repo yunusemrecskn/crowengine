@@ -106,7 +106,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "DuraklatBaslik"
+        "name": "Duraklatma Başlığı"
        },
        "Transform": {
         "position": [
@@ -164,7 +164,7 @@
       },
       {
        "Tag": {
-        "name": "BtnDevam"
+        "name": "Devam Düğmesi"
        },
        "Transform": {
         "position": [
@@ -293,7 +293,7 @@
       },
       {
        "Tag": {
-        "name": "BtnBastan"
+        "name": "Baştan Başla Düğmesi"
        },
        "Transform": {
         "position": [
@@ -421,7 +421,7 @@
       },
       {
        "Tag": {
-        "name": "BtnMenu"
+        "name": "Menü Düğmesi"
        },
        "Transform": {
         "position": [
@@ -549,7 +549,7 @@
       }
      ],
      "Tag": {
-      "name": "DuraklatKutu"
+      "name": "Duraklatma Kutusu"
      },
      "Transform": {
       "position": [
@@ -601,7 +601,7 @@
     }
    ],
    "Tag": {
-    "name": "DuraklatPanel"
+    "name": "Duraklatma Paneli"
    },
    "Transform": {
     "position": [
@@ -662,7 +662,7 @@
     "name": "Pause"
    },
    "Tag": {
-    "name": "DuraklatYonetici"
+    "name": "Duraklatma Yöneticisi"
    },
    "Transform": {
     "position": [

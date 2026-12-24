@@ -1,5 +1,8 @@
 #include "SceneRender/SceneRenderer.h"
+#include "SceneRender/YSort.h"
+#include "SceneRender/SpritePackets.h"
 #include "Physics/PhysicsWorld.h"
+#include "Physics/PhysicsWorld3D.h"
 #include "Assets/AssetManager.h"
 #include "Systems/Navigation.h"
 #include "Core/Localization.h"
@@ -29,6 +32,7 @@
 #include <cfloat>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <unordered_set>
 #include <vector>
@@ -38,9 +42,9 @@ namespace {
 // Çizim katmanı 0–15 (sprite, çokgen, çizgi, tilemap, yazı). Aralık dışı değer
 // (koddan `layer = -1` gibi) sıkıştırılır ama sessizce değil: değer başına bir
 // kez uyarı; yoksa arka plan öndekilerle karışır ve nedeni görünmez.
-int drawLayer(int layer) {
+inline int drawLayer(int layer) {
+    if (static_cast<unsigned>(layer) < 16u) return layer;
     constexpr int kLayers = 16;
-    if (layer >= 0 && layer < kLayers) return layer;
     static std::unordered_set<int> warned;
     const int clamped = std::clamp(layer, 0, kLayers - 1);
     if (warned.insert(layer).second)
@@ -181,20 +185,31 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     // çizilir; çizim bitince dönüşümler gerçek pozlarına döner.
     struct InterpolationScope {
         PhysicsWorld* world;
-        ~InterpolationScope() { if (world) world->endRenderInterpolation(); }
-    } interpolation{ options.overrideViewProj ? nullptr : scene.getPhysicsWorld() };
+        PhysicsWorld3D* world3D;
+        ~InterpolationScope() {
+            if (world3D) world3D->endRenderInterpolation();
+            if (world) world->endRenderInterpolation();
+        }
+    } interpolation{ options.overrideViewProj ? nullptr : scene.getPhysicsWorld(),
+                     options.overrideViewProj ? nullptr : scene.getPhysicsWorld3D() };
     if (interpolation.world) interpolation.world->beginRenderInterpolation();
+    if (interpolation.world3D) interpolation.world3D->beginRenderInterpolation();
     // Alt görüntüler (C1.10d) kendi hedeflerine, sonra bunları gösteren
     // sprite/çokgen/arayüz resimlerine doku yazılır. Çağıranın hedefi geri bağlanır.
     if (options.subViewports) SubViewports::renderAll(scene, options);
     SubViewports::bindDisplays(reg);
 
     glm::mat4 viewProj;
+    const bool external3DView = options.world3D && options.world3D->view;
     if (options.overrideViewProj) {
         viewProj = *options.overrideViewProj;
     } else if (!cameraViewProjection(scene, static_cast<float>(width), static_cast<float>(height),
                                      viewProj, options.pixelSnap)) {
-        return false;
+        // 2D kamera yok: 3D kamerası olan sahne yine çizilir; 2D katmanı
+        // kameranın (0,0)'da durduğu varsayılan görüntüyle (yakınlık 1).
+        if (!external3DView && scene.getPrimaryCamera3D() == entt::null) return false;
+        const float hw = static_cast<float>(width) * 0.5f, hh = static_cast<float>(height) * 0.5f;
+        viewProj = glm::ortho(-hw, hw, -hh, hh, -1.f, 1.f);
     }
 
     // Ortam efektleri: dünya HDR ara hedefe çizilir, sonra birleştirilir.
@@ -213,6 +228,38 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     const bool post = !options.overlay && (effects || readsScreen) && PostProcess::begin(env.background);
     GraphicsDevice* dev = RHI::device();
     const double waitBefore = dev ? dev->drawableWaitMs() : 0.0;
+
+    // ── 3D dünya: sahne ayarındaki katmanın önünde (0: bütün 2D'nin altında).
+    // 2D'nin üstüne düşen 3D saydam arka planla bindirilir.
+    // Editörün 3D görünümü (harici görüş) boş sahnede de çizer: gök ve ızgara.
+    const bool want3D = options.draw3D &&
+                        (external3DView || (Renderer3D::hasContent(scene) && scene.getPrimaryCamera3D() != entt::null));
+    const int layer3D = want3D ? std::clamp(scene.settings().environment3D.layer, 0, 16) : -1;
+    std::vector<LineVertex3D> colliderLines;   // F1: 3D çarpıştırıcılar (çizgi kafes, hep üstte)
+    auto drawWorld3D = [&](bool over2D) {
+        Renderer3D::Options o = options.world3D ? *options.world3D : Renderer3D::Options{};
+        if (options.drawColliders) {
+            colliderLines.clear();
+            if (o.overlayLines) colliderLines.assign(o.overlayLines, o.overlayLines + o.overlayLineCount);
+            DebugDraw::colliders3D(reg, colliderLines);
+            o.overlayLines = colliderLines.empty() ? nullptr : colliderLines.data();
+            o.overlayLineCount = colliderLines.size();
+        }
+        o.transparent = o.transparent || over2D || options.overlay;
+        o.time = options.shaderTime >= 0.f ? options.shaderTime : ShaderLibrary::clockSeconds();
+        o.culledOut = options.culledOut;
+        Renderer3D::render(scene, o);
+    };
+    if (!options.draw2D) {   // editörün 3D görünümü: yalnız 3D dünya (+ ekran efektleri)
+        if (want3D) drawWorld3D(false);
+        if (post) PostProcess::end(effects ? env : EnvironmentSettings{});
+        const auto cpuEnd = std::chrono::steady_clock::now();
+        const double waited = dev ? dev->drawableWaitMs() - waitBefore : 0.0;
+        Renderer2D::addSceneCpuTime(std::max(0.f,
+            std::chrono::duration<float, std::milli>(cpuEnd - cpuStart).count() - static_cast<float>(waited)));
+        return true;
+    }
+    if (layer3D == 0) drawWorld3D(false);
 
     Renderer2D::beginScene(viewProj);
     Renderer2D::setShaderTime(options.shaderTime >= 0.f ? options.shaderTime
@@ -291,6 +338,10 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     // Tuval katmanları (C1.10b) ve altındakiler dünya geçişine girmez; sonra kendi geçişlerinde.
     const auto& canvasPool = reg.storage<CanvasLayerComponent>();
     const bool anyCanvas = !canvasPool.empty();
+    // 3D sprite'ın Sprite bileşeni 3D dünyada çizilir (Renderer3D), 2D'de değil.
+    const auto& sprite3DPool = reg.storage<Sprite3DComponent>();
+    const bool anySprite3D = !sprite3DPool.empty();
+    auto isSprite3D = [&](entt::entity e) { return anySprite3D && sprite3DPool.contains(e); };
     auto isCanvas = [&](entt::entity e) { return anyCanvas && canvasPool.contains(e); };
     auto underCanvas = [&](entt::entity e) {
         if (!anyCanvas) return false;
@@ -327,6 +378,41 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     // Materyal (kullanıcı shader'ı): sahnede hiç yoksa arama yapılmaz.
     const auto& materialPool = reg.storage<ShaderMaterialComponent>();
     const bool anyMaterial = !materialPool.empty();
+    const auto& spritePool = reg.storage<SpriteComponent>();
+    const char* cullingMode = std::getenv("CROWENGINE_GPU_CULLING");
+    const bool forceCompute = cullingMode && cullingMode[0] == '1';
+    const bool forceCoarse = cullingMode && cullingMode[0] == '2';
+    bool deferredVisibility = dev && !anyMaterial && spritePool.size() >= 4096;
+    if ((cullingMode && cullingMode[0] == '0') || (forceCompute && (!dev || !dev->supportsGpuCulling())))
+        deferredVisibility = false;
+    // Retain dense root packets and let raster clipping handle their cheap
+    // quads. Controlled measurements favour this over three compute passes on
+    // Apple GPUs. Sparse views keep CPU culling; compute remains forceable for
+    // validation and workloads where compaction is worth its dispatch cost.
+    if (deferredVisibility && !forceCompute && !forceCoarse) {
+        size_t visible = 0, tested = 0;
+        const size_t stride = std::max<size_t>(1, spritePool.size() / 64);
+        for (size_t i = 0; i < spritePool.size(); i += stride) {
+            const auto entity = spritePool.data()[i];
+            const auto* t = reg.try_get<TransformComponent>(entity);
+            if (!t || Hierarchy::hasParent(reg, entity)) continue;
+            const auto& sp = spritePool.get(entity);
+            const float radius = std::max(std::abs(sp.size.x*t->scale.x), std::abs(sp.size.y*t->scale.y)) * .70715f;
+            ++tested;
+            visible += !(t->position.x + radius < camAABB.x || t->position.y + radius < camAABB.y ||
+                         t->position.x - radius > camAABB.z || t->position.y - radius > camAABB.w);
+        }
+        deferredVisibility = tested > 0 && visible * 4 >= tested * 3;
+    }
+    const char* referencePath = std::getenv("CROWENGINE_RENDER_REFERENCE");
+    const bool retainPackets = !referencePath || referencePath[0] != '1';
+    SpritePackets* spritePackets = nullptr;
+    if (retainPackets) {
+        spritePackets = scene.findService<SpritePackets>();
+        if (!spritePackets) spritePackets = &scene.setService(std::make_unique<SpritePackets>());
+    }
+    const bool cachedRoots=spritePackets && !forceCompute &&
+        spritePackets->prepareRoots(scene,camAABB,deferredVisibility,options.metrics,options.culledOut);
     auto materialOf = [&](entt::entity e) -> const ShaderMaterialComponent* {
         return anyMaterial && materialPool.contains(e) ? &materialPool.get(e) : nullptr;
     };
@@ -336,9 +422,9 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     };
 
     // 1) Ebeveyni olmayan sprite'lar — en yaygın durum, ağaç maliyeti yok.
-    reg.view<TransformComponent, SpriteComponent>().each(
+    if(!cachedRoots) reg.view<TransformComponent, SpriteComponent>().each(
         [&](entt::entity e, const TransformComponent& t, const SpriteComponent& s) {
-            if (isChild(e) || hidden(e) || isCanvas(e)) return;   // çocuklar 2. adımda, ağaç sırasıyla
+            if (isChild(e) || hidden(e) || isCanvas(e) || isSprite3D(e)) return;   // çocuklar 2. adımda, ağaç sırasıyla
             if (const ParallaxComponent* px = parallaxOf(e)) {
                 const glm::vec2 ext{ std::abs(s.size.x * t.scale.x) * 0.5f,
                                      std::abs(s.size.y * t.scale.y) * 0.5f };
@@ -356,9 +442,12 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
             }
             // ── Frustum culling: kamera dışındaki sprite batch'e hiç girmez ──
             // Konservatif yarıçap: en büyük yarı-kenar × √2 (her rotasyonu kapsar).
-            const float hx = std::abs(s.size.x * t.scale.x) * 0.5f;
-            const float hy = std::abs(s.size.y * t.scale.y) * 0.5f;
-            if (culled({ t.position.x, t.position.y }, std::max(hx, hy) * 1.4143f)) return;
+            if (!deferredVisibility || !retainPackets || s.nineSlice || s.normalMapID ||
+                t.rotation.x != 0 || t.rotation.y != 0) {
+                const float hx = std::abs(s.size.x * t.scale.x) * 0.5f;
+                const float hy = std::abs(s.size.y * t.scale.y) * 0.5f;
+                if (culled({t.position.x,t.position.y}, std::max(hx,hy)*1.4143f)) return;
+            }
             const int layer = drawLayer(s.layer);
             layerBuckets[layer].push_back({ &t, &s, -1, rootKey(e), ItemKind::Sprite, nullptr,
                                             materialOf(e) });
@@ -457,7 +546,7 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
                     return worldIndex;
                 };
                 const float axisScale = std::max(glm::length(w.axisX), glm::length(w.axisY));
-                if (const auto* sp = reg.try_get<SpriteComponent>(item.e)) {
+                if (const auto* sp = reg.try_get<SpriteComponent>(item.e); sp && !isSprite3D(item.e)) {
                     const float rad = 0.5f * (glm::length(w.axisX) * std::abs(sp->size.x) +
                                               glm::length(w.axisY) * std::abs(sp->size.y));
                     if (!culled(w.position, rad)) {
@@ -599,8 +688,12 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     struct TextRef { const TextComponent* txt; glm::vec2 pos; float scaleMul; };
     static std::vector<TextRef> textBuckets[MAX_LAYERS];
     for (auto& b : textBuckets) b.clear();
+    // Ekrana sabit yazılar (HUD) burada süzülür: gizli ya da tuvaldeki yazı
+    // HUD geçişinde yeniden taranıp çizilmesin.
+    struct ScreenTextRef { const TextComponent* txt; const TransformComponent* t; };
+    static std::vector<ScreenTextRef> screenTexts;
+    screenTexts.clear();
     auto textView = reg.view<TransformComponent, TextComponent>();
-    bool hasScreenText = false;
     textView.each([&](entt::entity e, const TransformComponent& t, TextComponent& txt) {
         if (txt.text.empty() || hidden(e)) return;
         const bool inCanvas = underCanvas(e);
@@ -613,7 +706,7 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
         }
         if (!txt.font) return;
         if (inCanvas) return;   // tuval katmanının geçişinde
-        if (txt.screenSpace) { hasScreenText = true; return; }
+        if (txt.screenSpace) { screenTexts.push_back({ &txt, &t }); return; }
         const int layer = drawLayer(txt.layer);
         if (isChild(e)) {   // ebeveynin konumu ve ölçeği uygulanır (dönüş değil)
             const Hierarchy::World w = Hierarchy::world(reg, e);
@@ -626,17 +719,35 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     // Y sıralı katmanlar (C1.10): sıra dünya y'sine göre, yukarıdaki (y'si büyük)
     // önce çizilir; eşitlikte ağaç sırası korunur.
     if (const std::uint16_t ySort = scene.settings().ySortLayers) {
-        auto sortY = [&](const SpriteRef& r) {
+        auto sortY = [&](const SpriteRef& r) -> float {
             const float y = r.world >= 0 ? s_worlds[static_cast<std::size_t>(r.world)].position.y : r.t->position.y;
             return y + (r.kind == ItemKind::Sprite && r.s ? r.s->sortOffset : 0.f);
         };
-        for (int L = 0; L < MAX_LAYERS; ++L)
-            if ((ySort >> L) & 1u)
-                std::stable_sort(layerBuckets[L].begin(), layerBuckets[L].end(),
-                                 [&](const SpriteRef& a, const SpriteRef& c) { return sortY(a) > sortY(c); });
+        static std::vector<YSort::Entry> s_ySortEntries,s_yRadixScratch;
+        static std::vector<SpriteRef> s_ySortScratch;
+        for (int L = 0; L < MAX_LAYERS; ++L) {
+            if (!((ySort >> L) & 1u)) continue;
+            auto& b = layerBuckets[L];
+            if (b.size() <= 1) continue;
+            s_ySortEntries.resize(b.size());
+            for (size_t i = 0; i < b.size(); ++i) {
+                s_ySortEntries[i] = { sortY(b[i]), static_cast<uint32_t>(i) };
+            }
+            YSort::sort(s_ySortEntries,s_yRadixScratch,YSort::configuredMode());
+            s_ySortScratch.resize(b.size());
+            for (size_t i = 0; i < b.size(); ++i) {
+                s_ySortScratch[i] = b[s_ySortEntries[i].index];
+            }
+            b.swap(s_ySortScratch);
+        }
     }
 
     for (int L = 0; L < MAX_LAYERS; L++) {
+        if (L == layer3D && L > 0) {   // 3D dünya bu katmanın altında
+            Renderer2D::endScene();
+            drawWorld3D(true);
+            Renderer2D::beginScene(viewProj);
+        }
         // Katmanın ışıkları (ışığın katman maskesi; hepsi uyuyorsa değişmez).
         if (lit) Renderer2D::setLighting(&Lighting2D::uniformsForLayer(s_lighting, L), shadowTexture);
         // Katman içi sıra: tilemap (zemin) → sprite'lar → parçacıklar (üstte)
@@ -645,7 +756,32 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
             TilemapRenderer::renderMap(*ref.t, *ref.tm, camAABB, options.culledOut);
         }
 
-        for (const SpriteRef& ref : layerBuckets[L]) {
+        static std::vector<SpritePackets::Item> packetItems;
+        packetItems.clear();
+        const auto packetEligible=[](const SpriteRef& ref) {
+            return ref.kind==ItemKind::Sprite && !ref.material && !ref.s->nineSlice && !ref.s->normalMapID &&
+                (ref.world>=0 || (ref.t->rotation.x==0 && ref.t->rotation.y==0));
+        };
+        std::size_t span=0;
+        if(cachedRoots) spritePackets->renderRoots(L);
+        const auto& bucket=layerBuckets[L];
+        if (!cachedRoots) for (std::size_t index=0;index<bucket.size();++index) {
+            const auto& ref=bucket[index];
+            // Partition only neighboring compatible runs. One mesh, material,
+            // normal-mapped or nine-slice item no longer disables every other
+            // retained sprite in this layer. Alpha order is never changed.
+            if(spritePackets && packetEligible(ref) && (index==0 || !packetEligible(bucket[index-1]))) {
+                auto end=index+1;while(end<bucket.size() && packetEligible(bucket[end])) ++end;
+                if(end-index>=256) {
+                    packetItems.clear();bool packetGpuVisibility=deferredVisibility && forceCompute;
+                    for(auto j=index;j<end;++j) {
+                        const auto& item=bucket[j];if(item.world>=0) packetGpuVisibility=false;
+                        packetItems.push_back({item.t,item.s,item.world>=0?&s_worlds[std::size_t(item.world)]:nullptr});
+                    }
+                    spritePackets->render(L,packetItems,camAABB,packetGpuVisibility,span++);
+                    index=end-1;continue;
+                }
+            }
             if (ref.kind != ItemKind::Sprite) {   // çokgen / çizgi: üçgen listesi
                 const Hierarchy::World w = ref.world >= 0
                     ? s_worlds[static_cast<std::size_t>(ref.world)] : Hierarchy::local(*ref.t);
@@ -744,6 +880,7 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
             }
         }
 
+        if(spritePackets) spritePackets->finishLayer(L,span);
         Renderer2D::setShader(nullptr);
         ParticleSystem::renderLayer(reg, L);
         GPUParticles::renderLayer(reg, L);
@@ -762,6 +899,11 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     Renderer2D::setSampler(0);
     Renderer2D::setNormalMap(0);
     Renderer2D::setUnshaded(false);
+    if (layer3D == MAX_LAYERS) {   // 3D dünya bütün 2D katmanlarının üstünde
+        Renderer2D::endScene();
+        drawWorld3D(true);
+        Renderer2D::beginScene(viewProj);
+    }
 
     // ── Debug pass (F1) — ışıktan etkilenmez ─────────────────────────────
     if (options.drawColliders) {
@@ -816,7 +958,7 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
                 s_dfs.pop_back();
                 if (hidden(node) || (node != root && isCanvas(node))) continue;   // iç içe tuval kendi sırasında
                 ++order;
-                if (const auto* sp = reg.try_get<SpriteComponent>(node)) s_items.push_back({ sp->layer, order, node, nodeWorld });
+                if (const auto* sp = reg.try_get<SpriteComponent>(node); sp && !isSprite3D(node)) s_items.push_back({ sp->layer, order, node, nodeWorld });
                 else if (const auto* pg = reg.try_get<Polygon2DComponent>(node)) s_items.push_back({ pg->layer, order, node, nodeWorld });
                 else if (const auto* ln = reg.try_get<Line2DComponent>(node)) s_items.push_back({ ln->layer, order, node, nodeWorld });
                 else if (const auto* tx = reg.try_get<TextComponent>(node)) s_items.push_back({ tx->layer, order, node, nodeWorld });
@@ -884,14 +1026,12 @@ bool SceneRenderer::render(Scene& scene, int width, int height, const Options& o
     }
 
     // ── Ekrana sabit metinler (HUD) — piksel uzayında, sahnenin üstünde ──
-    if (hasScreenText) {
+    if (!screenTexts.empty()) {
         const float w = static_cast<float>(width), h = static_cast<float>(height);
         Renderer2D::beginScene(glm::ortho(0.f, w, 0.f, h, -1.f, 1.f));
-        textView.each([&](const TransformComponent& t, const TextComponent& txt) {
-            if (!txt.font || txt.text.empty() || !txt.screenSpace) return;
-            drawTextAt(txt, { txt.anchor.x * w + t.position.x,
-                              txt.anchor.y * h + t.position.y });
-            });
+        for (const ScreenTextRef& ref : screenTexts)
+            drawTextAt(*ref.txt, { ref.txt->anchor.x * w + ref.t->position.x,
+                                   ref.txt->anchor.y * h + ref.t->position.y });
         Renderer2D::endScene();
     }
 

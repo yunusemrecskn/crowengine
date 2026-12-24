@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <limits>
 
 // ─── SpriteClip: sayfada adlı kare dizisi (C0-2) ─────────────────────────
 //  Godot'taki SpriteFrames animasyonu: "bekle", "kos", "zipla"... Kareler
@@ -102,13 +103,17 @@ struct SpriteAnimationComponent {
         const SpriteClip* c = activeClip();
         return c && !c->loop && !playing && clipIndex >= static_cast<int>(c->frames.size()) - 1;
     }
+    int sheetFrameCount() const {
+        const auto count = static_cast<std::int64_t>(std::max(1, columns)) * std::max(1, rows);
+        return static_cast<int>(std::min<std::int64_t>(count, (std::numeric_limits<int>::max)()));
+    }
     // Gösterilecek sayfa karesi (klipte sıradaki kare), sayfanın içinde.
     int displayFrame() const {
-        const int sheet = std::max(1, columns) * std::max(1, rows);
+        const int sheet = sheetFrameCount();
         if (const SpriteClip* c = activeClip()) {
             const int i = std::clamp(clipIndex, 0, static_cast<int>(c->frames.size()) - 1);
             return std::clamp(c->frames[static_cast<std::size_t>(i)], 0, sheet - 1);
         }
-        return std::clamp(currentFrame, 0, std::max(0, std::min(frameCount, sheet) - 1));
+        return std::clamp(currentFrame, 0, std::clamp(frameCount, 1, sheet) - 1);
     }
 };

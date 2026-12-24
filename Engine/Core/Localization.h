@@ -27,11 +27,23 @@ namespace Localization {
 std::vector<std::vector<std::string>> parseCsv(const std::string& text);
 // Gereken hücreleri tırnaklayarak yazar (çeviri tablosu düzenleyicisi).
 std::string writeCsv(const std::vector<std::vector<std::string>>& rows);
+// Editördeki ızgara, oyun ve dışa aktarıcı aynı anahtar/dil kurallarını
+// uygular. Hatalı tablo etkin çevirileri kısmen değiştirmez.
+struct TableIssue {
+    enum Code { Ok, Header, Language, RepeatedLanguage, MissingKey, RepeatedKey, ExtraCell } code = Ok;
+    std::size_t row = 0, column = 0;  // 1 tabanlı
+    const char* description() const;
+};
+TableIssue checkTable(const std::vector<std::vector<std::string>>& rows);
+std::string languageCode(const std::string& input);
 
 // CSV metnini tablolara ekler (aynı anahtar ezilir). Hata varsa false.
 bool loadCsvText(const std::string& text, std::string* error = nullptr);
 // Dosyadan (oyun paketinden ya da diskten).
 bool loadCsv(const std::string& path, std::string* error = nullptr);
+// Mevcut tabloları tek seferde değiştirir. Okuma veya biçim hatasında
+// çalışan çevirileri ve etkin dili korur.
+bool reloadCsvFiles(const std::vector<std::string>& files, std::string* error = nullptr);
 // Projenin tabloları: translations.csv ve translations/*.csv. Yüklenen dosya sayısı.
 int  loadProject();
 void clear();

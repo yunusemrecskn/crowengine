@@ -56,7 +56,7 @@ bool load(const std::string& path, Image& out) {
     int w = 0, h = 0, n = 0;
     // Motor dokuları çevirerek yükler (global ayar); aynı ayarla yüklenip satırlar
     // burada geri çevrilir: ayarı değiştirmek eşzamanlı bir doku yüklemesini bozardı.
-    stbi_set_flip_vertically_on_load(true);
+    stbi_set_flip_vertically_on_load_thread(true);
     unsigned char* data = stbi_load(path.c_str(), &w, &h, &n, 4);
     if (!data) return false;
     out.width = w;
@@ -67,6 +67,23 @@ bool load(const std::string& path, Image& out) {
         std::copy_n(data + static_cast<size_t>(h - 1 - y) * row, row, out.rgba.data() + static_cast<size_t>(y) * row);
     stbi_image_free(data);
     return true;
+}
+
+bool validGrid(const Grid& grid, const Image& image) {
+    if (grid.columns < 1 || grid.rows < 1 || grid.columns > 65536 / grid.rows) return false;
+    const auto fits = [](int pixels, int cells, float margin, float spacing) {
+        return margin >= 0 && spacing >= 0 && 2.0 * margin + (cells - 1.0) * spacing + cells <= pixels;
+    };
+    return fits(image.width, grid.columns, grid.margin.x, grid.spacing.x) &&
+           fits(image.height, grid.rows, grid.margin.y, grid.spacing.y);
+}
+
+std::size_t previewIndex(std::size_t count, float fps, bool loop, double seconds) {
+    if (count < 2 || !(fps > 0.f) || !(seconds > 0.0)) return 0;
+    const double frame = seconds * fps;
+    if (!std::isfinite(frame)) return 0;
+    const double cycle = static_cast<double>(count) + (loop ? 0.0 : 6.0);
+    return std::min(static_cast<std::size_t>(std::fmod(frame, cycle)), count - 1);
 }
 
 glm::vec2 cellSize(const Grid& g, glm::vec2 sheet) {
@@ -123,6 +140,7 @@ bool cellEmpty(const Image& image, const Grid& g, int frame) {
 
 std::vector<std::pair<std::string, std::vector<int>>> rowClips(const Image& image, const Grid& g) {
     std::vector<std::pair<std::string, std::vector<int>>> out;
+    if (!validGrid(g, image)) return out;
     const int cols = std::max(1, g.columns), rows = std::max(1, g.rows);
     for (int r = 0; r < rows; ++r) {
         std::vector<int> frames;

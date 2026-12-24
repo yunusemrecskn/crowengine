@@ -1,5 +1,6 @@
 #pragma once
 #include <imgui.h>
+#include "Editor/UI/EditorLang.h"
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CodeTheme — Kod editörü renk şemaları
@@ -9,8 +10,9 @@
 //  numarası oluğu ve metin alanının zemini. Böylece kullanıcı arayüzü koyu
 //  tutup kodu açık temada okuyabilir (ya da tersi).
 //
-//  Şemalar yaygın editörlerdeki adlarıyla verilmiştir; renkler o şemaların
-//  yayımlanmış değerleridir.
+//  Varsayılan şema editörün kendi "Kemik" şemasıdır (EditorTheme::Kemik ile
+//  aynı mürekkep zemin ve kemik rengi metin). Diğerleri yaygın editörlerdeki
+//  adlarıyla verilmiştir; renkler o şemaların yayımlanmış değerleridir.
 // ══════════════════════════════════════════════════════════════════════════════
 namespace CodeTheme {
 
@@ -21,8 +23,12 @@ enum class Id {
     // ayrım. Dönemin CRT monitörlerinde renk YOKTU; sözdizimi ayrımı
     // parlaklık ve (bizde) kalın yüzle yapılır.
     PhosphorGreen, PhosphorAmber, Monochrome,
+    // Sonradan eklenenler sona yazılır (indeks tercih dosyasına kaydedilir).
+    Kemik,
     COUNT
 };
+
+inline constexpr Id kDefault = Id::Kemik;
 
 inline const char* name(Id t) {
     switch (t) {
@@ -34,9 +40,10 @@ inline const char* name(Id t) {
         case Id::GruvboxDark:    return "Gruvbox Dark";
         case Id::GitHubLight:    return "GitHub Light";
         case Id::SolarizedLight: return "Solarized Light";
-        case Id::PhosphorGreen:  return "CRT Yeşil Fosfor";
-        case Id::PhosphorAmber:  return "CRT Kehribar";
-        case Id::Monochrome:     return "Monokrom";
+        case Id::PhosphorGreen:  return tr("CRT Yeşil Fosfor");
+        case Id::PhosphorAmber:  return tr("CRT Kehribar");
+        case Id::Monochrome:     return tr("Monokrom");
+        case Id::Kemik:          return tr("Kemik");
         default:                 return "?";
     }
 }
@@ -134,6 +141,16 @@ inline Palette palette(Id t) {
         p.number=rgb(0xE0E0E0); p.comment=rgb(0x6E6E6E);
         p.preprocessor=rgb(0xFFFFFF); p.property=rgb(0xE0E0E0);
         p.selection=rgb(0x3A3A3A, 200); break;
+
+    // Editörün kendi şeması: arayüzle aynı mürekkep zemin ve kemik rengi
+    // metin; anahtar sözcükler kehribar, türler deniz camı; yorumlar mürekkep
+    // zeminde geri çekilir.
+    case Id::Kemik:
+        p.background=rgb(0x10100F); p.text=rgb(0xD6D4CD);
+        p.keyword=rgb(0xF2A541); p.type=rgb(0x6FCFC3); p.string=rgb(0xB5D48A);
+        p.number=rgb(0xE7896B); p.comment=rgb(0x6B6862);
+        p.preprocessor=rgb(0x9AA9FF); p.property=rgb(0xF0C987);
+        p.selection=rgb(0x3A3934, 200); break;
 
     case Id::OneDark:
     default:

@@ -141,11 +141,7 @@ bool LocalSocket::connect(int port) {
 long LocalSocket::send(const char* data, std::size_t size) {
     if (!valid()) return -1;
     if (size == 0) return 0;
-#if defined(__linux__)
-    const int flags = MSG_NOSIGNAL;
-#else
-    const int flags = 0;
-#endif
+    const int flags = 0;   // macOS: SIGPIPE soket seçeneğiyle kapalı (SO_NOSIGPIPE)
     const auto sent = ::send(native(m_handle), data, static_cast<int>(size), flags);
     if (sent >= 0) return static_cast<long>(sent);
     return wouldBlock() ? 0 : -1;

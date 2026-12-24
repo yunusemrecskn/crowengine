@@ -28,6 +28,7 @@
 #include "Renderer/ShaderCompiler.h"
 #include "Editor/Panels/ThemeEditorPanel.h"
 #include "Editor/UI/EditorTheme.h"
+#include "Editor/UI/EditorLang.h"
 #include "Runtime/DebugServer.h"
 #include "Runtime/GameSession.h"
 #include "Core/Localization.h"
@@ -193,13 +194,18 @@ int main() {
         CHECK(good > weaker && weaker >= 0 && TextSearch::fuzzyScore("xyz", "Player.cpp") < 0 &&
               TextSearch::fuzzyScore("lev", "Level1.json") > TextSearch::fuzzyScore("lev", "art/yellow.png"),
               "fuzzy score prefers file-name and word-start matches");
+        CHECK(TextSearch::containsQuery("Işık engelleyici", "isik") &&
+              TextSearch::containsQuery("Tek yönlü platform", "YONLU") &&
+              TextSearch::containsQuery("Çarpıştırıcı", "carpis") && TextSearch::containsQuery("Düğme", "") &&
+              !TextSearch::containsQuery("Kamera", "ışık"),
+              "menu search folds case and Turkish letters (isik finds Işık)");
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_textsearch";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_textsearch";
         fs::remove_all(dir);
         fs::create_directories(dir / "Scripts");
-        fs::create_directories(dir / ".myengine");
+        fs::create_directories(dir / ".crowengine");
         std::ofstream(dir / "Scripts" / "Oyuncu.cpp", std::ios::binary) << "void f() {\r\n    zipla();\r\n}\r\n";
-        std::ofstream(dir / ".myengine" / "gizli.cpp") << "zipla();\n";
+        std::ofstream(dir / ".crowengine" / "gizli.cpp") << "zipla();\n";
         std::ofstream(dir / "resim.png") << "zipla";
         const auto files = TextSearch::listProjectFiles(dir);
         const auto hits = TextSearch::searchFiles(dir, "zipla", true);
@@ -222,7 +228,7 @@ int main() {
               AssetRefactor::remap("a.png", Move{ "a.png", "b.png", false }) == "b.png",
               "remap follows moved files and folder contents only");
 
-        const fs::path dir = fs::temp_directory_path() / "myengine_asset_refactor";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_asset_refactor";
         fs::remove_all(dir);
         fs::create_directories(dir / "art");
         fs::create_directories(dir / "prefabs");
@@ -266,6 +272,65 @@ int main() {
         r = AssetRefactor::move(dir, Move{ "Bolum.json", "bolum.json", false }, true);
         CHECK(r.ok && read(dir / "project.json").find("Level.json") != std::string::npos,
               "a case-only rename is allowed");
+
+        // Modeller dosyalarını kendi klasörlerine göreli yazar (.gltf, .glb, .obj, .mtl).
+        for (const char* folder : { "models", "tex", "depo" }) fs::create_directories(dir / folder);
+        const auto write = [&](const char* path, const std::string& bytes) {
+            std::ofstream(dir / path, std::ios::binary) << bytes;
+        };
+        const std::string gltf = "{ \"asset\": {\"version\": \"2.0\"},\n  \"buffers\": [{\"uri\": \"tri.bin\", \"byteLength\": 36}],\n"
+                                 "  \"images\": [{\"name\": \"uri\", \"uri\": \"../tex/ta%C5%9F%20duvar.png\"}, {\"uri\": \"data:image/png;base64,AAAA\"}] }";
+        const auto glb = [](std::string json, const std::string& bin) {
+            const auto le = [](std::size_t v) {
+                std::string out;
+                for (int i = 0; i < 4; ++i) out += static_cast<char>((v >> (8 * i)) & 0xff);
+                return out;
+            };
+            while (json.size() % 4) json += ' ';
+            return "glTF" + le(2) + le(12 + 8 + json.size() + 8 + bin.size()) + le(json.size()) + "JSON" + json +
+                   le(bin.size()) + std::string("BIN\0", 4) + bin;
+        };
+        const std::string bin(std::string("\0\1\2\3\"uri\":\"tri.bin\"", 19) + '\0');
+        write("models/m.gltf", gltf);
+        write("models/m.glb", glb(gltf, bin));
+        write("models/m.obj", "# not\r\nmtllib m.mtl\r\nv 0 0 0\r\nusemtl Renk\r\n");
+        write("models/m.mtl", "newmtl Renk\nmap_Kd -o 0 0 0 -clamp on ..\\tex\\taş duvar.png\n\tmap_Bump -bm 2 ../tex/taş duvar.png\n");
+        write("models/tri.bin", "bin");
+        write("tex/taş duvar.png", "png");
+        const auto modelRefs = AssetRefactor::findReferences(dir, "models/tri.bin", false);
+        CHECK(modelRefs.size() == 2 && AssetRefactor::totalReferences(modelRefs) == 2 &&
+              AssetRefactor::totalReferences(AssetRefactor::findReferences(dir, "tex/taş duvar.png", false)) == 4 &&
+              AssetRefactor::totalReferences(AssetRefactor::findReferences(dir, "tex", true)) == 4 &&
+              AssetRefactor::findReferences(dir, "models", true).empty(),
+              "model files count as users of their buffers, materials and textures");
+        r = AssetRefactor::move(dir, Move{ "models/tri.bin", "models/üçgen 1.bin", false }, true);
+        std::string renamed = gltf;
+        renamed.replace(renamed.find("tri.bin"), 7, "%C3%BC%C3%A7gen%201.bin");
+        CHECK(r.ok && r.references == 2 && r.warnings.empty() && read(dir / "models/m.gltf") == renamed &&
+              read(dir / "models/m.glb") == glb(renamed, bin),
+              "renaming a .bin updates .gltf and .glb, and nothing else in them changes");
+        r = AssetRefactor::move(dir, Move{ "tex", "depo/doku", true }, true);
+        CHECK(r.ok && r.references == 4 &&
+              read(dir / "models/m.gltf").find("\"../depo/doku/ta%C5%9F%20duvar.png\"") != std::string::npos &&
+              read(dir / "models/m.mtl") == "newmtl Renk\nmap_Kd -o 0 0 0 -clamp on ../depo/doku/taş duvar.png\n"
+                                            "\tmap_Bump -bm 2 ../depo/doku/taş duvar.png\n",
+              "moving a texture folder updates models and keeps the map options");
+        r = AssetRefactor::move(dir, Move{ "models/m.obj", "depo/m.obj", false }, true);
+        CHECK(r.ok && r.references == 1 && read(dir / "depo/m.obj") ==
+              "# not\r\nmtllib ../models/m.mtl\r\nv 0 0 0\r\nusemtl Renk\r\n",
+              "a model moved away still finds the files it left behind");
+        const std::string kept = read(dir / "models/m.glb");
+        r = AssetRefactor::move(dir, Move{ "models", "modeller", true }, true);
+        CHECK(r.ok && r.references == 1 && read(dir / "modeller/m.glb") == kept &&
+              read(dir / "depo/m.obj").find("mtllib ../modeller/m.mtl\r\n") != std::string::npos,
+              "renaming a model folder only touches models outside it");
+        r = AssetRefactor::move(dir, Move{ "modeller", "depo/modeller", true }, true);
+        CHECK(r.ok && r.references == 5 &&
+              read(dir / "depo/modeller/m.gltf").find("\"../doku/ta%C5%9F%20duvar.png\"") != std::string::npos &&
+              read(dir / "depo/modeller/m.gltf").find("\"%C3%BC%C3%A7gen%201.bin\"") != std::string::npos &&
+              read(dir / "depo/modeller/m.mtl").find("-bm 2 ../doku/taş duvar.png") != std::string::npos &&
+              read(dir / "depo/m.obj").find("mtllib modeller/m.mtl\r\n") != std::string::npos,
+              "moving a model folder deeper rewrites paths that leave it and keeps the inner ones");
 
         auto scene = std::make_shared<Scene>("Gecmis");
         scene->createEntity("Kutu").addComponent<SpriteComponent>().texturePath = "art/tiles.png";
@@ -427,18 +492,54 @@ int main() {
     }
     {   // C2.10c: özel tema renkleri dosyaya yazılır ve geri okunur.
         using EditorTheme::Id;
-        EditorTheme::g_customBase = EditorTheme::basePalette(Id::Ocean);
+        EditorTheme::g_customBase = EditorTheme::basePalette(Id::Kul);
         EditorTheme::g_customBase.accent = ImVec4(1.f, 0.f, 0.5f, 1.f);
         EditorTheme::g_customBaseSet = true;
         const std::string text = ThemeEditorPanel::toJson();
         EditorTheme::g_customBaseSet = false;
-        const bool fallsBack = EditorTheme::palette(Id::Custom).accent.x == EditorTheme::palette(Id::Grafit).accent.x;
+        const bool fallsBack = EditorTheme::palette(Id::Custom).accent.x == EditorTheme::palette(EditorTheme::kDefault).accent.x;
         const bool loaded = ThemeEditorPanel::fromJson(text);
         const EditorTheme::Palette custom = EditorTheme::basePalette(Id::Custom);
         CHECK(fallsBack && loaded && custom.accent.x == 1.f && custom.accent.z == 0.5f &&
-              custom.bg0.x == EditorTheme::basePalette(Id::Ocean).bg0.x && !ThemeEditorPanel::fromJson("bozuk"),
-              "custom theme colours round-trip through their file; an unedited custom theme starts as Grafit");
+              custom.bg0.x == EditorTheme::basePalette(Id::Kul).bg0.x && !ThemeEditorPanel::fromJson("bozuk"),
+              "custom theme colours round-trip through their file; an unedited custom theme starts as the default theme");
         EditorTheme::g_customBaseSet = false;
+    }
+    {   // Tema tercihi anahtarla saklanır; eski sıra numaraları ve adlar aileye düşer.
+        using EditorTheme::Id;
+        bool roundTrip = true;
+        for (int i = 0; i < static_cast<int>(Id::COUNT); ++i) {
+            const Id id = static_cast<Id>(i);
+            roundTrip = roundTrip && EditorTheme::fromKey(EditorTheme::key(id)) == id &&
+                        EditorTheme::fromKey(EditorTheme::name(id)) == id;
+        }
+        CHECK(roundTrip && EditorTheme::fromLegacyIndex(8) == Id::Kemik &&
+              EditorTheme::fromLegacyIndex(9) == Id::Fildisi && EditorTheme::fromLegacyIndex(5) == Id::Fildisi &&
+              EditorTheme::fromLegacyIndex(7) == Id::Custom && EditorTheme::fromLegacyIndex(2) == Id::Kemik &&
+              EditorTheme::fromKey("gunduz") == Id::Fildisi && EditorTheme::fromKey("fener") == Id::Kemik &&
+              EditorTheme::fromKey("yok", Id::Kul) == Id::Kul && EditorTheme::fromKey("") == EditorTheme::kDefault,
+              "theme preference is stored by key; old indices and names map to the nearest theme of the family");
+    }
+    {   // Editörün dili: Türkçe kaynak metin anahtardır; İngilizcede katalogdan gelir.
+        using EditorLang::Lang;
+        const bool turkishIsSource = std::string(tr("Kaydet")) == "Kaydet" && EditorLang::upper("bileşen") == "BİLEŞEN";
+        EditorLang::setLanguage(Lang::English);
+        const bool english = std::string(tr("Kaydet")) == "Save" &&
+                             std::string(tr("Yatay##ex")) == "Horizontal##ex" &&       // kimlik soneki korunur
+                             std::string(tr("Oyun###GameView")) == "Game###GameView" &&
+                             std::string(tr("Kemik Kulesi")) == "Kemik Kulesi" &&        // katalogda yok: olduğu gibi
+                             tr(std::string("Sil")) == "Delete" &&
+                             EditorLang::upper("inspector") == "INSPECTOR" &&
+                             std::string(EditorTheme::name(EditorTheme::Id::Kemik)) == "Bone";
+        // Kullanıcının verdiği adlar çevrilmez: editör İngilizceyken de ad aynen kalır.
+        Scene named;
+        Entity torch = named.createEntity("Kamera");
+        const bool userNameKept = torch.getComponent<TagComponent>().name == "Kamera";
+        EditorLang::setLanguage(Lang::Turkish);
+        CHECK(turkishIsSource && english && userNameKept && std::string(tr("Kaydet")) == "Kaydet" &&
+              EditorLang::resolve("en") == Lang::English && EditorLang::resolve("tr") == Lang::Turkish,
+              "editor language: Turkish source strings are keys, English comes from the catalog, ##ids survive, "
+              "unknown text and user-given names pass through unchanged");
     }
     {   // C2.11: hazır shader efektleri — derlenir, projeye yazılır, düzenleneni ezmez.
         namespace fs = std::filesystem;
@@ -461,7 +562,7 @@ int main() {
         const std::string compileMessage =
             "every gallery effect compiles" + (firstError.empty() ? std::string() : " (" + firstError + ")");
         CHECK(compiled == static_cast<int>(ShaderGallery::effects().size()) && compiled >= 12, compileMessage.c_str());
-        const fs::path dir = fs::temp_directory_path() / "myengine_shader_gallery";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_shader_gallery";
         fs::remove_all(dir);
         fs::create_directories(dir);
         ShaderGallery::Installed a, b, c;
@@ -701,7 +802,7 @@ int main() {
     {   // C3.1: karo ayarları — dosya, animasyon karesi, script özellikleri, çarpışma şekilleri.
         namespace fs = std::filesystem;
         using Autotile::TileShape;
-        const fs::path dir = fs::temp_directory_path() / "myengine_tile_settings";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_tile_settings";
         fs::remove_all(dir);
         fs::create_directories(dir);
         const std::string image = (dir / "karolar.png").generic_u8string();
@@ -768,13 +869,13 @@ int main() {
     }
     {   // C2.12: güvenilen projeler — ilk açılışta taşıma, kalıcılık, kodlu proje algısı.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_project_trust";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_project_trust";
         fs::remove_all(dir);
         fs::create_directories(dir / "a" / "Scripts");
-        fs::create_directories(dir / "b" / ".myengine" / "build" / "debug");
+        fs::create_directories(dir / "b" / ".crowengine" / "build" / "debug");
         fs::create_directories(dir / "c" / "Scripts");
         std::ofstream(dir / "a" / "Scripts" / "Oyuncu.cpp") << "// script\n";
-        std::ofstream(dir / "b" / ".myengine" / "build" / "debug" / "module.dylib") << "x";
+        std::ofstream(dir / "b" / ".crowengine" / "build" / "debug" / "module.dylib") << "x";
         std::ofstream(dir / "c" / "Scripts" / "notlar.txt") << "kod değil\n";
         const std::string a = (dir / "a").u8string(), b = (dir / "b").u8string(), c = (dir / "c").u8string();
         CHECK(ProjectTrust::hasCode(dir / "a") && ProjectTrust::hasCode(dir / "b") && !ProjectTrust::hasCode(dir / "c"),
@@ -847,7 +948,7 @@ int main() {
 
         // Görüntüye bırakılan .json: yalnız sahne dosyası sahne olarak açılır.
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_a7";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_a7";
         fs::create_directories(dir);
         std::ofstream(dir / "veri.json") << R"({"skor": 3})";
         std::ofstream(dir / "bolum.json") << R"({"entities": []})";

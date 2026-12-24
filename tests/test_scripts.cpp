@@ -5,10 +5,12 @@
 #include "TestHarness.h"
 #include "Runtime/DefaultSystems.h"
 #include "Core/FileUtil.h"
+#include "Core/BackgroundTasks.h"
 #include "Scene/Components/Components.h"
 #include "Gameplay/ModuleAbi.h"
 #include "Gameplay/ScriptModule.h"
 #include "Gameplay/ScriptRegistry.h"
+#include "Platform/Process.h"
 #include "Scene/GameData.h"
 #include "Scene/ProjectSettings.h"
 #include "Scene/Scene.h"
@@ -69,7 +71,10 @@ int main() {
               "başlık klasörü olmayan SDK reddedilir");
     }
 
-    const fs::path root = fs::temp_directory_path() / "myengine_script_builder_test";
+    // Debug and sanitizer suites may run concurrently; neither may overwrite
+    // the other's source files or remove its in-progress compiler outputs.
+    const fs::path root = fs::temp_directory_path() /
+        ("crowengine_script_builder_test_" + std::to_string(Process::currentId()));
     fs::remove_all(root);
 
     std::puts("\n[2] Kaynaklar");
@@ -83,8 +88,8 @@ int main() {
               sources[1].filename() == "B.cpp",
               "Scripts/ altındaki .cpp'ler bulunur, gizli klasörler atlanır");
         CHECK(ScriptBuilder::defaultModulePath(root, ScriptBuilder::Config::Debug).parent_path() ==
-              root / ".myengine" / "build" / "debug",
-              "modül projenin .myengine/build klasörüne yazılır");
+              root / ".crowengine" / "build" / "debug",
+              "modül projenin .crowengine/build klasörüne yazılır");
         fs::remove_all(root);
     }
 
@@ -128,12 +133,12 @@ int main() {
     std::puts("\n[3b] Modül ABI kimliği (B9d)");
     {
         std::string why;
-        const MyEngineModuleAbi same = ModuleAbi::current();
+        const CrowEngineModuleAbi same = ModuleAbi::current();
         CHECK(ModuleAbi::compatible(&same, why, true), "aynı motorun kimliği uyuşur");
-        MyEngineModuleAbi stale = same;
+        CrowEngineModuleAbi stale = same;
         stale.layout ^= 1;
         CHECK(!ModuleAbi::compatible(&stale, why, true), "eski başlıklarla derlenmiş modül reddedilir");
-        MyEngineModuleAbi embedded = same;
+        CrowEngineModuleAbi embedded = same;
         embedded.probe = &why;
         CHECK(!ModuleAbi::compatible(&embedded, why, true) && ModuleAbi::compatible(&embedded, why, false),
               "motor kodunun kopyasını içeren modül reddedilir (adres denetimi kapalıyken geçer)");
@@ -156,10 +161,29 @@ int main() {
                       "struct Oyuncu : Script {\n"
                       "    int deger = carp(21);\n"
                       "    void onUpdate(float) override { translate({ 1.f, 0.f }); }\n"
-                      "};\nMYENGINE_REGISTER_SCRIPT(Oyuncu, \"Oyuncu\");\n");
+                      "};\nCROWENGINE_REGISTER_SCRIPT(Oyuncu, \"Oyuncu\");\n");
+            // 3D script API'si SDK'dan derlenir (konum, yön, ışın, fare düzlemi,
+            // ses, 3D fizik: karakter, hız, itme, çarpıştırıcı ışını, küre sorgusu).
             writeFile(root / "Scripts" / "Dusman.cpp",
-                      "#include <Engine.h>\nstruct Dusman : Script {};\n"
-                      "MYENGINE_REGISTER_SCRIPT(Dusman, \"Dusman\");\n");
+                      "#include <Engine.h>\nstruct Dusman : Script {\n"
+                      "    void onUpdate(float dt) override {\n"
+                      "        translate3D(forward() * dt);\n"
+                      "        rotate3D({ 0.f, 90.f * dt, 0.f });\n"
+                      "        if (auto hit = meshRaycast3D(globalPosition3D(), forward(), 10.f)) setPosition3D(hit->point);\n"
+                      "        glm::vec3 p;\n"
+                      "        if (mouseOnPlane(p)) lookAt(p);\n"
+                      "        if (distance3D(camera3D()) < 1.f) playSound3D(\"ses.wav\");\n"
+                      "        auto& k = get<CharacterBody3DComponent>();\n"
+                      "        k.velocity.x = forward().x * 3.f;\n"
+                      "        if (isOnFloor3D()) k.velocity.y = 4.f;\n"
+                      "        moveAndSlide3D(dt);\n"
+                      "        if (RayHit3D r = raycast3D(globalPosition3D(), forward(), 30.f, CollisionLayer::Player))\n"
+                      "            applyImpulse3D(r.normal * 2.f);\n"
+                      "        for (entt::entity e : overlapSphere3D(2.f)) setVelocity3DOf(Entity{ e, scene }, velocity3D());\n"
+                      "        if (auto pick = mousePick3D()) applyForce3D(pick->normal);\n"
+                      "    }\n"
+                      "};\n"
+                      "CROWENGINE_REGISTER_SCRIPT(Dusman, \"Dusman\");\n");
 
             ScriptBuilder::Request request;
             request.projectRoot = root;
@@ -172,10 +196,15 @@ int main() {
                   fs::is_regular_file(first.module),
                   "iki script derlenir ve modül bağlanır");
             CHECK(ScriptBuilder::upToDate(request), "değişiklik yokken modül güncel sayılır");
+            std::string inputs;
+            CHECK(FileUtil::readFile(ScriptBuilder::moduleInputsFile(first.module), inputs) &&
+                      inputs.find("  Oyuncu.cpp\n") != std::string::npos && inputs.find("  Yardimci.h\n") != std::string::npos &&
+                      ScriptBuilder::moduleMatchesInputs(first.module, root),
+                  "derleme modülün yanına script listesini ve özetlerini yazar");
             {
                 // C0-11: harici IDE için derleme veritabanı ve .clangd.
                 std::string db;
-                FileUtil::readFile(root / ".myengine" / "compile_commands.json", db);
+                FileUtil::readFile(root / ".crowengine" / "compile_commands.json", db);
                 const auto entries = nlohmann::json::parse(db, nullptr, false);
                 bool hasOyuncu = false, hasIncludes = false, noDepFlags = true;
                 if (entries.is_array())
@@ -189,9 +218,9 @@ int main() {
                         }
                     }
                 CHECK(entries.is_array() && entries.size() >= 2 && hasOyuncu && hasIncludes && noDepFlags,
-                      "derleme veritabanı gerçek komutlarla yazılır (.myengine/compile_commands.json)");
+                      "derleme veritabanı gerçek komutlarla yazılır (.crowengine/compile_commands.json)");
                 std::string clangd;
-                CHECK(FileUtil::readFile(root / ".clangd", clangd) && clangd.find("CompilationDatabase: .myengine") != std::string::npos,
+                CHECK(FileUtil::readFile(root / ".clangd", clangd) && clangd.find("CompilationDatabase: .crowengine") != std::string::npos,
                       "kökte .clangd veritabanını gösterir");
                 // Kullanıcının dosyası: aşağıdaki ikinci derleme dokunmamalı (ayrı
                 // bir derleme çağrısı Windows'ta MSVC ortamı yüzünden pahalı).
@@ -224,10 +253,22 @@ int main() {
             CHECK(third.ok && third.compiled == 1 && third.linked,
                   "yalnız başlığı include eden dosya yeniden derlenir");
 
+            {
+                // Yedekten dönen dosya: içeriği farklı, zamanı modülden eski.
+                const auto header = root / "Scripts" / "Yardimci.h";
+                std::string text;
+                FileUtil::readFile(header, text);
+                writeFile(header, text + "// yedek\n");
+                fs::last_write_time(header, fs::last_write_time(first.module) - std::chrono::hours(1));
+                CHECK(!ScriptBuilder::upToDate(request), "zamanı eski ama içeriği farklı dosya modülü eskitir");
+                const ScriptBuilder::Result restored = ScriptBuilder::build(request);
+                CHECK(restored.ok && restored.linked && ScriptBuilder::upToDate(request), "ve yeniden derlenir");
+            }
             fs::remove(root / "Scripts" / "Dusman.cpp");
+            CHECK(!ScriptBuilder::upToDate(request), "silinen script modülü eskitir");
             const ScriptBuilder::Result fourth = ScriptBuilder::build(request);
             CHECK(fourth.ok && fourth.compiled == 0 && fourth.linked &&
-                  !fs::exists(root / ".myengine" / "build" / "debug" / "obj" / "Dusman.cpp.o"),
+                  !fs::exists(root / ".crowengine" / "build" / "debug" / "obj" / "Dusman.cpp.o"),
                   "silinen script'in nesnesi atılır, modül yeniden bağlanır");
 
             touchLater(root / "Scripts" / "Oyuncu.cpp",
@@ -249,7 +290,7 @@ int main() {
             release.config = ScriptBuilder::Config::Release;
             touchLater(root / "Scripts" / "Oyuncu.cpp",
                        "#include <Engine.h>\nstruct Oyuncu : Script {};\n"
-                       "MYENGINE_REGISTER_SCRIPT(Oyuncu, \"Oyuncu\");\n");
+                       "CROWENGINE_REGISTER_SCRIPT(Oyuncu, \"Oyuncu\");\n");
             const ScriptBuilder::Result rel = ScriptBuilder::build(release);
             CHECK(rel.ok && rel.module.parent_path().filename() == "release",
                   "Release yapısı ayrı klasörde derlenir");
@@ -298,10 +339,11 @@ int main() {
 
             // ── [5] SDK'nın geniş kesiti: derlenir, oyun gibi yüklenir, çalışır ──
             std::puts("\n[5] Her şey script'i (tests/sdk/KitchenSink.cpp)");
-            const fs::path sinkRoot = fs::temp_directory_path() / "myengine_kitchen_sink";
+            const fs::path sinkRoot = fs::temp_directory_path() /
+                ("crowengine_kitchen_sink_" + std::to_string(Process::currentId()));
             fs::remove_all(sinkRoot);
             std::string source;
-            FileUtil::readFile(fs::path(MYENGINE_TEST_SOURCE_DIR) / "tests" / "sdk" / "KitchenSink.cpp", source);
+            FileUtil::readFile(fs::path(CROWENGINE_TEST_SOURCE_DIR) / "tests" / "sdk" / "KitchenSink.cpp", source);
             writeFile(sinkRoot / "Scripts" / "KitchenSink.cpp", source);
             ScriptBuilder::Request sinkRequest;
             sinkRequest.projectRoot = sinkRoot;
@@ -312,12 +354,17 @@ int main() {
             CHECK(built.ok && fs::is_regular_file(built.module),
                   "üretilen SDK'ya karşı derlenir ve bağlanır");
             if (built.ok) {
+                const fs::path foreignCopy = fs::temp_directory_path() / "crowengine_scripts" /
+                    ("foreign-process-" + std::to_string(Process::currentId()) + ".dylib");
+                writeFile(foreignCopy, "owned by a different process");
                 std::string loadError;
                 ScriptModule::setModulePath(built.module);
                 const bool loaded = ScriptModule::load(loadError);   // RTLD_NOW: her sembol çözülmeli
                 if (!loaded) std::printf("    | %s\n", loadError.c_str());
                 CHECK(loaded && ScriptRegistry::has("KitchenSink"),
                       "modül yüklenir (motor sembollerinin hepsi bulunur), script kaydolur");
+                CHECK(fs::is_regular_file(foreignCopy), "modül temizliği başka sürecin kopyasını silmez");
+                fs::remove(foreignCopy);
                 if (loaded) {
                     GameData::clear();
                     {
@@ -341,6 +388,8 @@ int main() {
                     SceneManager::processPending();
                     ScriptModule::unload();
                     CHECK(!ScriptRegistry::has("KitchenSink"), "modül kapanınca kaydı silinir");
+                    CHECK(BackgroundTasks::pending() == 0 && !GameData::getBool("kitchen_async_callback"),
+                          "module unload joins active work and discards native callbacks before closing the library");
                 }
             }
             fs::remove_all(sinkRoot);

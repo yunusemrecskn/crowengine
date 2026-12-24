@@ -5,10 +5,10 @@
 // ══════════════════════════════════════════════════════════════════════════════
 //  ScriptModule — yeniden yüklenebilir oyun script'leri (C++ hot reload)
 //
-//  "Script host" derlemelerinde (MYENGINE_SCRIPT_HOST; şimdilik macOS) motor
+//  "Script host" derlemelerinde (CROWENGINE_SCRIPT_HOST; şimdilik macOS) motor
 //  çalıştırılabilir dosyanın içindedir ve sembollerini dışa açar. Projenin
 //  Scripts/ klasörü ayrı bir modüle derlenir (Editor/ScriptBuilder); motor
-//  modülü yükler, modülün statik kayıt nesneleri (MYENGINE_REGISTER_SCRIPT)
+//  modülü yükler, modülün statik kayıt nesneleri (CROWENGINE_REGISTER_SCRIPT)
 //  script'leri ScriptRegistry'ye bu sırada ekler.
 //
 //  Editör bir script değişince modülü yeniden derler ve:
@@ -19,7 +19,7 @@
 //
 //  Modül her yüklemede benzersiz bir geçici kopyadan açılır: derleme asıl
 //  dosyanın üstüne yazabilir ve işletim sistemi eski kopyayı önbellekten
-//  vermez. Host olmayan derlemelerde (Windows, Linux) script'ler
+//  vermez. Host olmayan derlemelerde (MinGW, eski CMake) script'ler
 //  çalıştırılabilir dosyanın içindedir ve bu fonksiyonlar etkisizdir.
 // ══════════════════════════════════════════════════════════════════════════════
 namespace ScriptModule {
@@ -29,7 +29,7 @@ bool enabled();
 // Yüklenecek modül dosyası (editör: projenin derleme klasörü; dışa aktarılan
 // oyun: uygulamanın içi). Boşsa load başarısız olur.
 void setModulePath(const std::filesystem::path& path);
-// Modül dosyasının platforma göre adı (GameScripts.dylib / .dll / .so).
+// Modül dosyasının platforma göre adı (GameScripts.dylib / .dll).
 const char* defaultFileName();
 std::filesystem::path modulePath();
 

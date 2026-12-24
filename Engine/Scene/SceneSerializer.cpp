@@ -2,15 +2,16 @@
 #include "Scene/Reflection/ComponentRegistry.h"
 #include "Scene/Reflection/JsonFields.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
 #include "Scene/Components/Components.h"
 #include "Core/VirtualFS.h"
+#include "Core/FileUtil.h"
 #include "Core/Types.h"
 #include "nlohmann/json.hpp"
+#include <atomic>
 #include <fstream>
 #include <sstream>
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <memory>
@@ -19,10 +20,6 @@
 #include <system_error>
 #include <unordered_set>
 
-#ifdef _WIN32
-#  define NOMINMAX
-#  include <Windows.h>
-#endif
 
 using json = nlohmann::json;
 using namespace SceneJson;   // denetimli okuma ve vektör yardımcıları (Reflection/JsonFields)
@@ -39,78 +36,30 @@ void sanitizeNumbers(json& value) {
     }
 }
 
-// Temp dosya hedefle aynı klasördedir; POSIX rename bu sayede atomiktir.
-std::filesystem::path temporaryPathFor(const std::filesystem::path& target) {
-    static std::atomic<unsigned long long> counter{0};
-    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
-    auto temporary = target;
-    temporary += ".tmp." + std::to_string(stamp) + "."
-              + std::to_string(counter.fetch_add(1, std::memory_order_relaxed));
-    return temporary;
-}
-
-bool replaceFile(const std::filesystem::path& temporary,
-                 const std::filesystem::path& target,
-                 std::error_code& error) {
-#ifdef _WIN32
-    if (::MoveFileExW(temporary.c_str(), target.c_str(),
-                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        error.clear();
-        return true;
-    }
-    error = std::error_code(static_cast<int>(::GetLastError()),
-                            std::system_category());
-    return false;
-#else
-    std::filesystem::rename(temporary, target, error);
-    return !error;
-#endif
-}
+// Bu çeviri biriminden yapılan her başarılı yazmada artar. Windows'ta dosya
+// zamanı ~15 ms adımlarla ilerlediği için art arda iki kayıt aynı zamanı
+// alabilir; prefab önbelleği bu sayaçla da bakarak bayat kalmaz.
+std::atomic<uint64_t> g_fileWrites{ 0 };
 
 bool writeJsonAtomically(const json& value, const std::string& path,
-                         const char* description) {
-    namespace fs = std::filesystem;
-    const fs::path target(path);
-    const fs::path temporary = temporaryPathFor(target);
-
+                         const char* description, bool createOnly = false,
+                         SceneSerializer::FileRevision* revision = nullptr) {
     try {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        if (!file) {
-            LOG_ERROR("Failed to open temporary " << description
-                      << " file for writing: " << temporary.string());
-            return false;
+        const auto target = std::filesystem::u8path(path);
+        const auto bytes = value.dump(2, ' ', false, json::error_handler_t::replace);
+        std::string error;
+        if (createOnly ? FileUtil::createFileAtomically(target, bytes, &error)
+                       : FileUtil::writeFileAtomically(target, bytes, &error)) {
+            if (revision) *revision = {bytes.size(), Digest::sha256(bytes)};
+            g_fileWrites.fetch_add(1, std::memory_order_relaxed);
+            return true;
         }
-        file << value.dump(2, ' ', false, json::error_handler_t::replace);
-        file.flush();
-        if (!file) {
-            file.close();
-            std::error_code ignored;
-            fs::remove(temporary, ignored);
-            LOG_ERROR("Failed while writing " << description << ": " << path);
-            return false;
-        }
-        file.close();
-
-        std::error_code error;
-        if (!replaceFile(temporary, target, error)) {
-            const auto replaceError = error;
-            std::error_code ignored;
-            fs::remove(temporary, ignored);
-            LOG_ERROR("Failed to replace " << description << " file: " << path
-                      << " (" << replaceError.message() << ")");
-            return false;
-        }
-        return true;
-    }
-    catch (const std::exception& ex) {
-        std::error_code ignored;
-        fs::remove(temporary, ignored);
+        LOG_ERROR("Failed to save " << description << ": " << path << " (" << error << ")");
+    } catch (const std::exception& ex) {
         LOG_ERROR("Failed to save " << description << ": " << ex.what());
-        return false;
     }
+    return false;
 }
-
-
 
 } // namespace
 
@@ -467,6 +416,197 @@ static EnvironmentSettings environmentFromJson(const json& in) {
     return e;
 }
 
+// 3D ortam: yalnız varsayılandan farklı değerler yazılır (kısa ve kararlı dosya).
+static json environment3DToJson(const Environment3DSettings& e) {
+    const Environment3DSettings d;
+    json out = json::object();
+    static const char* backgrounds[] = { "sky", "color", "transparent" };
+    if (e.background != d.background) out["background"] = backgrounds[static_cast<int>(e.background) % 3];
+    json sky = json::object();
+    if (e.skyTop != d.skyTop) sky["top"] = vec3ToJson(e.skyTop);
+    if (e.skyHorizon != d.skyHorizon) sky["horizon"] = vec3ToJson(e.skyHorizon);
+    if (e.skyGround != d.skyGround) sky["ground"] = vec3ToJson(e.skyGround);
+    if (e.sunDisk != d.sunDisk) sky["sun"] = e.sunDisk;
+    if (e.sunSize != d.sunSize) sky["sunSize"] = e.sunSize;
+    if (e.skyTexture != d.skyTexture) sky["texture"] = e.skyTexture;
+    if (e.skyRotation != d.skyRotation) sky["rotation"] = e.skyRotation;
+    if (e.skyBrightness != d.skyBrightness) sky["brightness"] = e.skyBrightness;
+    if (e.skyLighting != d.skyLighting) sky["lighting"] = e.skyLighting;
+    if (e.physicalSky != d.physicalSky) sky["physical"] = e.physicalSky;
+    if (e.skyHaze != d.skyHaze) sky["haze"] = e.skyHaze;
+    if (!sky.empty()) out["sky"] = sky;
+    json ambient = json::object();
+    if (e.ambientSky != d.ambientSky) ambient["sky"] = vec3ToJson(e.ambientSky);
+    if (e.ambientGround != d.ambientGround) ambient["ground"] = vec3ToJson(e.ambientGround);
+    if (e.ambientIntensity != d.ambientIntensity) ambient["intensity"] = e.ambientIntensity;
+    if (!ambient.empty()) out["ambient"] = ambient;
+    if (e.fog != d.fog || e.fogColor != d.fogColor || e.fogStart != d.fogStart || e.fogEnd != d.fogEnd ||
+        e.fogDensity != d.fogDensity)
+        out["fog"] = { {"enabled", e.fog}, {"color", vec3ToJson(e.fogColor)}, {"start", e.fogStart},
+                       {"end", e.fogEnd}, {"density", e.fogDensity} };
+    if (e.volumetricLight != d.volumetricLight || e.volumetricIntensity != d.volumetricIntensity ||
+        e.volumetricAnisotropy != d.volumetricAnisotropy || e.volumetricDistance != d.volumetricDistance)
+        out["volumetric"] = { {"enabled", e.volumetricLight}, {"intensity", e.volumetricIntensity},
+                              {"anisotropy", e.volumetricAnisotropy}, {"distance", e.volumetricDistance} };
+    if (e.toneMap != d.toneMap) out["toneMap"] = e.toneMap == ToneMap3D::ACES ? "aces" : "linear";
+    if (e.exposure != d.exposure) out["exposure"] = e.exposure;
+    if (e.autoExposure != d.autoExposure || e.exposureMin != d.exposureMin || e.exposureMax != d.exposureMax ||
+        e.exposureCompensation != d.exposureCompensation || e.adaptationSpeed != d.adaptationSpeed)
+        out["autoExposure"] = { {"enabled", e.autoExposure}, {"min", e.exposureMin}, {"max", e.exposureMax},
+                                {"compensation", e.exposureCompensation}, {"speed", e.adaptationSpeed} };
+    if (e.bloom != d.bloom || e.bloomIntensity != d.bloomIntensity || e.bloomSpread != d.bloomSpread)
+        out["bloom"] = { {"enabled", e.bloom}, {"intensity", e.bloomIntensity}, {"spread", e.bloomSpread} };
+    if (e.shadowSize != d.shadowSize || e.shadowDistance != d.shadowDistance || e.shadowBias != d.shadowBias ||
+        e.localShadowSize != d.localShadowSize || e.shadowCascades != d.shadowCascades ||
+        e.shadowFilter != d.shadowFilter || e.rayTracedShadows) {
+        out["shadows"] = { {"size", e.shadowSize}, {"distance", e.shadowDistance}, {"bias", e.shadowBias} };
+        if (e.localShadowSize != d.localShadowSize) out["shadows"]["localSize"] = e.localShadowSize;
+        if (e.shadowCascades != d.shadowCascades) out["shadows"]["cascades"] = e.shadowCascades;
+        if (e.shadowFilter != d.shadowFilter) out["shadows"]["filter"] = e.shadowFilter;
+        if (e.rayTracedShadows) out["shadows"]["rayTracing"] = true;
+    }
+    if (e.ambientOcclusion != d.ambientOcclusion || e.aoRadius != d.aoRadius || e.aoPower != d.aoPower)
+        out["occlusion"] = { {"enabled", e.ambientOcclusion}, {"radius", e.aoRadius}, {"power", e.aoPower} };
+    if (e.indirectLighting != d.indirectLighting || e.indirectIntensity != d.indirectIntensity ||
+        e.probeCenter != d.probeCenter || e.probeSpacing != d.probeSpacing || e.probeResolution != d.probeResolution)
+        out["indirect"] = { {"enabled", e.indirectLighting}, {"center", vec3ToJson(e.probeCenter)},
+                            {"spacing", e.probeSpacing}, {"resolution", e.probeResolution}, {"intensity", e.indirectIntensity} };
+    if (e.antialias != d.antialias)
+        out["antialias"] = e.antialias == Antialias3D::FXAA ? "fxaa" : e.antialias == Antialias3D::TAA ? "taa" : "none";
+    if (e.temporalScale != d.temporalScale || e.temporalSharpness != d.temporalSharpness ||
+        e.temporalTargetFps != d.temporalTargetFps || e.temporalMinScale != d.temporalMinScale)
+        out["temporal"] = { {"scale", e.temporalScale}, {"sharpness", e.temporalSharpness},
+                            {"targetFps", e.temporalTargetFps}, {"minScale", e.temporalMinScale} };
+    if (e.reflections != d.reflections || e.rayTracedReflections || e.reflectionDistance != d.reflectionDistance ||
+        e.reflectionThickness != d.reflectionThickness || e.reflectionRoughness != d.reflectionRoughness)
+        out["reflections"] = { {"enabled", e.reflections}, {"distance", e.reflectionDistance},
+                               {"thickness", e.reflectionThickness}, {"roughness", e.reflectionRoughness} };
+    if (e.rayTracedReflections) out["reflections"]["rayTracing"] = true;
+    if (e.layer != d.layer) out["layer"] = e.layer;
+    return out;
+}
+
+static Environment3DSettings environment3DFromJson(const json& in) {
+    const std::string ctx = "scene.settings.environment3D";
+    requireObject(in, ctx);
+    Environment3DSettings e;
+    const std::string background = readString(in, "background", "sky", ctx);
+    if (sameName(background, "color")) e.background = Background3D::Color;
+    else if (sameName(background, "transparent")) e.background = Background3D::Transparent;
+    else if (!sameName(background, "sky")) schemaError(ctx + ".background", "unknown 3D background '" + background + "'");
+    if (const auto* s = optionalObject(in, "sky", ctx)) {
+        const std::string c = ctx + ".sky";
+        e.skyTop = readOptionalVector<3>(*s, "top", e.skyTop, c);
+        e.skyHorizon = readOptionalVector<3>(*s, "horizon", e.skyHorizon, c);
+        e.skyGround = readOptionalVector<3>(*s, "ground", e.skyGround, c);
+        e.sunDisk = readBool(*s, "sun", e.sunDisk, c);
+        e.sunSize = std::clamp(readFloat(*s, "sunSize", e.sunSize, c), 0.05f, 30.f);
+        e.skyTexture = readString(*s, "texture", e.skyTexture, c);
+        e.skyRotation = readFloat(*s, "rotation", e.skyRotation, c);
+        if (!std::isfinite(e.skyRotation)) e.skyRotation = 0.f;
+        e.skyBrightness = std::clamp(readFloat(*s, "brightness", e.skyBrightness, c), 0.f, 16.f);
+        e.skyLighting = readBool(*s, "lighting", e.skyLighting, c);
+        e.physicalSky = readBool(*s, "physical", e.physicalSky, c);
+        e.skyHaze = std::clamp(readFloat(*s, "haze", e.skyHaze, c), 0.f, 50.f);
+        if (!std::isfinite(e.skyHaze)) e.skyHaze = 1.f;
+    }
+    if (const auto* a = optionalObject(in, "ambient", ctx)) {
+        const std::string c = ctx + ".ambient";
+        e.ambientSky = readOptionalVector<3>(*a, "sky", e.ambientSky, c);
+        e.ambientGround = readOptionalVector<3>(*a, "ground", e.ambientGround, c);
+        e.ambientIntensity = std::clamp(readFloat(*a, "intensity", e.ambientIntensity, c), 0.f, 16.f);
+    }
+    if (const auto* f = optionalObject(in, "fog", ctx)) {
+        const std::string c = ctx + ".fog";
+        e.fog = readBool(*f, "enabled", e.fog, c);
+        e.fogColor = readOptionalVector<3>(*f, "color", e.fogColor, c);
+        e.fogStart = std::max(0.f, readFloat(*f, "start", e.fogStart, c));
+        e.fogEnd = std::max(e.fogStart, readFloat(*f, "end", e.fogEnd, c));
+        e.fogDensity = std::clamp(readFloat(*f, "density", e.fogDensity, c), 0.f, 10.f);
+    }
+    if (const auto* v = optionalObject(in, "volumetric", ctx)) {
+        const std::string c = ctx + ".volumetric";
+        const Environment3DSettings d;
+        auto finite = [](float value, float fallback) { return std::isfinite(value) ? value : fallback; };
+        e.volumetricLight = readBool(*v, "enabled", e.volumetricLight, c);
+        e.volumetricIntensity = std::clamp(finite(readFloat(*v, "intensity", e.volumetricIntensity, c), d.volumetricIntensity), 0.f, 16.f);
+        e.volumetricAnisotropy = std::clamp(finite(readFloat(*v, "anisotropy", e.volumetricAnisotropy, c), d.volumetricAnisotropy), -0.9f, 0.9f);
+        e.volumetricDistance = std::clamp(finite(readFloat(*v, "distance", e.volumetricDistance, c), d.volumetricDistance), 1.f, 10000.f);
+    }
+    const std::string tone = readString(in, "toneMap", "aces", ctx);
+    e.toneMap = sameName(tone, "linear") ? ToneMap3D::Linear : ToneMap3D::ACES;
+    e.exposure = std::clamp(readFloat(in, "exposure", e.exposure, ctx), 0.01f, 64.f);
+    if (const auto* a = optionalObject(in, "autoExposure", ctx)) {
+        const std::string c = ctx + ".autoExposure";
+        e.autoExposure = readBool(*a, "enabled", e.autoExposure, c);
+        e.exposureMin = std::clamp(readFloat(*a, "min", e.exposureMin, c), -16.f, 16.f);
+        e.exposureMax = std::clamp(readFloat(*a, "max", e.exposureMax, c), e.exposureMin, 16.f);
+        e.exposureCompensation = std::clamp(readFloat(*a, "compensation", e.exposureCompensation, c), -8.f, 8.f);
+        e.adaptationSpeed = std::clamp(readFloat(*a, "speed", e.adaptationSpeed, c), 0.01f, 100.f);
+    }
+    if (const auto* b = optionalObject(in, "bloom", ctx)) {
+        const std::string c = ctx + ".bloom";
+        e.bloom = readBool(*b, "enabled", e.bloom, c);
+        e.bloomIntensity = std::clamp(readFloat(*b, "intensity", e.bloomIntensity, c), 0.f, 1.f);
+        e.bloomSpread = std::clamp(readFloat(*b, "spread", e.bloomSpread, c), 0.f, 1.f);
+    }
+    if (const auto* s = optionalObject(in, "shadows", ctx)) {
+        const std::string c = ctx + ".shadows";
+        e.shadowSize = std::clamp(readInt(*s, "size", e.shadowSize, c), 256, 8192);
+        e.shadowDistance = std::clamp(readFloat(*s, "distance", e.shadowDistance, c), 1.f, 10000.f);
+        e.shadowBias = std::clamp(readFloat(*s, "bias", e.shadowBias, c), 0.f, 16.f);
+        const int local = std::clamp(readInt(*s, "localSize", e.localShadowSize, c), 0, 8192);
+        e.localShadowSize = local > 0 ? std::max(local, 256) : 0;
+        e.shadowCascades = std::clamp(readInt(*s, "cascades", e.shadowCascades, c), 1, 4);
+        const int filter = readInt(*s, "filter", e.shadowFilter, c);
+        e.rayTracedShadows = readBool(*s, "rayTracing", e.rayTracedShadows, c);
+        e.shadowFilter = filter <= 3 ? 3 : filter >= 7 ? 7 : 5;
+    }
+    if (const auto* o = optionalObject(in, "occlusion", ctx)) {
+        const std::string c = ctx + ".occlusion";
+        e.ambientOcclusion = readBool(*o, "enabled", e.ambientOcclusion, c);
+        e.aoRadius = std::clamp(readFloat(*o, "radius", e.aoRadius, c), 0.05f, 10.f);
+        e.aoPower = std::clamp(readFloat(*o, "power", e.aoPower, c), 0.f, 8.f);
+    }
+    if (const auto* g = optionalObject(in, "indirect", ctx)) {
+        const std::string c = ctx + ".indirect";
+        e.indirectLighting = readBool(*g, "enabled", e.indirectLighting, c);
+        e.probeCenter = readOptionalVector<3>(*g, "center", e.probeCenter, c);
+        for (int i = 0; i < 3; ++i)
+            if (!std::isfinite(e.probeCenter[i])) e.probeCenter[i] = 0.f;
+        e.probeResolution = std::clamp(readInt(*g, "resolution", e.probeResolution, c), 4, 24);
+        const float spacing = readFloat(*g, "spacing", e.probeSpacing, c);
+        const float strength = readFloat(*g, "intensity", e.indirectIntensity, c);
+        if (std::isfinite(spacing)) e.probeSpacing = std::clamp(spacing, 0.1f, 100.f);
+        if (std::isfinite(strength)) e.indirectIntensity = std::clamp(strength, 0.f, 4.f);
+    }
+    const std::string antialias = readString(in, "antialias", "fxaa", ctx);
+    if (sameName(antialias, "none")) e.antialias = Antialias3D::None;
+    else if (sameName(antialias, "taa")) e.antialias = Antialias3D::TAA;
+    else if (!sameName(antialias, "fxaa")) schemaError(ctx + ".antialias", "unknown 3D antialiasing '" + antialias + "'");
+    if (const auto* t = optionalObject(in, "temporal", ctx)) {
+        const std::string c = ctx + ".temporal";
+        e.temporalScale = std::clamp(readInt(*t, "scale", e.temporalScale, c), 50, 100);
+        e.temporalMinScale = std::clamp(readInt(*t, "minScale", e.temporalMinScale, c), 50, 100);
+        const int targetFps = readInt(*t, "targetFps", e.temporalTargetFps, c);
+        e.temporalTargetFps = targetFps > 0 ? std::clamp(targetFps, 30, 240) : 0;
+        const float sharpness = readFloat(*t, "sharpness", e.temporalSharpness, c);
+        if (std::isfinite(sharpness)) e.temporalSharpness = std::clamp(sharpness, 0.f, 1.f);
+    }
+    if (const auto* r = optionalObject(in, "reflections", ctx)) {
+        const std::string c = ctx + ".reflections";
+        const Environment3DSettings d;
+        auto finite = [](float value, float fallback) { return std::isfinite(value) ? value : fallback; };
+        e.reflections = readBool(*r, "enabled", e.reflections, c);
+        e.rayTracedReflections = readBool(*r, "rayTracing", e.rayTracedReflections, c);
+        e.reflectionDistance = std::clamp(finite(readFloat(*r, "distance", e.reflectionDistance, c), d.reflectionDistance), 0.1f, 10000.f);
+        e.reflectionThickness = std::clamp(finite(readFloat(*r, "thickness", e.reflectionThickness, c), d.reflectionThickness), 0.001f, 100.f);
+        e.reflectionRoughness = std::clamp(finite(readFloat(*r, "roughness", e.reflectionRoughness, c), d.reflectionRoughness), 0.f, 1.f);
+    }
+    e.layer = std::clamp(readInt(in, "layer", e.layer, ctx), 0, 16);
+    return e;
+}
+
 static json settingsToJson(const SceneSettings& s) {
     json out = {
         {"gravity", {s.gravity.x, s.gravity.y}},
@@ -476,12 +616,15 @@ static json settingsToJson(const SceneSettings& s) {
     // Varsayılan ortam yazılmaz: eski sahne dosyaları kaydedilince değişmez.
     if (s.environment != EnvironmentSettings{})
         out["environment"] = environmentToJson(s.environment);
+    if (s.environment3D != Environment3DSettings{})
+        out["environment3D"] = environment3DToJson(s.environment3D);
     if (s.navigation != NavigationSettings{})
         out["navigation"] = { {"cellSize", s.navigation.cellSize},
                               {"agentRadius", s.navigation.agentRadius},
                               {"diagonal", s.navigation.diagonal} };
     if (s.overlay) out["overlay"] = true;
     if (s.ySortLayers) out["ySortLayers"] = s.ySortLayers;
+    if (s.gravity3D != SceneSettings{}.gravity3D) out["gravity3D"] = { s.gravity3D.x, s.gravity3D.y, s.gravity3D.z };
     return out;
 }
 
@@ -489,11 +632,14 @@ static SceneSettings settingsFromJson(const json& in) {
     requireObject(in, "scene.settings");
     SceneSettings s;
     s.gravity = readOptionalVector<2>(in, "gravity", s.gravity, "scene.settings");
+    s.gravity3D = readOptionalVector<3>(in, "gravity3D", s.gravity3D, "scene.settings");
     s.music = readString(in, "music", s.music, "scene.settings");
     s.musicVolume = std::clamp(readFloat(in, "musicVolume", s.musicVolume,
                                          "scene.settings"), 0.f, 1.f);
     if (in.contains("environment"))
         s.environment = environmentFromJson(in["environment"]);
+    if (in.contains("environment3D"))
+        s.environment3D = environment3DFromJson(in["environment3D"]);
     if (const auto* jn = optionalObject(in, "navigation", "scene.settings")) {
         const std::string ctx = "scene.settings.navigation";
         s.navigation.cellSize = std::clamp(readFloat(*jn, "cellSize", s.navigation.cellSize, ctx), 2.f, 1024.f);
@@ -613,17 +759,15 @@ void markInstance(entt::registry& reg, entt::entity root, const std::string& sou
 
 // Ayrıştırılmış prefab önbellekte: oyunda aynı prefab sık örneklenir
 // (mermi, efekt). Paketli oyunda dosya değişmez; editörde checkStamp ise
-// dosya yeniden okunur ve içerik (boyut + özet) farklıysa yeniden ayrıştırılır.
-// Yalnız değişiklik zamanına bakmak yetmiyordu: Windows'ta aynı saat
-// diliminde iki kez yazılan dosyanın damgası değişmeyebiliyor ve eski
-// içerik dönüyordu (scene_correctness prefab testi aralıklı FAIL).
-// Okunamazsa nullptr. rootBase: örnek farkının tabanı (kökün bileşenleri),
-// gerekince kurulur; içerik değişince kaydıyla birlikte düşer.
+// değişiklik zamanı farklıysa yeniden okunur. Okunamazsa nullptr.
+// rootBase: örnek farkının tabanı (kökün bileşenleri), gerekince kurulur;
+// dosya yeniden okununca kaydıyla birlikte düşer.
 namespace {
 struct CachedSource {
     json doc;
-    std::size_t size = 0;
-    std::size_t digest = 0;
+    std::filesystem::file_time_type stamp{};
+    bool stamped = false;
+    uint64_t writes = 0;   // okunduğu andaki g_fileWrites
     std::shared_ptr<const json> rootBase;
 };
 } // namespace
@@ -631,17 +775,21 @@ struct CachedSource {
 static CachedSource* prefabEntry(const std::string& source, bool checkStamp) {
     static std::unordered_map<std::string, CachedSource> cache;
     auto cached = cache.find(source);
+    std::error_code stampEc;
     const bool packed = VirtualFS::mounted();
     if (cached != cache.end() && (packed || !checkStamp)) return &cached->second;
+    const auto stamp = packed ? std::filesystem::file_time_type{}
+                              : std::filesystem::last_write_time(std::filesystem::u8path(source), stampEc);
+    const uint64_t writes = g_fileWrites.load(std::memory_order_relaxed);
+    if (cached != cache.end() && !stampEc && cached->second.stamped && cached->second.stamp == stamp &&
+        cached->second.writes == writes)
+        return &cached->second;
     std::string text;
     if (!VirtualFS::readFile(source, text)) {
         LOG_WARN("Prefab kaynağı bulunamadı: " << source);
         if (cached != cache.end()) cache.erase(cached);
         return nullptr;
     }
-    const std::size_t digest = std::hash<std::string>{}(text);
-    if (cached != cache.end() && cached->second.size == text.size() && cached->second.digest == digest)
-        return &cached->second;
     CachedSource entry;
     try { entry.doc = json::parse(text); }
     catch (const std::exception& ex) {
@@ -649,8 +797,9 @@ static CachedSource* prefabEntry(const std::string& source, bool checkStamp) {
         if (cached != cache.end()) cache.erase(cached);
         return nullptr;
     }
-    entry.size = text.size();
-    entry.digest = digest;
+    entry.stamp = stamp;
+    entry.stamped = !packed && !stampEc;
+    entry.writes = writes;
     return &cache.insert_or_assign(source, std::move(entry)).first->second;
 }
 
@@ -734,7 +883,7 @@ static Entity instantiateSource(Scene& scene, const std::string& source,
             root = entityFromJson(scene, *rootJson);
         } else {
             // Birden çok kök (bütün bir sahne): dosya adında ortak bir kök.
-            std::string stem = std::filesystem::path(source).stem().string();
+            std::string stem = std::filesystem::u8path(source).stem().u8string();
             if (stem.size() > 7 && stem.compare(stem.size() - 7, 7, ".prefab") == 0)
                 stem.resize(stem.size() - 7);
             root = scene.createEntity(stem.empty() ? fallbackName : stem);
@@ -815,7 +964,7 @@ static bool appendSceneTransactional(Scene& scene, const json& input,
 // ══════════════════════════════════════════════════════════════════════════════
 //  DOSYA TABANLI API
 // ══════════════════════════════════════════════════════════════════════════════
-bool SceneSerializer::serialize(Scene& scene, const std::string& path) {
+bool SceneSerializer::writeDocument(Scene& scene, const std::string& path, bool createOnly, FileRevision* revision) {
     json out;
     try {
         out = sceneToJson(scene);
@@ -824,13 +973,25 @@ bool SceneSerializer::serialize(Scene& scene, const std::string& path) {
         LOG_ERROR("Scene serialization failed: " << ex.what());
         return false;
     }
-    if (!writeJsonAtomically(out, path, "scene")) return false;
+    if (!writeJsonAtomically(out, path, "scene", createOnly, revision)) return false;
 
     LOG_INFO("Scene serialized: " << path << " (" << out["entities"].size() << " entities)");
     return true;
 }
 
+bool SceneSerializer::serialize(Scene& scene, const std::string& path) {
+    return writeDocument(scene, path, false, nullptr);
+}
+
+bool SceneSerializer::serializeNew(Scene& scene, const std::string& path) {
+    return writeDocument(scene, path, true, nullptr);
+}
+
 bool SceneSerializer::deserialize(Scene& scene, const std::string& path) {
+    return readDocument(scene, path, nullptr);
+}
+
+bool SceneSerializer::readDocument(Scene& scene, const std::string& path, FileRevision* revision) {
     s_lastError.clear();
     std::string text;
     if (!VirtualFS::readFile(path, text)) {
@@ -847,6 +1008,7 @@ bool SceneSerializer::deserialize(Scene& scene, const std::string& path) {
     }
     if (!appendSceneTransactional(scene, in, "Scene deserialization failed"))
         return false;
+    if (revision) *revision = {text.size(), Digest::sha256(text)};
     LOG_INFO("Scene deserialized: " << path << " ("
              << in["entities"].size() << " entities)");
     return true;
@@ -908,6 +1070,29 @@ static entt::entity addEntityTransactional(Scene& scene, const json& input,
     }
 }
 
+namespace {
+// Seçimde birden çok kök olabilir. Her türde ilk ana kamerayı koru.
+struct PrimaryCameras {
+    bool twoD = false;
+    bool threeD = false;
+
+    void acceptSubtree(entt::registry& reg, entt::entity root) {
+        std::vector<entt::entity> nodes;
+        Hierarchy::collectSubtree(reg, root, nodes);
+        for (const auto e : nodes) {
+            if (auto* cam = reg.try_get<CameraComponent>(e); cam && cam->primary) {
+                cam->primary = !twoD;
+                twoD = true;
+            }
+            if (auto* cam = reg.try_get<Camera3DComponent>(e); cam && cam->primary) {
+                cam->primary = !threeD;
+                threeD = true;
+            }
+        }
+    }
+};
+} // namespace
+
 entt::entity SceneSerializer::duplicateEntity(Scene& scene, entt::entity src) {
     auto& reg = scene.getRegistry();
     if (!reg.valid(src)) return entt::null;
@@ -938,15 +1123,14 @@ entt::entity SceneSerializer::duplicateEntity(Scene& scene, entt::entity src) {
         t->position.x += 24.f;
         t->position.y -= 24.f;
     }
-    // İki primary kamera kaosuna izin verme
-    if (auto* cam = reg.try_get<CameraComponent>(h))
-        cam->primary = false;
+    // Asıl ağacın kameraları sahnede kalıyor.
+    PrimaryCameras{true, true}.acceptSubtree(reg, h);
 
     return h;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  Pano: {"myengine":"clipboard","version":1,"entities":[...]} — her kök
+//  Pano: {"crowengine":"clipboard","version":1,"entities":[...]} — her kök
 //  dünya dönüşümüyle yazılır (bir ebeveynin çocuğuyken de dünyada aynı yer).
 // ════════════════════════════════════════════════════════════════════════════
 std::string SceneSerializer::copyEntities(Scene& scene, const std::vector<entt::entity>& roots) {
@@ -957,13 +1141,21 @@ std::string SceneSerializer::copyEntities(Scene& scene, const std::vector<entt::
             if (!reg.valid(e)) continue;
             json ej = entityToJson(reg, e);
             if (ej.contains("Transform") && Hierarchy::hasParent(reg, e)) {
-                const Hierarchy::World w = Hierarchy::world(reg, e);
-                const glm::vec2 scale = w.scale();
                 auto& t = ej["Transform"];
-                const float z = t.contains("position") && t["position"].size() > 2 ? t["position"][2].get<float>() : 0.f;
-                t["position"] = { w.position.x, w.position.y, z };
-                if (t.contains("rotation") && t["rotation"].size() > 2) t["rotation"][2] = w.rotationDegrees();
-                t["scale"] = { scale.x, scale.y, 1.f };
+                if (Transform3D::uses3D(reg, e)) {
+                    glm::vec3 p, r, s;
+                    Transform3D::decompose(Transform3D::world(reg, e), p, r, s);
+                    t["position"] = { p.x, p.y, p.z };
+                    t["rotation"] = { r.x, r.y, r.z };
+                    t["scale"] = { s.x, s.y, s.z };
+                } else {
+                    const Hierarchy::World w = Hierarchy::world(reg, e);
+                    const glm::vec2 scale = w.scale();
+                    const float z = t.contains("position") && t["position"].size() > 2 ? t["position"][2].get<float>() : 0.f;
+                    t["position"] = { w.position.x, w.position.y, z };
+                    if (t.contains("rotation") && t["rotation"].size() > 2) t["rotation"][2] = w.rotationDegrees();
+                    t["scale"] = { scale.x, scale.y, 1.f };
+                }
             }
             sanitizeNumbers(ej);
             list.push_back(std::move(ej));
@@ -973,7 +1165,7 @@ std::string SceneSerializer::copyEntities(Scene& scene, const std::vector<entt::
         return {};
     }
     if (list.empty()) return {};
-    return json{ { "myengine", "clipboard" }, { "version", 1 }, { "entities", list } }
+    return json{ { "crowengine", "clipboard" }, { "version", 1 }, { "entities", list } }
         .dump(1, ' ', false, json::error_handler_t::replace);
 }
 
@@ -1031,7 +1223,7 @@ bool SceneSerializer::isClipboardText(const std::string& text) {
     if (text.find("\"clipboard\"") == std::string::npos) return false;   // hızlı ön eleme
     try {
         const json j = json::parse(text);
-        return j.is_object() && j.value("myengine", std::string()) == "clipboard" &&
+        return j.is_object() && j.value("crowengine", std::string()) == "clipboard" &&
                j.contains("entities") && j["entities"].is_array();
     } catch (...) {
         return false;
@@ -1043,7 +1235,9 @@ std::vector<entt::entity> SceneSerializer::pasteEntities(Scene& scene, const std
     std::vector<entt::entity> out;
     if (!isClipboardText(text)) return out;
     auto& reg = scene.getRegistry();
-    const bool hasPrimary = scene.getPrimaryCamera() != entt::null;
+    PrimaryCameras cameras;
+    reg.view<CameraComponent>().each([&](const CameraComponent& cam) { cameras.twoD |= cam.primary; });
+    reg.view<Camera3DComponent>().each([&](const Camera3DComponent& cam) { cameras.threeD |= cam.primary; });
     const json doc = json::parse(text);   // döngü geçici nesnenin içini gezmesin
     for (const json& ej : doc["entities"]) {
         if (!ej.is_object()) continue;
@@ -1051,7 +1245,7 @@ std::vector<entt::entity> SceneSerializer::pasteEntities(Scene& scene, const std
         if (h == entt::null) continue;
         if (parent != entt::null && reg.valid(parent)) Hierarchy::setParent(reg, h, parent, /*keepWorld=*/true);
         Hierarchy::makeNameUnique(reg, h);
-        if (auto* cam = reg.try_get<CameraComponent>(h); cam && hasPrimary) cam->primary = false;
+        cameras.acceptSubtree(reg, h);
         out.push_back(h);
     }
     return out;
@@ -1102,7 +1296,7 @@ bool SceneSerializer::saveEntityAsPrefab(Scene& scene, entt::entity e,
     // Kök prefab'ın orijininde durur; örnekler kendi konumlarına yerleşir.
     if (root.contains("Transform")) root["Transform"]["position"] = json::array({ 0.f, 0.f, 0.f });
 
-    std::string name = std::filesystem::path(path).stem().string();
+    std::string name = std::filesystem::u8path(path).stem().u8string();
     if (name.size() > 7 && name.compare(name.size() - 7, 7, ".prefab") == 0) name.resize(name.size() - 7);
     json out;
     out["name"] = name;

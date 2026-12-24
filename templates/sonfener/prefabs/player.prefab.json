@@ -4,7 +4,7 @@
  "entities": [
   {
    "Tag": {
-    "name": "Player"
+    "name": "Oyuncu"
    },
    "Transform": {
     "position": [
@@ -63,7 +63,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Gorsel"
+      "name": "Görsel"
      },
      "Transform": {
       "position": [
@@ -206,7 +206,7 @@
     },
     {
      "Tag": {
-      "name": "Atki"
+      "name": "Atkı"
      },
      "Transform": {
       "position": [
@@ -280,7 +280,7 @@
     },
     {
      "Tag": {
-      "name": "Iz"
+      "name": "İz"
      },
      "Transform": {
       "position": [

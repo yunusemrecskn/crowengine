@@ -4,9 +4,9 @@
 #include "Scene/Autotile.h"
 #include "Assets/AssetManager.h"
 #include "Core/Log.h"
+#include "Core/VirtualFS.h"
 #include "nlohmann/json.hpp"
 #include <filesystem>
-#include <fstream>
 #include <algorithm>
 
 using json = nlohmann::json;
@@ -21,6 +21,7 @@ namespace {
     // Doku yolu projeye (çalışma dizinine) göreli yazılır: sahne başka bir
     // makinede ve dışa aktarılan oyunun paketinde de çözülsün.
     std::string projectRelative(const fs::path& file) {
+        if (VirtualFS::sealed()) return VirtualFS::normalize(file.generic_u8string());
         std::error_code ec;
         const fs::path absolute = fs::weakly_canonical(file, ec);
         const fs::path root = fs::weakly_canonical(fs::current_path(ec), ec);
@@ -40,11 +41,11 @@ namespace {
 
 int TiledImporter::importTMJ(Scene& scene, const std::string& path,
                              std::string* err) {
-    std::ifstream file(fs::u8path(path), std::ios::binary);
-    if (!file) { fail(err, "Dosya açılamadı: " + path); return 0; }
+    std::string contents;
+    if (!VirtualFS::readFile(path, contents)) { fail(err, "Dosya açılamadı: " + path); return 0; }
 
     json map;
-    try { file >> map; }
+    try { map = json::parse(contents); }
     catch (const std::exception& ex) {
         fail(err, std::string("JSON okunamadı: ") + ex.what()); return 0;
     }
@@ -91,9 +92,10 @@ int TiledImporter::importTMJ(Scene& scene, const std::string& path,
                           "JSON (.tsj) olarak kaydedin ya da 'Embed in Map' ile gömün.");
                 return 0;
             }
-            std::ifstream tf(src, std::ios::binary);
-            if (!tf) { fail(err, "Tileset dosyası açılamadı: " + src.u8string()); return 0; }
-            tf >> ts;
+            if (!VirtualFS::readFile(src.generic_u8string(), contents)) {
+                fail(err, "Tileset dosyası açılamadı: " + src.u8string()); return 0;
+            }
+            ts = json::parse(contents);
             tsBaseDir = src.parent_path();     // image bu dosyaya göre görecelidir
         } else {
             ts = tsRef;                        // gömülü tileset

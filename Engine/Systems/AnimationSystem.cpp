@@ -1,3 +1,4 @@
+#include "Scene/RenderChanges.h"
 #include "Systems/AnimationSystem.h"
 #include "Systems/SpriteAnimationSystem.h"
 #include "Scene/Components/Components.h"
@@ -41,12 +42,12 @@ struct FieldTracks {
     std::deque<std::string>   strings;  // list'teki kimlik ve grup adlarının sahibi
 };
 
-ValueType valueTypeOf(FieldType type) {
-    switch (type) {
+ValueType valueTypeOf(const FieldInfo& f) {
+    switch (f.type) {
     case FieldType::Bool:  return VT::Bool;
     case FieldType::Int:   return VT::Int;
     case FieldType::Vec2:  return VT::Vec2;
-    case FieldType::Vec3:
+    case FieldType::Vec3:  return f.animVector ? VT::Vec3 : VT::Color;
     case FieldType::Vec4:  return VT::Color;
     default:               return VT::Float;
     }
@@ -65,6 +66,10 @@ void addCustom(FieldTracks& t, const char* group) {
         t.list.push_back({ "position", "Konum", "Dönüşüm", VT::Vec2 });
         t.list.push_back({ "rotation", "Açı", "Dönüşüm", VT::Float });
         t.list.push_back({ "scale", "Ölçek", "Dönüşüm", VT::Vec2 });
+        // 3D: üç eksen birden (açı derece, X-Y-Z sırasıyla Euler).
+        t.list.push_back({ "position3d", "Konum 3D", "Dönüşüm", VT::Vec3 });
+        t.list.push_back({ "rotation3d", "Açı 3D", "Dönüşüm", VT::Vec3 });
+        t.list.push_back({ "scale3d", "Ölçek 3D", "Dönüşüm", VT::Vec3 });
     } else if (g == "Sprite") {
         t.list.push_back({ "sprite.frame", "Sprite karesi", "Sprite", VT::Int });
     } else if (g == "Arayüz") {
@@ -90,7 +95,7 @@ FieldTracks& fieldTracks() {
             if (!f.animLabel) continue;
             std::string id = info.animPrefix + "." + f.key;
             tracks.byId[id] = { &info, &f };
-            tracks.list.push_back({ keep(tracks, std::move(id)), f.animLabel, group, valueTypeOf(f.type) });
+            tracks.list.push_back({ keep(tracks, std::move(id)), f.animLabel, group, valueTypeOf(f) });
         }
         if (info.animPrefix == "sprite") addCustom(tracks, "Sprite");
     }
@@ -175,6 +180,13 @@ bool getProperty(const entt::registry& reg, entt::entity e, const std::string& i
         else out = { t->scale.x, t->scale.y, 0.f, 0.f };
         return true;
     }
+    if (id == "position3d" || id == "rotation3d" || id == "scale3d") {
+        const auto* t = reg.try_get<TransformComponent>(e);
+        if (!t || reg.all_of<UIRectComponent>(e)) return false;
+        const glm::vec3& v = id == "position3d" ? t->position : id == "rotation3d" ? t->rotation : t->scale;
+        out = glm::vec4(v, 0.f);
+        return true;
+    }
     if (id == "sprite.frame") {
         const auto* a = reg.try_get<SpriteAnimationComponent>(e);
         if (!a || !reg.all_of<SpriteComponent>(e)) return false;
@@ -217,6 +229,7 @@ bool getProperty(const entt::registry& reg, entt::entity e, const std::string& i
 
 bool setProperty(entt::registry& reg, entt::entity e, const std::string& id, const glm::vec4& v) {
     if (!reg.valid(e)) return false;
+    RenderChanges::mark(reg,e);
     const bool on = v.x > 0.5f;
     if (const FieldTrack* track = findFieldTrack(id)) {
         void* component = track->component->find(reg, e);
@@ -228,6 +241,12 @@ bool setProperty(entt::registry& reg, entt::entity e, const std::string& id, con
         if (id == "position") { t->position.x = v.x; t->position.y = v.y; }
         else if (id == "rotation") t->rotation.z = v.x;
         else { t->scale.x = v.x; t->scale.y = v.y; }
+        return true;
+    }
+    if (id == "position3d" || id == "rotation3d" || id == "scale3d") {
+        auto* t = reg.try_get<TransformComponent>(e);
+        if (!t || reg.all_of<UIRectComponent>(e)) return false;
+        (id == "position3d" ? t->position : id == "rotation3d" ? t->rotation : t->scale) = glm::vec3(v);
         return true;
     }
     if (id == "sprite.frame") {

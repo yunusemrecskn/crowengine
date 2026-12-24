@@ -17,6 +17,9 @@ bool readFile(const std::filesystem::path& path, std::string& out);
 // Başarısızsa false; error (verilirse) kısa bir açıklama alır.
 bool writeFileAtomically(const std::filesystem::path& path, const std::string& contents,
                          std::string* error = nullptr);
+// Yalnızca yeni dosyalar için. Hedef son anda oluşturulmuş olsa bile ezilmez.
+bool createFileAtomically(const std::filesystem::path& path, const std::string& contents,
+                          std::string* error = nullptr);
 
 // from'u to'nun yerine tek adımda koyar (varsa üstüne yazar). Windows'ta
 // MoveFileEx(REPLACE_EXISTING), diğerlerinde rename.

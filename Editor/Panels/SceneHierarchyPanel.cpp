@@ -1,19 +1,24 @@
 #include "Editor/Panels/SceneHierarchyPanel.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Utf8.h"
 #include <unordered_map>
 #include "Editor/UI/EditorWidgets.h"
 #include "Editor/UI/EditorTheme.h"
+#include "Editor/UI/EditorAnim.h"
 #include "Editor/Content/EntityTemplates.h"
 #include "Editor/App/Selection.h"
 #include "Editor/UI/ComponentIcons.h"
 #include "Scene/Scene.h"
 #include "Scene/SceneSerializer.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
 #include "Scene/Components/Components.h"
 #include "Renderer/Renderer2D.h"
 #include <imgui.h>
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 #include <vector>
 #include <string>
@@ -35,12 +40,8 @@ void drawHierarchyEmptyState(EditorUI::Icon icon, const char* title,
     const float top = origin.y + std::max(10.f, (avail.y - blockHeight) * 0.42f);
     const ImVec2 center(origin.x + avail.x * 0.5f, top + 25.f);
 
-    ImVec4 halo = pal.accent; halo.w = 0.10f;
-    ImVec4 ring = pal.accent; ring.w = 0.34f;
-    dl->AddCircleFilled(center, 23.f, EditorTheme::U32(halo));
-    dl->AddCircle(center, 23.f, EditorTheme::U32(ring), 0, 1.f);
-    EditorUI::DrawIcon(dl, icon, center, 10.f,
-                       EditorTheme::U32(pal.accent), 1.8f);
+    EditorUI::DrawIcon(dl, icon, center, 12.f,
+                       EditorTheme::U32(EditorTheme::mix(pal.textDim, pal.bg0, 0.25f)), 1.4f);
 
     auto centeredText = [&](const char* text, float y, ImU32 color) {
         if (!text || !text[0]) return;
@@ -79,6 +80,9 @@ struct SceneHierarchyPanel::Frame {
     // "Alt nesne ekle": ebeveyn + şablon
     entt::entity    addChildTo = entt::null;
     EntityTemplates::Kind addKind{};
+    // Birincil seçimin satırı (kayan seçim vurgusu buraya akar).
+    bool            selRow = false;
+    ImVec2          selMin{}, selMax{};
 };
 
 namespace {
@@ -103,9 +107,8 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
 
     bool matches = true;
     if (filtering) {
-        std::string low = tag.name;
-        std::transform(low.begin(), low.end(), low.begin(), ::tolower);
-        matches = low.find(f.needle) != std::string::npos;
+        // UTF-8 ve Türkçe kurallarıyla: "gozler" araması "Gözler"i bulur.
+        matches = Utf8::searchKey(tag.name).find(f.needle) != std::string::npos;
     }
 
     if (matches) {
@@ -137,10 +140,27 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
             const ImU32 iconColor = !instance ? 0u
                 : instance->missing ? IM_COL32(236, 96, 88, 255)
                                     : EditorTheme::U32(palRow.accent2);
+            const bool primary = *f.selected == e;
             const bool clicked = EditorUI::RowSelectable("##row", tag.name.c_str(), isSel, &icon,
-                                                         iconColor, indent);
+                                                         iconColor, indent, /*selectionBg=*/!primary);
             const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
             const float cy = (mn.y + mx.y) * 0.5f;
+            if (primary) {
+                f.selRow = true;
+                f.selMin = mn;
+                f.selMax = mx;
+            }
+            // Girinti çizgileri: her ata düzeyi için ince dikey çizgi; ağacın
+            // dalları satırlar boyunca kesintisiz akar.
+            if (!filtering && depth > 0) {
+                const auto& palGuide = EditorTheme::pal();
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const ImU32 guide = EditorTheme::U32(EditorTheme::mix(palGuide.bg0, palGuide.bg3, 0.85f));
+                for (int d = 0; d < depth; ++d) {
+                    const float gx = std::floor(mn.x + 8.f + static_cast<float>(d) * kIndent + kIndent * 0.5f) + 0.5f;
+                    dl->AddLine(ImVec2(gx, mn.y), ImVec2(gx, mx.y), guide, 1.f);
+                }
+            }
             // Adın bittiği yer (simge + ad); sağdaki rozetler buna binmez.
             const float nameEnd = mn.x + indent + 30.f + ImGui::CalcTextSize(tag.name.c_str()).x;
             const bool duplicateName = m_duplicateNames.count(static_cast<std::uint32_t>(e)) != 0;
@@ -151,8 +171,8 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
                 ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(textX, cy), 3.5f,
                                                             EditorTheme::U32(palDup.accent2));
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                    ImGui::SetTooltip("Aynı ebeveynde bu adda başka nesne var.\n"
-                                      "find(\"%s\") hangisini bulacağını bilemez.", tag.name.c_str());
+                    ImGui::SetTooltip(tr("Aynı ebeveynde bu adda başka nesne var.\n"
+                                      "find(\"%s\") hangisini bulacağını bilemez."), tag.name.c_str());
             }
 
             // Açma/kapama oku (girintinin içinde)
@@ -164,15 +184,15 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
                 const bool overArrow = ImGui::IsMouseHoveringRect(
                     ImVec2(arrowC.x - 7.f, mn.y), ImVec2(arrowC.x + 7.f, mx.y));
                 const ImU32 col = EditorTheme::U32(overArrow ? pal.text : pal.textDim);
-                if (collapsed) {   // sağa bakan ok
-                    dl->AddTriangleFilled(ImVec2(arrowC.x - 2.f, cy - 4.f),
-                                          ImVec2(arrowC.x + 3.f, cy),
-                                          ImVec2(arrowC.x - 2.f, cy + 4.f), col);
-                } else {           // aşağı bakan ok
-                    dl->AddTriangleFilled(ImVec2(arrowC.x - 4.f, cy - 2.f),
-                                          ImVec2(arrowC.x + 4.f, cy - 2.f),
-                                          ImVec2(arrowC.x, cy + 3.f), col);
-                }
+                // Ok açılıp kapanırken döner (sağa → aşağı).
+                const float openT = EditorAnim::smoothstep(
+                    EditorAnim::toggle(ImGui::GetItemID() ^ 0xC4EFu, !collapsed, 18.f));
+                const float ang = openT * 1.5707963f, ca = std::cos(ang), sa = std::sin(ang);
+                auto rot = [&](float dx, float dy) {
+                    return ImVec2(arrowC.x + dx * ca - dy * sa, cy + dx * sa + dy * ca);
+                };
+                dl->AddLine(rot(-1.5f, -3.8f), rot(2.3f, 0.f), col, 1.6f);
+                dl->AddLine(rot(2.3f, 0.f), rot(-1.5f, 3.8f), col, 1.6f);
                 arrowClicked = overArrow && clicked;
                 if (arrowClicked) {
                     if (collapsed) m_collapsed.erase(static_cast<std::uint32_t>(e));
@@ -201,7 +221,7 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
                     m_renamed = true;   // sahne değişti: kare sonunda bildirilir
                 }
                 if (overEye && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                    ImGui::SetTooltip(selfVisible ? "Gizle (yalnız çizim)" : "Göster");
+                    ImGui::SetTooltip(selfVisible ? tr("Gizle (yalnız çizim)") : tr("Göster"));
             }
             if (clicked && !arrowClicked && !eyeClicked) {
                 const ImGuiIO& io = ImGui::GetIO();
@@ -231,12 +251,12 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
 
             // Sağda: prefab bilgisi ya da grup rozetleri.
             if (instance) {
-                EditorUI::RowTrailingText(instance->missing ? "prefab kayıp" : "prefab",
+                EditorUI::RowTrailingText(instance->missing ? tr("prefab kayıp") : "prefab",
                                           nameEnd + (duplicateName ? 24.f : 12.f));
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-                    ImGui::SetTooltip("Prefab örneği: %s%s", instance->source.c_str(),
-                                      instance->missing ? "\nKaynak dosya bulunamadı." :
-                                      "\nİçini düzenlemek için sağ tık > Prefab'ı aç.");
+                    ImGui::SetTooltip(tr("Prefab örneği: %s%s"), instance->source.c_str(),
+                                      instance->missing ? tr("\nKaynak dosya bulunamadı.") :
+                                      tr("\nİçini düzenlemek için sağ tık > Prefab'ı aç."));
             } else if (const auto* gc = reg.try_get<GroupComponent>(e); gc && !gc->groups.empty()) {
                 std::string trailing;
                 for (const std::string& g : gc->groups) {
@@ -283,7 +303,7 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
                         const float y = before ? mn.y : mx.y;
                         dl->AddLine(ImVec2(mn.x + indent, y), ImVec2(mx.x, y), lineCol, 2.f);
                     } else if (valid) {
-                        dl->AddRect(mn, mx, lineCol, 6.f, 0, 2.f);
+                        dl->AddRect(mn, mx, lineCol, EditorTheme::kRadius, 0, 2.f);
                     }
                     if (valid && pl->IsDelivery()) {
                         f.dragged = dragged;
@@ -298,7 +318,7 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
             bool renameFromMenu = false;
             if (ImGui::BeginPopupContextItem()) {
                 *f.selected = e;
-                if (ImGui::BeginMenu("Alt nesne ekle")) {
+                if (ImGui::BeginMenu(tr("Alt nesne ekle"))) {
                     EntityTemplates::Kind kind{};
                     if (EntityTemplates::drawMenu(kind)) {
                         f.addChildTo = e;
@@ -306,24 +326,24 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
                     }
                     ImGui::EndMenu();
                 }
-                if (Hierarchy::hasParent(reg, e) && ImGui::MenuItem("Ebeveynden ayır"))
+                if (Hierarchy::hasParent(reg, e) && ImGui::MenuItem(tr("Ebeveynden ayır")))
                     f.toUnparent = e;
                 if (instance) {
                     ImGui::Separator();
-                    if (ImGui::MenuItem("Prefab'ı aç", nullptr, false, !instance->missing) &&
+                    if (ImGui::MenuItem(tr("Prefab'ı aç"), nullptr, false, !instance->missing) &&
                         onOpenPrefab)
                         onOpenPrefab(instance->source);
-                    if (ImGui::MenuItem("Bağlantıyı kopar"))
+                    if (ImGui::MenuItem(tr("Bağlantıyı kopar")))
                         f.toUnpack = e;
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-                        ImGui::SetTooltip("Örnek sıradan nesnelere döner: içi düzenlenebilir,\n"
-                                          "ama prefab'daki değişiklikler artık gelmez.");
+                        ImGui::SetTooltip(tr("Örnek sıradan nesnelere döner: içi düzenlenebilir,\n"
+                                          "ama prefab'daki değişiklikler artık gelmez."));
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Yeniden adlandır", "F2")) renameFromMenu = true;
-                if (ImGui::MenuItem("Çoğalt", "Ctrl+D")) f.toDuplicate = e;
+                if (ImGui::MenuItem(tr("Yeniden adlandır"), "F2")) renameFromMenu = true;
+                if (ImGui::MenuItem(tr("Çoğalt"), "Ctrl+D")) f.toDuplicate = e;
                 ImGui::Separator();
-                if (ImGui::MenuItem("Sil", "Del")) f.toDelete = e;
+                if (ImGui::MenuItem(tr("Sil"), tr("Del"))) f.toDelete = e;
                 ImGui::EndPopup();
             }
             if (startRename || renameFromMenu) {
@@ -345,25 +365,36 @@ void SceneHierarchyPanel::drawNode(Frame& f, entt::entity e, int depth) {
 // ════════════════════════════════════════════════════════════════════════════
 void SceneHierarchyPanel::draw(Scene* scene, entt::entity& selected, bool* structuralChange,
                                Selection* selection) {
-    ImGui::Begin("Hiyerarşi");
+    auto markChanged = [&] { if (structuralChange) *structuralChange = true; };
+    // Hazır nesne menüsü: başlıktaki + ve boş alana sağ tık aynı listeyi açar.
+    auto drawCreateMenu = [&] {
+        EntityTemplates::Kind kind{};
+        if (EntityTemplates::drawMenu(kind)) {
+            const bool want3D = EntityTemplates::is3DKind(kind) || (view3D && EntityTemplates::isNeutralKind(kind));
+            if (want3D != view3D && !EntityTemplates::isNeutralKind(kind) && onViewNeeded) onViewNeeded(want3D);
+            selected = want3D ? EntityTemplates::createFor(*scene, kind, spawnPosition3D, selected)
+                              : EntityTemplates::createFor(*scene, kind, spawnPosition, selected);
+            markChanged();
+        }
+    };
+
+    // ── Başlık: ara · + ─────────────────────────────────────────────────
+    EditorUI::BeginPanel("Hiyerarşi", nullptr, 0, [&](EditorUI::HeaderActions& a) {
+        if (!scene) return;
+        if (a.menu("##hier_create", EditorUI::Icon::Plus, tr("Nesne ekle"))) {
+            drawCreateMenu();
+            a.endMenu();
+        }
+        a.search("##hier_search", m_filter, sizeof(m_filter), tr("Nesne ara"));
+    });
 
     if (!scene) {
-        drawHierarchyEmptyState(EditorUI::Icon::Monitor, "Sahne hazır değil",
-                                "Bir sahne açıldığında nesneler", "bu panelde görünecek.");
+        drawHierarchyEmptyState(EditorUI::Icon::Monitor, tr("Sahne hazır değil"),
+                                tr("Bir sahne açıldığında nesneler"), tr("bu panelde görünecek."));
         ImGui::End();
         return;
     }
     auto& reg = scene->getRegistry();
-    auto markChanged = [&] { if (structuralChange) *structuralChange = true; };
-
-    // Hazır nesne menüsü: + düğmesi ve boş alana sağ tık aynı listeyi açar.
-    auto drawCreateMenu = [&] {
-        EntityTemplates::Kind kind{};
-        if (EntityTemplates::drawMenu(kind)) {
-            selected = EntityTemplates::createFor(*scene, kind, spawnPosition, selected);
-            markChanged();
-        }
-    };
 
     // ── Aynı adlar (eski sahneler): birkaç karede bir taranır ───────────
     if (runtimeScene) {
@@ -384,37 +415,20 @@ void SceneHierarchyPanel::draw(Scene* scene, entt::entity& selected, bool* struc
         });
     }
 
-    // ── Arama + ekle ────────────────────────────────────────────────────
-    const float availableWidth = ImGui::GetContentRegionAvail().x;
-    const float createWidth = ImGui::GetFrameHeight() + 6.f;
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    ImGui::SetNextItemWidth(std::max(1.f, availableWidth - createWidth - spacing));
-    ImGui::InputTextWithHint("##hierfilter", "Nesne ara...", m_filter, sizeof(m_filter));
-    ImGui::SameLine();
-    const ImVec2 plusPos = ImGui::GetCursorScreenPos();
-    if (EditorUI::ToolButton("##hier_create", EditorUI::Icon::Plus, false, true,
-                             "Nesne ekle", ImVec2(createWidth, ImGui::GetFrameHeight()))) {
-        ImGui::SetNextWindowPos(ImVec2(plusPos.x, plusPos.y + ImGui::GetFrameHeight() + 4.f));
-        ImGui::OpenPopup("##create_entity");
-    }
-    if (ImGui::BeginPopup("##create_entity")) {
-        drawCreateMenu();
-        ImGui::EndPopup();
-    }
-    ImGui::Spacing();
+    ImGui::Dummy(ImVec2(0.f, 2.f));
     if (!m_duplicateNames.empty()) {
         // Uyarı bandı: aynı adlar tek tıkla numaralanır ("Coin", "Coin 2"...).
         const auto& pal = EditorTheme::pal();
         ImGui::PushStyleColor(ImGuiCol_ChildBg, EditorTheme::alpha(pal.accent2, 0.12f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.f);
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, EditorTheme::kRadius);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.f, 8.f));
         ImGui::BeginChild("##dup_names", ImVec2(-FLT_MIN, 0.f),
                           ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
         ImGui::PushTextWrapPos(0.f);
-        ImGui::TextColored(pal.accent2, "%d nesne kardeşiyle aynı adı taşıyor.",
+        ImGui::TextColored(pal.accent2, tr("%d nesne kardeşiyle aynı adı taşıyor."),
                            static_cast<int>(m_duplicateNames.size()));
         ImGui::PopTextWrapPos();
-        if (ImGui::Button("Numaralandır", ImVec2(-FLT_MIN, 0.f))) {
+        if (ImGui::Button(tr("Numaralandır"), ImVec2(-FLT_MIN, 0.f))) {
             if (Hierarchy::makeAllNamesUnique(reg) > 0) markChanged();
             m_duplicateScanFrame = -1000;
         }
@@ -430,8 +444,7 @@ void SceneHierarchyPanel::draw(Scene* scene, entt::entity& selected, bool* struc
     f.selected = &selected;
     f.selection = selection;
     m_order.clear();
-    f.needle = m_filter;
-    std::transform(f.needle.begin(), f.needle.end(), f.needle.begin(), ::tolower);
+    f.needle = Utf8::searchKey(m_filter);
     m_renamed = false;
 
     // Seçili nesnenin ataları açılır: sahnede seçilen çocuk ağaçta görünsün.
@@ -442,17 +455,45 @@ void SceneHierarchyPanel::draw(Scene* scene, entt::entity& selected, bool* struc
     }
     m_lastSelected = selected;
 
+    // Satırlar üst katmanda; birincil seçimin vurgusu alt katmanda, seçim
+    // değişince eski satırdan yenisine kayarak gider.
+    ImDrawList* treeDl = ImGui::GetWindowDrawList();
+    treeDl->ChannelsSplit(2);
+    treeDl->ChannelsSetCurrent(1);
     for (const entt::entity root : Hierarchy::roots(reg)) drawNode(f, root, 0);
+    treeDl->ChannelsSetCurrent(0);
+    {
+        const auto& pal = EditorTheme::pal();
+        const ImGuiID hl = ImGui::GetID("##sel_glide");
+        const float shown = EditorAnim::toggle(hl, f.selRow, 18.f);
+        const ImVec2 origin = ImGui::GetWindowPos();
+        // Pencereye göre konum: kaydırma da vurguyla birlikte akar.
+        const float y = EditorAnim::glide(hl ^ 0x1u, f.selRow ? f.selMin.y - origin.y + ImGui::GetScrollY()
+                                                              : m_selGlideY, 22.f);
+        const float h = EditorAnim::glide(hl ^ 0x2u, f.selRow ? f.selMax.y - f.selMin.y : m_selGlideH, 22.f);
+        if (f.selRow) { m_selGlideY = f.selMin.y - origin.y + ImGui::GetScrollY(); m_selGlideH = f.selMax.y - f.selMin.y; }
+        if (shown > 0.01f && h > 1.f) {
+            const float top = origin.y - ImGui::GetScrollY() + y;
+            const float x0 = ImGui::GetWindowContentRegionMin().x + origin.x;
+            const float x1 = ImGui::GetWindowContentRegionMax().x + origin.x;
+            // Nötr yıkama + solda huzme; ikisi birlikte seçime kayar.
+            treeDl->AddRectFilled(ImVec2(x0, top), ImVec2(x1, top + h),
+                                  EditorTheme::U32(EditorTheme::alpha(pal.text, (pal.light ? 0.10f : 0.08f) * shown)), 2.f);
+            treeDl->AddRectFilled(ImVec2(x0, top), ImVec2(x0 + EditorTheme::kBeam, top + h),
+                                  EditorTheme::U32(EditorTheme::alpha(pal.light ? pal.accentLo : pal.accent, shown)));
+        }
+    }
+    treeDl->ChannelsMerge();
     m_prevOrder.swap(m_order);
     if (m_renamed) markChanged();
 
     if (f.shown == 0) {
         if (f.needle.empty())
-            drawHierarchyEmptyState(EditorUI::Icon::Box, "Sahne boş",
-                                    "+ düğmesiyle ya da sahnede", "sağ tıklayarak nesne ekle.");
+            drawHierarchyEmptyState(EditorUI::Icon::Box, tr("Sahne boş"),
+                                    tr("Başlıktaki + ile ya da sahnede"), tr("sağ tıklayarak nesne ekle."));
         else
-            drawHierarchyEmptyState(EditorUI::Icon::Crosshair, "Sonuç bulunamadı",
-                                    "Arama metnini değiştirin", "veya temizleyin.");
+            drawHierarchyEmptyState(EditorUI::Icon::Crosshair, tr("Sonuç bulunamadı"),
+                                    tr("Arama metnini değiştirin"), tr("veya temizleyin."));
     } else {
         // Listenin altındaki boş alan: buraya bırakılan nesne köke taşınır.
         const float rest = std::max(ImGui::GetContentRegionAvail().y, 24.f);
@@ -492,8 +533,9 @@ void SceneHierarchyPanel::draw(Scene* scene, entt::entity& selected, bool* struc
         markChanged();
     }
     if (f.addChildTo != entt::null && reg.valid(f.addChildTo)) {
-        const glm::vec2 at = Hierarchy::world(reg, f.addChildTo).position;
-        const entt::entity child = EntityTemplates::create(*scene, f.addKind, at);
+        const entt::entity child = EntityTemplates::is3DKind(f.addKind) || Transform3D::uses3D(reg, f.addChildTo)
+            ? EntityTemplates::create(*scene, f.addKind, Transform3D::worldPosition(reg, f.addChildTo))
+            : EntityTemplates::create(*scene, f.addKind, Hierarchy::world(reg, f.addChildTo).position);
         Hierarchy::setParent(reg, child, f.addChildTo, /*keepWorld=*/true);
         Hierarchy::makeNameUnique(reg, child);
         m_collapsed.erase(static_cast<std::uint32_t>(f.addChildTo));

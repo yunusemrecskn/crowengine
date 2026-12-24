@@ -1,5 +1,6 @@
 #include "Systems/AnimationTree.h"
 #include "Systems/AnimationSystem.h"
+#include "Systems/Animation3D.h"
 #include "Scene/Scene.h"
 #include "Scene/Components/Components.h"
 #include <algorithm>
@@ -61,43 +62,89 @@ const AnimationClip* clipOf(const AnimationPlayerComponent* ap, const std::strin
     return i >= 0 ? &ap->animations[static_cast<size_t>(i)] : nullptr;
 }
 
+// Ağacın sürdüğü oynatıcılar: AnimationPlayer, sprite klipleri ve 3D model
+// animasyonu (Animator3D; durumların animasyon adları modelin klipleridir).
+struct Players {
+    entt::registry* reg = nullptr;
+    entt::entity e = entt::null;
+    AnimationPlayerComponent* ap = nullptr;
+    SpriteAnimationComponent* sprite = nullptr;
+    Animator3DComponent* a3 = nullptr;
+    std::shared_ptr<const ModelData> model;   // a3'ün modeli
+};
+
+const ModelAnimation* clip3D(const Players& pl, const std::string& name) {
+    if (!pl.a3 || !pl.model || name.empty()) return nullptr;
+    const int i = pl.model->findAnimation(name);
+    return i >= 0 ? &pl.model->animations[static_cast<size_t>(i)] : nullptr;
+}
+
+// Karışabilen (ağırlıkla üst üste binebilen) animasyon: AnimationPlayer ya da 3D.
+bool blendable(const Players& pl, const std::string& name) { return clipOf(pl.ap, name) || clip3D(pl, name); }
+
 // Animasyonun bir turu (saniye). Bilinmiyorsa 0: "bitince" hemen sağlanır.
-float lengthOf(const AnimationPlayerComponent* ap, const SpriteAnimationComponent* sprite, const std::string& name) {
-    if (const AnimationClip* clip = clipOf(ap, name)) return clip->length;
-    if (sprite)
-        if (const SpriteClip* clip = sprite->findClip(name); clip && clip->fps > 0.f)
+float lengthOf(const Players& pl, const std::string& name) {
+    if (const AnimationClip* clip = clipOf(pl.ap, name)) return clip->length;
+    if (const ModelAnimation* clip = clip3D(pl, name)) return clip->duration;
+    if (pl.sprite)
+        if (const SpriteClip* clip = pl.sprite->findClip(name); clip && clip->fps > 0.f)
             return static_cast<float>(clip->frames.size()) / clip->fps;
     return 0.f;
 }
 
-// phase >= 0: AnimationPlayer'da animasyonun aynı oranındaki yerden başlar (karışım).
-void playAnim(AnimationPlayerComponent* ap, SpriteAnimationComponent* sprite, const std::string& name,
-              float phase = -1.f) {
+// Oynatıcının o anki oranı (0..1; bilinmiyorsa -1).
+float phaseOf(const Players& pl, const std::string& name) {
+    if (const AnimationClip* clip = clipOf(pl.ap, name)) return pl.ap->time / std::max(clip->length, 1e-4f);
+    if (const ModelAnimation* clip = clip3D(pl, name)) return pl.a3->time / std::max(clip->duration, 1e-4f);
+    return -1.f;
+}
+
+// phase >= 0: animasyonun aynı oranındaki yerden başlar (karışımın asıl
+// noktası değişince). fade: 3D modelde önceki klipten geçiş süresi.
+void playAnim(Players& pl, const std::string& name, float phase = -1.f, float fade = 0.f) {
     if (name.empty()) return;
-    if (const AnimationClip* clip = clipOf(ap, name)) {
-        Animation::play(*ap, name, /*restart=*/true);
+    if (const AnimationClip* clip = clipOf(pl.ap, name)) {
+        Animation::play(*pl.ap, name, /*restart=*/true);
         if (phase >= 0.f) {
-            ap->time = std::clamp(phase, 0.f, 1.f) * clip->length;
-            ap->fresh = false;
+            pl.ap->time = std::clamp(phase, 0.f, 1.f) * clip->length;
+            pl.ap->fresh = false;
         }
         return;
     }
-    if (sprite) sprite->play(name, /*restart=*/true);
+    if (const ModelAnimation* clip = clip3D(pl, name)) {
+        if (phase >= 0.f) {
+            Animation3D::play(*pl.reg, pl.e, name, 0.f, /*restart=*/false);
+            if (pl.a3->current == name) pl.a3->time = std::clamp(phase, 0.f, 1.f) * clip->duration;
+            else pl.a3->nextPhase = phase;
+        } else {
+            Animation3D::play(*pl.reg, pl.e, name, std::max(fade, 0.f), /*restart=*/true);
+        }
+        return;
+    }
+    if (pl.sprite) pl.sprite->play(name, /*restart=*/true);
 }
 
-void enter(AnimationTreeComponent& tree, int state, float fade, AnimationPlayerComponent* ap,
-           SpriteAnimationComponent* sprite) {
+// 1D karışımın üstteki noktası (3D: animatör kendi karıştırır).
+void setMix3D(Players& pl, const Pick& p) {
+    if (!pl.a3) return;
+    const bool on = !p.secondary.empty() && p.weight > 0.f && clip3D(pl, p.secondary);
+    pl.a3->mixClip = on ? p.secondary : std::string();
+    pl.a3->mixWeight = on ? p.weight : 0.f;
+}
+
+void enter(AnimationTreeComponent& tree, int state, float fade, Players& pl) {
     tree.previous = tree.current;
     tree.fadingFrom = tree.playing;
-    tree.fadingFromTime = ap ? ap->time : 0.f;
+    tree.fadingFromTime = pl.ap ? pl.ap->time : 0.f;
     tree.current = state;
     tree.stateTime = 0.f;
     tree.fadeTime = 0.f;
-    tree.fadeLength = fade > 0.f && clipOf(ap, tree.fadingFrom) ? fade : 0.f;
+    tree.fadeLength = fade > 0.f && clipOf(pl.ap, tree.fadingFrom) ? fade : 0.f;
     const AnimState& s = tree.states[static_cast<size_t>(state)];
-    const Pick p = pick(tree, s, clipOf(ap, s.animation) || (!s.points.empty() && clipOf(ap, s.points.front().animation)));
+    const Pick p = pick(tree, s, blendable(pl, s.animation) || (!s.points.empty() && blendable(pl, s.points.front().animation)));
     tree.playing = p.primary;
-    playAnim(ap, sprite, p.primary);
+    playAnim(pl, p.primary, -1.f, fade);
+    setMix3D(pl, p);
 }
 
 // Uygulanmış değerlerin üstüne başka bir animasyonun anındaki değerleri karıştırır.
@@ -181,18 +228,25 @@ void update(Scene& scene, float dt) {
         AnimationTreeComponent& tree = view.get<AnimationTreeComponent>(e);
         if (!tree.active || tree.states.empty()) continue;
         ensureValues(tree);
-        auto* ap = reg.try_get<AnimationPlayerComponent>(e);
-        auto* sprite = reg.try_get<SpriteAnimationComponent>(e);
+        Players pl;
+        pl.reg = &reg;
+        pl.e = e;
+        pl.ap = reg.try_get<AnimationPlayerComponent>(e);
+        pl.sprite = reg.try_get<SpriteAnimationComponent>(e);
+        pl.a3 = reg.try_get<Animator3DComponent>(e);
+        if (pl.a3) pl.model = Animation3D::modelOf(reg, e);
+        AnimationPlayerComponent* ap = pl.ap;
+        SpriteAnimationComponent* sprite = pl.sprite;
         const std::string before = currentState(tree);
 
         if (!tree.started || tree.current < 0 || tree.current >= static_cast<int>(tree.states.size())) {
             tree.started = true;
             const int s = tree.findState(tree.start);
-            enter(tree, s >= 0 ? s : 0, 0.f, ap, sprite);
+            enter(tree, s >= 0 ? s : 0, 0.f, pl);
         } else {
             const AnimState& state = tree.states[static_cast<size_t>(tree.current)];
             tree.stateTime += dt * state.speed;
-            const float length = lengthOf(ap, sprite, tree.playing);
+            const float length = lengthOf(pl, tree.playing);
             const bool ended = tree.stateTime >= length;
             for (const AnimTransition& tr : tree.transitions) {
                 if (tr.to < 0 || tr.to >= static_cast<int>(tree.states.size())) continue;
@@ -205,7 +259,7 @@ void update(Scene& scene, float dt) {
                     if (const int i = tree.findParam(c.param);
                         i >= 0 && tree.params[static_cast<size_t>(i)].type == AnimParamType::Trigger)
                         tree.values[static_cast<size_t>(i)] = 0.f;
-                enter(tree, tr.to, tr.fade, ap, sprite);
+                enter(tree, tr.to, tr.fade, pl);
                 break;
             }
         }
@@ -213,18 +267,18 @@ void update(Scene& scene, float dt) {
         // 1D karışım: parametre değişince asıl nokta değişebilir (aynı orandan sürer).
         const AnimState& state = tree.states[static_cast<size_t>(tree.current)];
         if (!state.blendParam.empty() && !state.points.empty()) {
-            const bool blendable = clipOf(ap, state.points.front().animation) != nullptr;
-            const Pick p = pick(tree, state, blendable);
+            const Pick p = pick(tree, state, blendable(pl, state.points.front().animation));
             if (p.primary != tree.playing) {
-                const AnimationClip* old = clipOf(ap, tree.playing);
-                const float phase = old && ap ? ap->time / std::max(old->length, 1e-4f) : -1.f;
+                const float phase = phaseOf(pl, tree.playing);
                 tree.playing = p.primary;
-                playAnim(ap, sprite, p.primary, phase);
+                playAnim(pl, p.primary, phase);
             }
+            setMix3D(pl, p);
         }
-        // Durumun hızı: AnimationPlayer'ın hızı ve sprite kliplerinin çarpanı.
+        // Durumun hızı: oynatıcıların hızı ve sprite kliplerinin çarpanı.
         if (ap) ap->speed = state.speed;
         if (sprite) sprite->speedScale = state.speed;
+        if (pl.a3 && pl.model) pl.a3->speed = state.speed;
 
         // Kullanılmayan tetikler bu karede kapanır (sonraki duruma taşınmaz).
         for (size_t i = 0; i < tree.params.size(); ++i)

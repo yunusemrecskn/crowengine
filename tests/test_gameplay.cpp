@@ -40,6 +40,10 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include <thread>
+#include <atomic>
+#include <stdexcept>
+#include "Core/BackgroundTasks.h"
 
 
 static bool nearly(float a, float b, float eps = 0.001f) {
@@ -825,6 +829,26 @@ int main() {
         for (const auto& c : around) if (c.y == 1 && c.x > 0 && c.x < 6) avoided = false;
         CHECK(!around.empty() && avoided, "pahali hucrelerden kacinir");
 
+        // Arama tamponu yeniden kullanılır: aynı sorgu aynı yolu verir; büyük ve
+        // küçük ızgara arasında gidip gelmek eski aramanın izini taşımaz.
+        Grid big({ 0.f, 0.f }, 10.f, 64, 64);
+        for (int y = 0; y < 63; ++y) big.setWalkable({ 32, y }, false);
+        const auto bigPath = big.findCellPath({ 0, 0 }, { 63, 0 });
+        CHECK(!bigPath.empty() && g.findCellPath({ 0, 0 }, { 9, 0 }) == cells &&
+              big.findCellPath({ 0, 0 }, { 63, 0 }) == bigPath && g.findCellPath({ 0, 0 }, { 9, 0 }) == cells,
+              "A* tamponu aramalar arasinda yeniden kullanilir, sonuc degismez");
+        // Ayrı iş parçacıklarında aynı anda arama (ajanların paralel yolu): sonuçlar seriyle aynı.
+        {
+            std::vector<std::vector<glm::ivec2>> parallel(8);
+            std::vector<std::thread> threads;
+            for (int t = 0; t < 8; ++t)
+                threads.emplace_back([&, t] { parallel[static_cast<size_t>(t)] = big.findCellPath({ 0, t }, { 63, 63 - t }); });
+            for (std::thread& th : threads) th.join();
+            bool same = true;
+            for (int t = 0; t < 8; ++t) same &= parallel[static_cast<size_t>(t)] == big.findCellPath({ 0, t }, { 63, 63 - t });
+            CHECK(same, "es zamanli A* aramalari seri aramayla ayni yolu verir");
+        }
+
         const auto toWall = g.findPath({ 5.f, 5.f }, { 55.f, 45.f });   // hedef duvarın içinde
         CHECK(!toWall.empty() && g.walkable(g.cellAt(toWall.back())),
               "hedef engelin icindeyse en yakin gecilebilir yere gider");
@@ -886,7 +910,7 @@ int main() {
     printf("\n[13] Kayit / yukleme\n");
     {
         namespace fs = std::filesystem;
-        const fs::path dir = fs::temp_directory_path() / "myengine_saves_test";
+        const fs::path dir = fs::temp_directory_path() / "crowengine_saves_test";
         fs::remove_all(dir);
         GameData::setSaveDirectory(dir);
         GameData::clear();
@@ -1275,7 +1299,12 @@ int main() {
                 "light.radius", "light.enabled", "polygon.color", "line.color", "line.width",
                 "ui.position", "ui.size", "ui.visible", "ui.color", "ui.value", "audio.volume",
                 "camera.zoom", "camera.followOffset",   // C0-5: kamera kayması eklendi
-                "path.progress" };                       // C1.10c: yol takipçisi
+                "path.progress",                         // C1.10c: yol takipçisi
+                // 3D: dönüşüm izleri ve 3D bileşen alanları
+                "position3d", "rotation3d", "scale3d", "mesh.color", "mesh.metallic", "mesh.roughness",
+                "mesh.emissive", "mesh.emissiveStrength", "mesh.uvOffset", "camera3d.fov", "camera3d.orthoSize",
+                "camera3d.followOffset", "light3d.color", "light3d.intensity", "light3d.range",
+                "light3d.spotAngle", "light3d.enabled" };
             bool all = ids.size() == expected.size();
             for (const std::string& id : expected)
                 all = all && std::find(ids.begin(), ids.end(), id) != ids.end();
@@ -1561,6 +1590,109 @@ int main() {
         const glm::vec2 w = probe.mouseWorldPosition();
         CHECK(nearly(w.x, 300.f, 0.5f) && nearly(w.y, 200.f, 0.5f),
               "mouseWorldPosition kamera konumu ve yakinligini hesaba katar");
+
+        // Görüş: x -100..300, y -100..200 (kamera 100,50; yakınlık 2; 800×600).
+        const glm::vec2 center = probe.worldToScreen({ 100.f, 50.f });
+        const glm::vec2 corner = probe.worldToScreen({ 300.f, 200.f });
+        CHECK(nearly(center.x, 0.5f, 1e-3f) && nearly(center.y, 0.5f, 1e-3f) &&
+              nearly(corner.x, 1.f, 1e-3f) && nearly(corner.y, 1.f, 1e-3f),
+              "worldToScreen: kameranin merkezi 0.5, gorusun kosesi 1 (sol alt koken)");
+        auto at = [&](const char* name, glm::vec2 p) {
+            Entity e = scene.createEntity(name);
+            e.getComponent<TransformComponent>().position = { p.x, p.y, 0.f };
+            return e;
+        };
+        Entity inside = at("Icerde", { 250.f, 150.f });
+        Entity outside = at("Disarida", { 500.f, 50.f });
+        Entity edge = at("Kenarda", { 320.f, 50.f });
+        edge.addComponent<SpriteComponent>().size = { 60.f, 60.f };
+        CHECK(probe.isOnScreen(inside) && !probe.isOnScreen(outside) && probe.isOnScreen(outside, 250.f) &&
+                  probe.isOnScreen(edge),
+              "isOnScreen: gorus alani, pay ve sprite boyutu (merkezi disarida kalan kenar sprite'i gorunur)");
+    }
+    {
+        // Arka plan işi: iş başka iş parçacığında, sonuç ana iş parçacığında (pump).
+        const std::thread::id mainThread = std::this_thread::get_id();
+        struct Probe : Script {};
+        Probe probe;
+        std::atomic<bool> workOnOtherThread{ false };
+        int result = 0;
+        bool doneOnMain = false;
+        probe.runInBackground(
+            [&workOnOtherThread, mainThread] {
+                workOnOtherThread = std::this_thread::get_id() != mainThread;
+                return 6 * 7;
+            },
+            [&](int v) {
+                result = v;
+                doneOnMain = std::this_thread::get_id() == mainThread;
+            });
+        const bool idle = BackgroundTasks::waitIdle(5.0);
+        CHECK(idle && result == 0 && workOnOtherThread, "runInBackground: is ayri is parcaciginda, sonuc pump'tan once gelmez");
+        BackgroundTasks::pump();
+        CHECK(result == 42 && doneOnMain && BackgroundTasks::pending() == 0,
+              "runInBackground: sonuc bir sonraki pump'ta ana is parcaciginda");
+
+        bool lateCalled = false;
+        {
+            auto gone = std::make_unique<Probe>();
+            gone->runInBackground([] { return 1; }, [&](int) { lateCalled = true; });
+        }   // script silindi
+        bool thrownDone = false;
+        BackgroundTasks::run([] { throw std::runtime_error("deneme"); }, [&] { thrownDone = true; });
+        BackgroundTasks::waitIdle(5.0);
+        BackgroundTasks::pump();
+        CHECK(!lateCalled && !thrownDone, "silinen script'in ve istisna atan isin geri cagrisi calismaz");
+        int voidDone = 0;
+        struct EnqueueWhenReleased {
+            bool& rejected;
+            explicit EnqueueWhenReleased(bool& flag) : rejected(flag) {}
+            ~EnqueueWhenReleased() { rejected = BackgroundTasks::run([] {}) == 0; }
+        };
+        bool rejected = false;
+        BackgroundTasks::run([] {}, [last = std::make_shared<EnqueueWhenReleased>(rejected)] { (void)last; });
+        probe.runInBackground([] {}, [&] { ++voidDone; });
+        BackgroundTasks::waitIdle(5.0);
+        BackgroundTasks::shutdown();   // kapanış: bekleyen geri çağrılar atılır, havuz sonra yeniden kurulur
+        CHECK(rejected && BackgroundTasks::pending() == 0, "geri çağrı yıkıcısı kapanışı kilitlemeden yeni iş isteyebilir");
+        BackgroundTasks::pump();
+        probe.runInBackground([] {}, [&] { voidDone += 10; });
+        BackgroundTasks::waitIdle(5.0);
+        BackgroundTasks::pump();
+        CHECK(voidDone == 10, "shutdown bekleyen geri cagrilari atar, havuz yeniden kurulur");
+    }
+
+    {
+        // Çok ajan aynı karede yol ister (≥ 4: yollar iş havuzunda paralel aranır):
+        // hepsi duvarın etrafından kendi hedefine varır.
+        Scene scene("Suru");
+        Entity wall = scene.createEntity("Duvar");
+        wall.addComponent<RigidBodyComponent>().type = RigidBodyComponent::BodyType::Static;
+        wall.addComponent<BoxColliderComponent>().size = { 40.f, 260.f };
+        std::vector<Entity> agents;
+        for (int i = 0; i < 8; ++i) {
+            Entity a = scene.createEntity("Ajan" + std::to_string(i));
+            a.getComponent<TransformComponent>().position = { -160.f, -105.f + 30.f * static_cast<float>(i), 0.f };
+            auto& rb = a.addComponent<RigidBodyComponent>();
+            rb.type = RigidBodyComponent::BodyType::Kinematic;
+            rb.fixedRotation = true;
+            a.addComponent<CircleColliderComponent>().radius = 6.f;
+            a.addComponent<CharacterBodyComponent>().gravityScale = 0.f;
+            auto& agent = a.addComponent<NavigationAgentComponent>();
+            agent.speed = 400.f;
+            agent.avoidance = false;
+            agent.navigateTo({ 160.f, -105.f + 30.f * static_cast<float>(7 - i) });
+            agents.push_back(a);
+        }
+        scene.enablePhysics({ 0.f, 0.f });
+        for (int f = 0; f < 300; ++f) scene.onUpdate(1.f / 60.f);
+        int arrived = 0;
+        for (int i = 0; i < 8; ++i) {
+            const auto& p = agents[static_cast<size_t>(i)].getComponent<TransformComponent>().position;
+            if (glm::distance(glm::vec2(p.x, p.y), glm::vec2(160.f, -105.f + 30.f * static_cast<float>(7 - i))) < 10.f)
+                ++arrived;
+        }
+        CHECK(arrived == 8, "8 ajan ayni karede yol ister (paralel arama), hepsi hedefine varir");
     }
 
     printf("\n[A1] Fizik <-> Transform esitlemesi\n");

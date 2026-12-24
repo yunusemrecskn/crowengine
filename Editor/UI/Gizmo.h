@@ -45,6 +45,7 @@ public:
               float zoom) const;
 
     bool isDragging()   const { return m_active != Part::None; }
+    void cancel() { m_active = m_hot = Part::None; m_finished = false; }
     bool finishedDrag() const { return m_finished; }   // bu frame bırakıldı → history push
 
 private:

@@ -1,0 +1,8 @@
+{
+  "name": "Fener Mahzeni (2.5D örnek)",
+  "description": "İzometrik 2.5D örnek: 3D taş mahzende kameraya dönen piksel sprite'lar ve eğik ortografik kamera. Yanan meşaleler kayıt noktası olur; kıvılcımları topla, böceklerden kaç. Gölgeler ışığa giremez.",
+  "icon": "scene",
+  "order": 4,
+  "sample": true,
+  "kind": "2.5D"
+}

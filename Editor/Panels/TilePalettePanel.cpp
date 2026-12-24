@@ -1,6 +1,8 @@
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/Panels/TilePalettePanel.h"
 #include "Editor/UI/EditorWidgets.h"
+#include "Editor/UI/EditorAnim.h"
 #include "Editor/UI/EditorTheme.h"
 #include "RHI/GraphicsDevice.h"
 #include "Scene/Scene.h"
@@ -80,14 +82,14 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
     const int maxGid = std::max(1, map.tilesetColumns) * std::max(1, map.tilesetRows);
     if (gid <= 0 || gid > maxGid) return;
     char title[64];
-    std::snprintf(title, sizeof(title), "Karo ayarları (karo %d)", gid);
+    std::snprintf(title, sizeof(title), tr("Karo ayarları (karo %d)"), gid);
     if (!EditorUI::ComponentHeader("tile_settings", EditorUI::Icon::Box, title)) return;
 
     Autotile::TileInfo& info = m_tileset.tiles[gid];   // varsayılansa kayıtta atılır
     const auto& pal = EditorTheme::pal();
     if (EditorUI::BeginProperties("##tileprops")) {
-        EditorUI::Property("Çarpışma", "Haritada \"Çarpıştırıcı üret\" açıksa bu karonun şekli.\n"
-                                       "Tek yönlü platform yalnız üstten basılır; alttan zıplanıp geçilir.");
+        EditorUI::Property(tr("Çarpışma"), tr("Haritada \"Çarpıştırıcı üret\" açıksa bu karonun şekli.\n"
+                                       "Tek yönlü platform yalnız üstten basılır; alttan zıplanıp geçilir."));
         const float glyph = ImGui::GetFrameHeight();
         const ImVec2 at = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddRectFilled(at, ImVec2(at.x + glyph, at.y + glyph), EditorTheme::U32(pal.well), 3.f);
@@ -96,11 +98,11 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
         ImGui::Dummy(ImVec2(glyph, glyph));
         ImGui::SameLine(0.f, 6.f);
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (EditorUI::BeginCombo("##shape", kShapeLabels[static_cast<int>(info.shape)])) {
+        if (EditorUI::BeginCombo("##shape", tr(kShapeLabels[static_cast<int>(info.shape)]))) {
             for (int i = 0; i < static_cast<int>(TileShape::COUNT); ++i) {
                 const ImVec2 p = ImGui::GetCursorScreenPos();
                 const float h = ImGui::GetTextLineHeight();
-                if (ImGui::Selectable((std::string("      ") + kShapeLabels[i]).c_str(), i == static_cast<int>(info.shape))) {
+                if (ImGui::Selectable((std::string("      ") + tr(kShapeLabels[i])).c_str(), i == static_cast<int>(info.shape))) {
                     info.shape = static_cast<TileShape>(i);
                     saveTileSettings(map);
                 }
@@ -110,8 +112,8 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
             ImGui::EndCombo();
         }
 
-        EditorUI::Property("Gölge düşürür", "Haritada \"Gölge düşürür\" açıksa bu karo ışığı keser.\n"
-                                            "Çimen, süs ve arka plan karolarında kapatın.");
+        EditorUI::Property(tr("Gölge düşürür"), tr("Haritada \"Gölge düşürür\" açıksa bu karo ışığı keser.\n"
+                                            "Çimen, süs ve arka plan karolarında kapatın."));
         if (ImGui::Checkbox("##shadow", &info.shadow)) saveTileSettings(map);
 
         // Animasyon: karo ve sağındaki karolar sırayla (karo setinde yan yana).
@@ -120,8 +122,8 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
                 if (info.frames[i] != gid + static_cast<int>(i)) return false;
             return true;
         }();
-        EditorUI::Property("Animasyon karesi", "Karo ve karo setinde sağındaki karolar sırayla oynar.\n"
-                                               "1 = durağan. Haritada yalnız bu karo konunca oynar.");
+        EditorUI::Property(tr("Animasyon karesi"), tr("Karo ve karo setinde sağındaki karolar sırayla oynar.\n"
+                                               "1 = durağan. Haritada yalnız bu karo konunca oynar."));
         int count = std::max(1, static_cast<int>(info.frames.size()));
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::InputInt("##frames", &count)) {
@@ -134,12 +136,12 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
         if (!sequential && info.animated()) {
             std::string order;
             for (size_t i = 0; i < info.frames.size() && i < 8; ++i) order += (i ? ", " : "") + std::to_string(info.frames[i]);
-            ImGui::TextDisabled("Özel sıra: %s%s", order.c_str(), info.frames.size() > 8 ? "…" : "");
+            ImGui::TextDisabled(tr("Özel sıra: %s%s"), order.c_str(), info.frames.size() > 8 ? "…" : "");
         }
         if (info.animated()) {
-            EditorUI::Property("Hız", "Saniyedeki kare sayısı.");
+            EditorUI::Property(tr("Hız"), tr("Saniyedeki kare sayısı."));
             ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::DragFloat("##fps", &info.fps, 0.1f, 0.5f, 60.f, "%.1f kare/sn");
+            ImGui::DragFloat("##fps", &info.fps, 0.1f, 0.5f, 60.f, tr("%.1f kare/sn"));
             if (ImGui::IsItemDeactivatedAfterEdit()) {
                 info.fps = std::clamp(info.fps, 0.5f, 60.f);
                 saveTileSettings(map);
@@ -159,7 +161,7 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
             m_propRows.push_back(row);
         }
     }
-    ImGui::TextDisabled("Özellikler (?)");
+    ImGui::TextDisabled(tr("Özellikler (?)"));
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         ImGui::SetTooltip("Script'ler okur:\n  Autotile::tileProperty(harita, sütun, satır, \"ad\")\n"
                           "  Autotile::tileNumber(harita, sütun, satır, \"hasar\")");
@@ -174,7 +176,7 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
         commit |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SameLine(0.f, 4.f);
         ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - x - 4.f);
-        ImGui::InputTextWithHint("##v", "değer", m_propRows[i].value, sizeof(m_propRows[i].value));
+        ImGui::InputTextWithHint("##v", tr("değer"), m_propRows[i].value, sizeof(m_propRows[i].value));
         commit |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SameLine(0.f, 4.f);
         if (ImGui::Button("×", ImVec2(x, 0.f))) removeRow = i;
@@ -184,7 +186,7 @@ void TilePalettePanel::drawTileSettings(TilemapComponent& map) {
         m_propRows.erase(m_propRows.begin() + removeRow);
         commit = true;
     }
-    if (ImGui::Button("+ Özellik")) m_propRows.push_back(PropRow{});
+    if (ImGui::Button(tr("+ Özellik"))) m_propRows.push_back(PropRow{});
     if (commit) {
         info.props.clear();
         for (const PropRow& row : m_propRows)
@@ -222,11 +224,11 @@ bool TilePalettePanel::saveTileset(TilemapComponent& map) {
 bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
     syncTileset(map);
     bool changed = false;
-    if (!EditorUI::ComponentHeader("tile_terrain", EditorUI::Icon::Grid, "Terrain (otomatik karo)")) return false;
+    if (!EditorUI::ComponentHeader("tile_terrain", EditorUI::Icon::Grid, tr("Terrain (otomatik karo)"))) return false;
 
     // Fırça seçimi: karo ya da terrain'lerden biri.
     bool tileBrush = terrain.empty();
-    if (EditorUI::ToggleChip("Karo fırçası", &tileBrush, ImGui::CalcTextSize("Karo fırçası").x + 24.f) && tileBrush) {
+    if (EditorUI::ToggleChip(tr("Karo fırçası"), &tileBrush, ImGui::CalcTextSize(tr("Karo fırçası")).x + 24.f) && tileBrush) {
         terrain.clear();
         m_editTerrain = false;
     }
@@ -240,23 +242,24 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
         }
     }
     ImGui::SameLine(0.f, 4.f);
-    if (ImGui::Button("+ Terrain")) ImGui::OpenPopup("##new_terrain");
+    if (ImGui::Button(tr("+ Terrain"))) ImGui::OpenPopup("##new_terrain");
     if (ImGui::BeginPopup("##new_terrain")) {
         ImGui::SetNextItemWidth(200.f);
-        ImGui::InputText("Ad", m_newName, sizeof(m_newName));
+        ImGui::InputText(tr("Ad"), m_newName, sizeof(m_newName));
         static const char* kModes[] = { "Kenar 16 (4 komşu)", "Blob 47 (köşeler dahil)" };
         ImGui::SetNextItemWidth(200.f);
-        ImGui::Combo("Kural", &m_newMode, kModes, 2);
+        const char* modes[] = { tr(kModes[0]), tr(kModes[1]) };
+        ImGui::Combo(tr("Kural"), &m_newMode, modes, 2);
         if (m_newMode == 0) {
             char label[96];
-            std::snprintf(label, sizeof(label), "Sıralı 16 karo: seçili karodan (%d) başlar", std::max(1, gid));
+            std::snprintf(label, sizeof(label), tr("Sıralı 16 karo: seçili karodan (%d) başlar"), std::max(1, gid));
             ImGui::Checkbox(label, &m_newSequential);
-            ImGui::TextDisabled("Karo m = maske (K=1, D=2, G=4, B=8). Kapalıysa yuvalar elle doldurulur.");
+            ImGui::TextDisabled(tr("Karo m = maske (K=1, D=2, G=4, B=8). Kapalıysa yuvalar elle doldurulur."));
         }
         const bool nameFree = m_newName[0] && !m_tileset.find(m_newName);
-        if (!nameFree) ImGui::TextDisabled(m_newName[0] ? "Bu adda bir terrain var." : "Bir ad girin.");
+        if (!nameFree) ImGui::TextDisabled(m_newName[0] ? tr("Bu adda bir terrain var.") : tr("Bir ad girin."));
         ImGui::BeginDisabled(!nameFree);
-        if (ImGui::Button("Oluştur", ImVec2(120.f, 0.f))) {
+        if (ImGui::Button(tr("Oluştur"), ImVec2(120.f, 0.f))) {
             Autotile::Terrain t;
             if (m_newMode == 0 && m_newSequential) {
                 t = Autotile::sidesSequential(m_newName, std::max(1, gid));
@@ -276,20 +279,20 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
     }
     if (!m_error.empty()) ImGui::TextColored(ImVec4(1.f, 0.45f, 0.4f, 1.f), "%s", m_error.c_str());
     if (m_tileset.terrains.empty()) {
-        ImGui::TextDisabled("Bu karo seti için terrain yok. + Terrain ile kenar kuralı tanımlayın:");
-        ImGui::TextDisabled("boyarken kenar ve köşe karoları kendiliğinden seçilir.");
+        ImGui::TextDisabled(tr("Bu karo seti için terrain yok. + Terrain ile kenar kuralı tanımlayın:"));
+        ImGui::TextDisabled(tr("boyarken kenar ve köşe karoları kendiliğinden seçilir."));
         return changed;
     }
 
     Autotile::Terrain* active = m_tileset.find(terrain);
     if (!active) return changed;
-    ImGui::Checkbox("Yuvaları düzenle", &m_editTerrain);
+    ImGui::Checkbox(tr("Yuvaları düzenle"), &m_editTerrain);
     ImGui::SameLine();
-    if (ImGui::Checkbox("Harita dışı dolu", &active->outsideIsTerrain)) changed |= saveTileset(map);
+    if (ImGui::Checkbox(tr("Harita dışı dolu"), &active->outsideIsTerrain)) changed |= saveTileset(map);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("Haritanın kenarındaki hücreler dışarıyı zemin sayar (kenar karosu çıkmaz).");
+        ImGui::SetTooltip(tr("Haritanın kenarındaki hücreler dışarıyı zemin sayar (kenar karosu çıkmaz)."));
     ImGui::SameLine();
-    if (ImGui::Button("Sil")) {
+    if (ImGui::Button(tr("Sil"))) {
         m_tileset.terrains.erase(std::remove_if(m_tileset.terrains.begin(), m_tileset.terrains.end(),
                                                 [&](const Autotile::Terrain& t) { return t.name == terrain; }),
                                  m_tileset.terrains.end());
@@ -300,7 +303,7 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
     }
     if (!m_editTerrain) return changed;
 
-    ImGui::TextDisabled("Yuva seç → paletten karo tıkla (Shift: çeşit ekle). Sağ tık: yuvayı boşalt.");
+    ImGui::TextDisabled(tr("Yuva seç → paletten karo tıkla (Shift: çeşit ekle). Sağ tık: yuvayı boşalt."));
     const ImTextureID tex = (ImTextureID)ImGuiBackend::textureId(map.tilesetTexture);
     const float slot = 34.f;
     const int perRow = std::max(1, (int)(ImGui::GetContentRegionAvail().x / (slot + 6.f)));
@@ -319,7 +322,7 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
         }
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const auto& pal = EditorTheme::pal();
-        dl->AddRectFilled(pos, ImVec2(pos.x + slot, pos.y + slot), EditorTheme::U32(pal.bg1), 4.f);
+        dl->AddRectFilled(pos, ImVec2(pos.x + slot, pos.y + slot), EditorTheme::U32(pal.bg1), EditorTheme::kRadius);
         if (assigned) {
             ImVec2 uv0, uv1;
             tileUV(map, it->second.front(), uv0, uv1);
@@ -333,12 +336,12 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
             drawMaskPattern(dl, ImVec2(pos.x + 4.f, pos.y + 4.f), slot - 8.f, mask, active->mode);
         }
         if (m_slot == mask)
-            dl->AddRect(pos, ImVec2(pos.x + slot, pos.y + slot), EditorTheme::U32(pal.accentHi), 4.f, 0, 2.f);
+            dl->AddRect(pos, ImVec2(pos.x + slot, pos.y + slot), EditorTheme::U32(pal.accentHi), EditorTheme::kRadius, 0, 2.f);
         if (ImGui::IsItemHovered()) {
             ImGui::BeginTooltip();
             drawMaskPattern(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), 48.f, mask, active->mode);
             ImGui::Dummy(ImVec2(48.f, 48.f));
-            ImGui::TextDisabled("maske %d%s", mask, assigned ? "" : " — boş (en yakın yuvaya düşer)");
+            ImGui::TextDisabled(tr("maske %d%s"), mask, assigned ? "" : tr(" — boş (en yakın yuvaya düşer)"));
             ImGui::EndTooltip();
         }
         ImGui::PopID();
@@ -348,82 +351,97 @@ bool TilePalettePanel::drawTerrains(TilemapComponent& map) {
 
 bool TilePalettePanel::draw(Scene* scene, entt::entity selected, bool* open) {
     if (open && !*open) return false;
-    EditorUI::BeginPanel("Tile Paleti", open);
+    using EditorUI::Icon;
 
     TilemapComponent* tm = nullptr;
     if (scene && selected != entt::null && scene->getRegistry().valid(selected))
         tm = scene->getRegistry().try_get<TilemapComponent>(selected);
+    bool structural = false;
+
+    // ── Başlık: boyama anahtarı · ⋯ (harita boyutu, temizle) ────────────
+    static int w = 0, h = 0;
+    static entt::entity lastSel = entt::null;
+    if (tm && lastSel != selected) { w = tm->width; h = tm->height; lastSel = selected; }
+    EditorUI::BeginPanel("Tile Paleti", open, 0, [&](EditorUI::HeaderActions& a) {
+        if (!tm) return;
+        if (a.menu("##tile_more", Icon::More, tr("Harita: boyut ve temizleme"))) {
+            ImGui::TextDisabled(tr("Harita %d×%d hücre · hücre %.0f px"), tm->width, tm->height, tm->cellSize);
+            ImGui::Separator();
+            ImGui::SetNextItemWidth(70.f);  ImGui::DragInt("##mw", &w, 1, 1, 512);
+            ImGui::SameLine(); ImGui::TextUnformatted("×"); ImGui::SameLine();
+            ImGui::SetNextItemWidth(70.f);  ImGui::DragInt("##mh", &h, 1, 1, 512);
+            ImGui::SameLine();
+            if (ImGui::Button(tr("Boyutlandır"))) {
+                tm->resize(w, h);
+                structural = true;
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("Haritayı temizle"))) {
+                std::fill(tm->tiles.begin(), tm->tiles.end(), 0);
+                structural = true;
+            }
+            a.endMenu();
+        }
+        if (a.icon("##tile_paint", Icon::Brush,
+                   paintMode ? tr("Boyama açık: sahnede tıkla/sürükle. Kapatmak için tıkla.")
+                             : tr("Boyamayı aç (bir karo ya da araç seçmek de açar)"), paintMode))
+            paintMode = !paintMode;
+    });
 
     if (!tm) {
-        ImGui::TextWrapped("Tilemap bileşeni olan bir nesne seç.");
-        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-        ImGui::TextWrapped("Yenisi için sahnede + Ekle > Tilemap. Tiled'da hazırlanmış "
-                           "bir harita için Dosya > Tiled haritası içe aktar.");
-        ImGui::PopStyleColor();
+        EditorUI::EmptyState(Icon::Grid, tr("Tilemap seçili değil"), tr("Hiyerarşi'de + > Tilemap ile ekle"),
+                             tr("ya da Dosya > Tiled haritası içe aktar."));
         ImGui::End();
         return false;
     }
 
-    bool structural = false;
-
-    // ── Araçlar ─────────────────────────────────────────────────────────
-    EditorUI::ToggleChip("Boyama modu", &paintMode, ImGui::CalcTextSize("Boyama modu").x + 24.f);
-    ImGui::SameLine(0.f, 4.f);
-    EditorUI::ToggleChip("Silgi", &eraser, ImGui::CalcTextSize("Silgi").x + 24.f);
-    static const char* const kTools[] = { "Fırça", "Çizgi", "Dikdörtgen", "Dolgu" };
-    if (const int t = EditorUI::Segmented("##tiletool", kTools, 4, static_cast<int>(tool)); t >= 0) {
-        tool = static_cast<Tool>(t);
-        paintMode = true;   // araç seçmek boyamaya niyettir
+    // ── Araçlar: fırça · çizgi · dikdörtgen · dolgu | silgi ──────────────
+    {
+        static const Icon kIcons[] = { Icon::Brush, Icon::LineTool, Icon::RectTool, Icon::Bucket };
+        static const char* const kTips[] = { "Fırça — sürükle = boya", "Çizgi — sürükleyip bırak",
+                                             "Dikdörtgen — sürükleyip bırak", "Dolgu — bitişik aynı karoları doldur" };
+        if (const int t = EditorUI::ToolStrip("##tiletool", kIcons, kTips, 4, static_cast<int>(tool)); t >= 0) {
+            tool = static_cast<Tool>(t);
+            paintMode = true;   // araç seçmek boyamaya niyettir
+        }
+        ImGui::SameLine(0.f, 6.f);
+        static const Icon kErase[] = { Icon::Eraser };
+        static const char* const kEraseTip[] = { "Silgi — boyamak yerine boşaltır (Shift basılıyken de)" };
+        if (EditorUI::ToolStrip("##tileerase", kErase, kEraseTip, 1, eraser ? 0 : -1) == 0) {
+            eraser = !eraser;
+            if (eraser) paintMode = true;
+        }
+        if (tool == Tool::Brush || tool == Tool::Line) {
+            ImGui::SameLine(0.f, 8.f);
+            const float rest = ImGui::GetContentRegionAvail().x;
+            if (rest < 90.f) ImGui::NewLine();
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 4.f);
+            ImGui::SetNextItemWidth(rest < 90.f ? -FLT_MIN : std::min(rest, 160.f));
+            EditorUI::SliderInt("##brush", &brush, 1, 4, tr("%d hücre"));
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip(tr("Fırça kalınlığı"));
+        }
     }
-    if (tool == Tool::Brush || tool == Tool::Line) {
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        EditorUI::SliderInt("##brush", &brush, 1, 4, "Kalınlık: %d hücre");
-    }
-    if (paintMode) {
+    {
         static const char* const kHints[] = {
-            "Sahnede: sürükle = boya, Shift = sil",
-            "Sahnede: sürükleyip bırak = çizgi, Shift = sil",
-            "Sahnede: sürükleyip bırak = dikdörtgen, Shift = sil",
-            "Sahnede: tıkla = bitişik aynı karoları doldur, Shift = boşalt",
+            "Sahnede sürükle: boya · Shift: sil",
+            "Sahnede sürükleyip bırak: çizgi · Shift: sil",
+            "Sahnede sürükleyip bırak: dikdörtgen · Shift: sil",
+            "Sahnede tıkla: bitişik aynı karoları doldur · Shift: boşalt",
         };
-        ImGui::TextDisabled("%s%s", kHints[static_cast<int>(tool)],
-                            terrain.empty() ? "" : "  (terrain: kenarlar kendiliğinden)");
+        const auto& pal = EditorTheme::pal();
+        const float on = EditorAnim::toggle(ImGui::GetID("##paint_hint"), paintMode, 12.f);
+        ImGui::PushStyleColor(ImGuiCol_Text, EditorTheme::mix(EditorTheme::mix(pal.bg2, pal.textDim, 0.6f), pal.textDim, on));
+        ImGui::TextUnformatted(paintMode ? tr(kHints[static_cast<int>(tool)]) : tr("Boyama kapalı: sahnede seçim ve taşıma çalışır"));
+        ImGui::PopStyleColor();
+        if (paintMode && !terrain.empty()) ImGui::TextDisabled(tr("Terrain fırçası: kenarlar kendiliğinden seçilir"));
     }
-
-    ImGui::Separator();
-
-    // ── Harita boyutu ───────────────────────────────────────────────────
-    static int w = 0, h = 0;
-    static entt::entity lastSel = entt::null;
-    if (lastSel != selected) { w = tm->width; h = tm->height; lastSel = selected; }
-
-    ImGui::SetNextItemWidth(70.f);  ImGui::DragInt("##mw", &w, 1, 1, 512);
-    ImGui::SameLine(); ImGui::Text("x"); ImGui::SameLine();
-    ImGui::SetNextItemWidth(70.f);  ImGui::DragInt("##mh", &h, 1, 1, 512);
-    ImGui::SameLine();
-    if (ImGui::Button("Boyutlandır")) {
-        tm->resize(w, h);
-        structural = true;
-    }
-    // Dar panelde alt satıra iner.
-    const float clearWidth = ImGui::CalcTextSize("Temizle").x + ImGui::GetStyle().FramePadding.x * 2.f;
-    const float rightEdge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-    if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + clearWidth <= rightEdge)
-        ImGui::SameLine();
-    if (ImGui::Button("Temizle")) {
-        std::fill(tm->tiles.begin(), tm->tiles.end(), 0);
-        structural = true;
-    }
-    ImGui::TextDisabled("Harita: %dx%d hücre  |  hücre %.0f px",
-                        tm->width, tm->height, tm->cellSize);
-
-    ImGui::Separator();
+    ImGui::Spacing();
 
     // ── Palet ───────────────────────────────────────────────────────────
     if (!tm->tilesetTexture) {
-        ImGui::TextWrapped("Tileset dokusu yok. Inspector > Tilemap >\n"
+        ImGui::TextWrapped(tr("Tileset dokusu yok. Inspector > Tilemap >\n"
                            "'Tileset yolu' alanına bir görsel sürükle ya da\n"
-                           "yolu yazıp Yükle'ye bas.");
+                           "yolu yazıp Yükle'ye bas."));
         ImGui::End();
         return structural;
     }
@@ -436,15 +454,6 @@ bool TilePalettePanel::draw(Scene* scene, entt::entity selected, bool* open) {
     const int rows = std::max(1, tm->tilesetRows);
     const float btn = 36.f;
     int perRow = std::max(1, (int)(ImGui::GetContentRegionAvail().x / (btn + 8.f)));
-
-    // Silgi (gid=0)
-    {
-        bool sel0 = (gid == 0);
-        if (sel0) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(200, 90, 80, 255));
-        if (ImGui::Button("X##erase", ImVec2(btn, btn))) { gid = 0; eraser = true; terrain.clear(); }
-        if (sel0) ImGui::PopStyleColor();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Silgi (boş hücre)");
-    }
 
     // Karo ayarları paletin altındadır: palet en çok kalan yüksekliğin yarısını alır
     // (terrain yuvaları düzenlenirken tamamını).
@@ -464,8 +473,9 @@ bool TilePalettePanel::draw(Scene* scene, entt::entity selected, bool* open) {
         const bool inTerrain = editing && editing->contains(i + 1);
         bool isSel = !editing && (gid == i + 1);
         ImGui::PushID(i);
-        if (isSel) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(88, 156, 255, 255));
-        else if (inTerrain) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(70, 170, 120, 255));
+        const auto& palSel = EditorTheme::pal();
+        if (isSel) ImGui::PushStyleColor(ImGuiCol_Button, EditorTheme::alpha(palSel.accent, eraser ? 0.35f : 0.85f));
+        else if (inTerrain) ImGui::PushStyleColor(ImGuiCol_Button, EditorTheme::alpha(palSel.accent2, 0.75f));
         if (ImGui::ImageButton("##t", tilesetId, ImVec2(btn, btn), uv0, uv1)) {
             if (editing && m_slot >= 0) {
                 // Yuvaya ata (Shift: çeşit olarak ekle).
@@ -478,7 +488,7 @@ bool TilePalettePanel::draw(Scene* scene, entt::entity selected, bool* open) {
                 structural |= saveTileset(*tm);
             } else {
                 gid = i + 1;
-                eraser = false;
+                eraser = false;      // karo seçmek silgiyi bırakır
                 terrain.clear();     // karo seçmek karo fırçasına döner
                 paintMode = true;    // kare seçmek boyamaya niyettir
             }
@@ -504,10 +514,10 @@ bool TilePalettePanel::draw(Scene* scene, entt::entity selected, bool* open) {
         }
         if (ImGui::IsItemHovered()) {
             const Autotile::TileInfo& ti = m_tileset.info(i + 1);
-            ImGui::SetTooltip("karo %d%s%s%s%s", i + 1,
-                              ti.shape != Autotile::TileShape::Full ? (std::string("\nçarpışma: ") + kShapeLabels[static_cast<int>(ti.shape)]).c_str() : "",
-                              ti.animated() ? "\nanimasyonlu" : "", ti.shadow ? "" : "\ngölge düşürmez",
-                              ti.props.empty() ? "" : "\nözellikleri var");
+            ImGui::SetTooltip(tr("karo %d%s%s%s%s"), i + 1,
+                              ti.shape != Autotile::TileShape::Full ? (std::string(tr("\nçarpışma: ")) + tr(kShapeLabels[static_cast<int>(ti.shape)])).c_str() : "",
+                              ti.animated() ? "\nanimasyonlu" : "", ti.shadow ? "" : tr("\ngölge düşürmez"),
+                              ti.props.empty() ? "" : tr("\nözellikleri var"));
         }
         ImGui::PopID();
     }

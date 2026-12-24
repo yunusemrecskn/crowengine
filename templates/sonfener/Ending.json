@@ -44,7 +44,7 @@
   },
   {
    "Tag": {
-    "name": "ArkaPlanUzak"
+    "name": "Arka Plan (Uzak)"
    },
    "Transform": {
     "position": [
@@ -95,7 +95,7 @@
   },
   {
    "Tag": {
-    "name": "ArkaPlanYakin"
+    "name": "Arka Plan (Yakın)"
    },
    "Transform": {
     "position": [
@@ -398,7 +398,7 @@
   },
   {
    "Tag": {
-    "name": "IsikTasi"
+    "name": "Işık Taşı"
    },
    "Transform": {
     "position": [
@@ -458,7 +458,7 @@
     },
     {
      "Tag": {
-      "name": "Isik"
+      "name": "Işık"
      },
      "Transform": {
       "position": [
@@ -532,7 +532,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcimlar"
+      "name": "Kıvılcımlar"
      },
      "Transform": {
       "position": [
@@ -604,7 +604,7 @@
   },
   {
    "Tag": {
-    "name": "Bekci"
+    "name": "Bekçi"
    },
    "Transform": {
     "position": [
@@ -626,7 +626,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Gorsel"
+      "name": "Görsel"
      },
      "Transform": {
       "position": [
@@ -772,7 +772,7 @@
     },
     {
      "Tag": {
-      "name": "Atki"
+      "name": "Atkı"
      },
      "Transform": {
       "position": [
@@ -910,7 +910,7 @@
   },
   {
    "Tag": {
-    "name": "SonYazi"
+    "name": "Son Yazısı"
    },
    "Transform": {
     "position": [
@@ -952,7 +952,7 @@
   },
   {
    "Tag": {
-    "name": "SonAlt"
+    "name": "Son Alt Yazısı"
    },
    "Transform": {
     "position": [
@@ -994,7 +994,7 @@
   },
   {
    "Tag": {
-    "name": "SonPanel"
+    "name": "Son Paneli"
    },
    "Transform": {
     "position": [
@@ -1053,7 +1053,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "SonKutu"
+      "name": "Son Kutusu"
      },
      "Transform": {
       "position": [
@@ -1105,7 +1105,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "SonSure"
+        "name": "Son Süresi"
        },
        "Transform": {
         "position": [
@@ -1163,7 +1163,7 @@
       },
       {
        "Tag": {
-        "name": "SonKivilcim"
+        "name": "Son Kıvılcımı"
        },
        "Transform": {
         "position": [
@@ -1221,7 +1221,7 @@
       },
       {
        "Tag": {
-        "name": "SonOlum"
+        "name": "Son Ölümü"
        },
        "Transform": {
         "position": [
@@ -1279,7 +1279,7 @@
       },
       {
        "Tag": {
-        "name": "BtnSonMenu"
+        "name": "Menüye Dön Düğmesi"
        },
        "Transform": {
         "position": [
@@ -1411,7 +1411,7 @@
   },
   {
    "Tag": {
-    "name": "SonYonetici"
+    "name": "Son Yöneticisi"
    },
    "Transform": {
     "position": [

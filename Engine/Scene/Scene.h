@@ -1,6 +1,8 @@
 #pragma once
 #include <entt/entt.hpp>
+#include <cstdint>
 #include <string>
+#include <type_traits>
 #include <memory>
 #include <functional>
 #include <typeindex>
@@ -12,11 +14,13 @@
 #include "Scene/EventBus.h"
 #include "Scene/SystemPipeline.h"
 #include "Scene/SceneService.h"
+#include "Scene/RenderChanges.h"
 #include "Scene/Timers.h"
 #include "Scene/TweenManager.h"
 
 class Entity;
 class PhysicsWorld;
+class PhysicsWorld3D;
 namespace Navigation { class Grid; }
 struct CollisionInfo;
 
@@ -45,9 +49,11 @@ struct CollisionEnded   { entt::entity a; entt::entity b; };
 
 struct SceneSettings {
     glm::vec2   gravity = { 0.f, -800.f };  // px/s² (25 m/s² × 32 px/m)
+    glm::vec3   gravity3D = { 0.f, -9.81f, 0.f };   // m/s² (3D fizik)
     std::string music;                     // boş → sahne açılınca müzik susar
     float       musicVolume = 0.5f;        // 0..1
     EnvironmentSettings environment;
+    Environment3DSettings environment3D;   // gökyüzü, ortam ışığı, sis, gölge (3D içerik varsa)
     NavigationSettings  navigation;
     // Üst katman: yığına üstüne açılınca altındaki sahne de (donuk) görünür;
     // duraklatma menüsü, envanter. Arka planı ve ekran efektleri çizilmez,
@@ -59,8 +65,9 @@ struct SceneSettings {
     std::uint16_t ySortLayers = 0;
 
     bool operator==(const SceneSettings& o) const {
-        return gravity == o.gravity && music == o.music && musicVolume == o.musicVolume &&
-               environment == o.environment && navigation == o.navigation && overlay == o.overlay &&
+        return gravity == o.gravity && gravity3D == o.gravity3D && music == o.music && musicVolume == o.musicVolume &&
+               environment == o.environment && environment3D == o.environment3D &&
+               navigation == o.navigation && overlay == o.overlay &&
                ySortLayers == o.ySortLayers;
     }
 };
@@ -118,8 +125,10 @@ public:
     static void setScriptInstanceDestroyer(ScriptInstanceDestroyer destroyer);
 
     // Sistem adımları (boru hattındaki sistemler çağırır).
-    // Kamera takibi/sınırları/sarsıntısı — CameraComponent alanlarına göre.
+    // Kamera takibi/sınırları/sarsıntısı — CameraComponent ve Camera3DComponent
+    // alanlarına göre.
     void updateCameras(float dt);
+    void updateCameras3D(float dt);
     // queueDestroy ile istenenleri yok eder (kare sonu).
     void flushDestroyQueue();
 
@@ -135,6 +144,9 @@ public:
     // bunu izler; yoksa ya da false dönerse dönüşümdeki konum kullanılır.
     using RenderPoseProvider = bool (*)(Scene&, entt::entity, glm::vec2& out);
     static void setRenderPoseProvider(RenderPoseProvider provider);
+    // 3D fizik gövdesinin çizimdeki (interpolasyonlu) konumu; 3D kamera takibi.
+    using RenderPoseProvider3D = bool (*)(Scene&, entt::entity, glm::vec3& out);
+    static void setRenderPoseProvider3D(RenderPoseProvider3D provider);
     bool isCovered() const { return m_covered; }
 
     // ── Etkinlik, görünürlük, duraklatma (C1.1) ────────────────────────
@@ -169,7 +181,17 @@ public:
     entt::registry& getRegistry() { return m_registry; }
     const std::string& getName() const { return m_name; }
     void setName(const std::string& n) { m_name = n; }   // v3: yüklemede geri al
+    // Süreç boyunca tekil, hiç yeniden kullanılmayan kimlik (1'den artar).
+    // Adres anahtar olamaz: silinen sahnenin yerine kurulan yeni sahne aynı
+    // adresi alabilir (çizicinin görüş başına durumu: göz uyumu, TAA geçmişi).
+    std::uint64_t serial() const { return m_serial; }
     entt::entity       getPrimaryCamera() const;
+    // Birincil 3D kamera (Camera3DComponent::primary; kapalı nesne sayılmaz).
+    entt::entity       getPrimaryCamera3D() const;
+    // Sahne çizilebilir mi: 2D ya da 3D birincil kamera var.
+    bool               hasCamera() const {
+        return getPrimaryCamera() != entt::null || getPrimaryCamera3D() != entt::null;
+    }
 
     // Tag ile entity bul (birden fazlaysa ilkini döndürür)
     entt::entity findByTag(const std::string& tag) const;
@@ -218,8 +240,25 @@ public:
     void cancelTimer(TimerHandle handle) { m_timers.cancel(handle); }
     TweenManager::Builder tween(entt::entity e) { return m_tweens.on(e); }
 
-    // Birincil kamerayı sarsar (hasar/patlama geri bildirimi).
+    // Birincil kamerayı sarsar (hasar/patlama geri bildirimi). 2D: piksel,
+    // 3D: metre genlik.
     void shakeCamera(float strength, float duration);
+    void shakeCamera3D(float strength, float duration);
+
+    // Render bildirimli hızlı yol isteğe bağlıdır. Varsayılan Compatibility,
+    // bileşenlere doğrudan yazan eski kodu değer karşılaştırmasıyla izler.
+    bool setRenderUpdateMode(entt::entity entity,RenderUpdateMode mode) {
+        return RenderChanges::setMode(m_registry,entity,mode);
+    }
+    void markRenderDirty(entt::entity entity,RenderDirty flags=RenderDirty::All) {
+        RenderChanges::mark(m_registry,entity,flags);
+    }
+    auto editTransform(entt::entity entity) {
+        return RenderChanges::Edit<TransformComponent>(m_registry,entity,RenderDirty::Transform);
+    }
+    auto editSprite(entt::entity entity) {
+        return RenderChanges::Edit<SpriteComponent>(m_registry,entity,RenderDirty::All);
+    }
 
     // ── Servisler (Faz B7) ─────────────────────────────────────────────
     // Sahnenin sahip olduğu, üst katmanların kurduğu nesneler (fizik dünyası,
@@ -260,6 +299,15 @@ public:
     const Navigation::Grid* builtNavigation() const;
     bool hasPhysics() const { return getPhysicsWorld() != nullptr; }
 
+    // ── 3D fizik ───────────────────────────────────────────────────────
+    // 3D fizik dünyası da sahnenin servisidir (Physics/PhysicsWorld3D.cpp'de
+    // tanımlı). Oyun sahnesinde 3D fizik bileşeni varsa kendiliğinden kurulur.
+    void enablePhysics3D(const glm::vec3& gravity = { 0.f, -9.81f, 0.f });
+    PhysicsWorld3D* getPhysicsWorld3D() const;
+    // 3D temaslar 2D ile aynı yoldan yayınlanır: sahnenin handler'ı,
+    // CollisionStarted/CollisionEnded olayı, iki nesnenin dinleyicileri.
+    void reportContact3D(entt::entity a, entt::entity b, bool began);
+
     // ── Collision handler (rebind edilebilir) ──────────────────────────
     // Bu callback'ler sahne tarafından hatırlanır. enablePhysics'ten sonra
     // tekrar setCollisionHandler çağırmak yeterli — yüklenen sahneler de
@@ -287,8 +335,10 @@ public:
 protected:
     void bindCollisionDispatch();
     void dispatchCollision(entt::entity self, entt::entity other, bool began);
+    void dropCollisionListeners(entt::entity self);
 
     std::string    m_name;
+    std::uint64_t  m_serial = 0;
     entt::registry m_registry;
     // Servisler m_registry'den SONRA bildirilir: önce onlar kapanır (fizik
     // dünyası kapanırken kayıt defterinin görünümlerini gezer).
@@ -348,6 +398,8 @@ public:
 
     template<typename T>
     T& getComponent() {
+        if constexpr(std::is_same_v<T,TransformComponent>) m_scene->markRenderDirty(m_handle,RenderDirty::Transform);
+        if constexpr(std::is_same_v<T,SpriteComponent>) m_scene->markRenderDirty(m_handle);
         return m_scene->m_registry.get<T>(m_handle);
     }
 

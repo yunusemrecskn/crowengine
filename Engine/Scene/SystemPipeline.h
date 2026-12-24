@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -8,87 +9,64 @@ class Scene;
 // ══════════════════════════════════════════════════════════════════════════════
 //  SystemPipeline — sahnenin kare başına çalıştırdığı sistemler (Faz B6)
 //
-//  Scene::onUpdate sistemleri kayıt sırasıyla çalıştırır. Sahne katmanı hangi
+//  Scene::onUpdate bağımlı sistemleri sırayla, uygun işleri paralel çalıştırır. Sahne katmanı hangi
 //  sistemlerin var olduğunu bilmez: varsayılan sırayı üst katman kurar
 //  (Runtime/DefaultSystems.cpp). Oyun ya da araç kendi sistemini bir başkasının
 //  önüne/arkasına ekleyebilir. Her sistemin son süresi profiler'da görünür.
-//
-//  Paralel zamanlama (İP-13): bir sistem hangi verileri okuyup yazdığını
-//  (`Access`) bildirirse, art arda gelen ve birbiriyle çakışmayan bildirimli
-//  sistemler aynı "dalgada" JobSystem üzerinde birlikte çalışır. Çakışma: biri
-//  bir kaynağı yazarken öteki onu okur ya da yazar. Çakışan sistemler kayıt
-//  sırasını korur (sonraki, öncekinin dalgasından sonraki dalgaya düşer).
-//  Bildirimsiz sistem (varsayılan) `exclusive`tir: tek başına, eskisi gibi
-//  sırasında çalışır; oyunun eklediği sistemler bu yüzden hiç etkilenmez.
-//  `mainThread` sistem (GL/ses gibi ana iş parçacığına bağlı çağrılar) dalgada
-//  çağıran iş parçacığında çalışır, ötekiler havuzda. Bildirimli sistem
-//  boru hattını değiştirmemeli ve nesne oluşturup silmemelidir (kuyruğa koyar).
-//  MYENGINE_PARALLEL_SYSTEMS=0 ya da setParallel(false) her şeyi seri çalıştırır.
 // ══════════════════════════════════════════════════════════════════════════════
 class SystemPipeline {
 public:
     using UpdateFn = std::function<void(Scene&, float dt)>;
-
-    struct Access {
-        std::vector<std::string> reads;    // ör. "Transform", "Camera"
-        std::vector<std::string> writes;   // ör. "Sprite", "ParticleEmitter"
-        bool exclusive  = true;            // true: hiçbir sistemle birlikte çalışmaz
-        bool mainThread = false;           // dalgada çağıran iş parçacığında çalışır
-        // Paralel parçadan önce ana iş parçacığında, seri çağrılır: sistemin
-        // kullandığı bileşen havuzlarını kurar (EnTT havuzu ilk sorguda
-        // oluşturur; bu, aynı anda okuyan başka sistemle yarışırdı).
-        std::function<void(Scene&)> prepare;
-
-        static Access shared(std::vector<std::string> reads, std::vector<std::string> writes,
-                             bool mainThread = false, std::function<void(Scene&)> prepare = {}) {
-            Access a;
-            a.reads = std::move(reads);
-            a.writes = std::move(writes);
-            a.exclusive = false;
-            a.mainThread = mainThread;
-            a.prepare = std::move(prepare);
-            return a;
-        }
-        // İki sistem aynı anda çalışırsa veri yarışı olur mu?
-        bool conflictsWith(const Access& other) const;
+    // prepare/complete run on the owner thread. execute may only touch captured,
+    // stable data: no registry structure, callbacks, GPU or pipeline mutations.
+    struct Work {
+        std::size_t items = 0;
+        std::size_t minGrain = 256;
+        std::function<void(std::size_t, std::size_t)> execute;
+        std::function<void()> complete;
     };
-
+    struct Access {
+        std::vector<std::string> reads, writes;
+    };
+    using PrepareFn = std::function<Work(Scene&, float)>;
     struct Stage {
         std::string name;
         UpdateFn    update;
         float       lastMs = 0.f;   // son çalışmanın süresi (profiler)
-        Access      access{};
-        int         lastWave = -1;  // son karede paralel dalga numarası (-1: tek başına)
+        Access access;
+        PrepareFn prepare;
     };
 
-    void add(std::string name, UpdateFn update, Access access = {});
+    // Adjacent prepared stages form conflict-free waves. Regular stages are
+    // full barriers. Access names cover ALL shared mutable data, not just ECS.
+    void addPrepared(std::string name, Access access, PrepareFn prepare);
+    void setParallelEnabled(bool enabled) { checkMutable(); m_parallelEnabled = enabled; }
+    bool parallelEnabled() const { return m_parallelEnabled; }
+    std::size_t lastParallelJobs() const { return m_lastParallelJobs; }
+
+    void add(std::string name, UpdateFn update);
     // `anchor` adlı sistemin önüne/arkasına ekler; öyle bir sistem yoksa false.
-    bool insertBefore(const std::string& anchor, std::string name, UpdateFn update, Access access = {});
-    bool insertAfter(const std::string& anchor, std::string name, UpdateFn update, Access access = {});
+    bool insertBefore(const std::string& anchor, std::string name, UpdateFn update);
+    bool insertAfter(const std::string& anchor, std::string name, UpdateFn update);
     bool remove(const std::string& name);
     bool contains(const std::string& name) const;
-    bool setAccess(const std::string& name, Access access);
-    void clear() { m_stages.clear(); }
+    void clear();
 
-    // Sistemleri çalıştırır; trace verilirse adlarını KAYIT sırasıyla ekler
-    // (paralel dalgada da: iz belirlenimci kalır). Bir exclusive sistem çalışırken
-    // liste değişirse (ekleme/silme) kalanlar güvenle sürer.
+    // Sistemleri erişim çakışmalarına göre çalıştırır; trace kayıt sırasını korur.
+    // Silinen sistemler atlanır; eklenenler sonraki run'da çalışır. Liste
+    // değişikliği kalan sistemleri atlatmaz ya da aynı sistemi tekrarlatmaz.
     void run(Scene& scene, float dt, std::vector<std::string>* trace);
-
-    // Paralel zamanlama açık mı (varsayılan: açık, ortam değişkeni kapatabilir).
-    // Havuzda tek işçi varsa (MYENGINE_WORKERS=1) dalgalar yine seri çalışır.
-    static void setParallel(bool enabled);
-    static bool parallelEnabled();
-
-    // Art arda bildirimli sistemlerin dalga numaraları (test/profiler için):
-    // dönüş[i] = stages[first + i]'nin dalgası.
-    static std::vector<int> planWaves(const std::vector<Access>& segment);
 
     const std::vector<Stage>& stages() const { return m_stages; }
     bool empty() const { return m_stages.empty(); }
 
 private:
-    void runSegment(Scene& scene, float dt, std::size_t first, std::size_t last,
-                    std::vector<std::string>* trace);
+    void insertStage(std::size_t index, std::string name, UpdateFn update);
+    void checkMutable() const;
+    bool m_preparedActive = false;
+    bool m_parallelEnabled = true;
+    std::size_t m_lastParallelJobs = 0;
     std::vector<Stage> m_stages;
+    std::vector<std::uint64_t> m_stageIds;
+    std::uint64_t m_nextStageId=0;
 };

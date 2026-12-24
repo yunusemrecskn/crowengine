@@ -1,4 +1,5 @@
 #include "Gameplay/ScriptRegistry.h"
+#include "Core/BackgroundTasks.h"
 #include "Gameplay/ScriptModule.h"
 #include <algorithm>
 #include <exception>
@@ -26,7 +27,7 @@ void ScriptRegistry::logRegistered() {
         // Script host'ta (editör) script'ler proje açılınca modülden gelir.
         if (!ScriptModule::enabled())
             LOG_WARN("Kayıtlı script yok. Scripts/ altına bir .cpp ekleyip "
-                     "MYENGINE_REGISTER_SCRIPT(...) yazın.");
+                     "CROWENGINE_REGISTER_SCRIPT(...) yazın.");
         return;
     }
     std::string joined;
@@ -163,12 +164,15 @@ const std::vector<ScriptProperties::Info>& ScriptRegistry::describe(const std::s
 
 void ScriptRegistry::applyProperties(NativeScriptComponent& component) {
     if (!component.instance || component.propertyValues.empty()) return;
+    auto* instance=component.instance;
+    const auto scriptName=component.scriptName;
+    const auto values=component.propertyValues;
     try {
-        ScriptProperties p = ScriptProperties::applier(component.propertyValues);
-        component.instance->properties(p);
+        ScriptProperties p = ScriptProperties::applier(values);
+        instance->properties(p);
     }
     catch (const std::exception& ex) {
-        LOG_ERROR("Script ayarları uygulanamadı (" << component.scriptName << "): " << ex.what());
+        LOG_ERROR("Script ayarları uygulanamadı (" << scriptName << "): " << ex.what());
     }
     catch (...) {}
 }
@@ -219,6 +223,9 @@ bool ScriptRegistry::bindTo(entt::registry& reg, entt::entity e,
     component->instantiate = {};
     component->destroy = {};
     component->scriptName = name;
+    component->startFailed = false;
+    component->runtimeReady = false;
+    component->runtimeEnabled = true;
 
     // Arama destroyInstance'tan SONRA yapılır: onDestroy içinden yeni bir
     // script kaydedilirse harita rehash olur ve önceden alınmış bir iterator
@@ -260,6 +267,11 @@ void ScriptRegistry::addModuleUnloadHook(ModuleUnloadHook hook) {
 }
 
 void ScriptRegistry::unregisterModule(int moduleId) {
+    // Arka plan işleri (runInBackground) modülün kodunu taşır: kuyruktakiler
+    // atılır, çalışanlar beklenir; modül kapandıktan sonra çalışamazlar.
+    if (BackgroundTasks::pending() > 0)
+        LOG_INFO("Script modülü kapanıyor: " << BackgroundTasks::pending() << " arka plan işi bekleniyor/atılıyor");
+    BackgroundTasks::shutdown();
     flushDeferred();
     describeCache().clear();   // ayar listeleri modülün koduyla okundu
     auto& map = factories();

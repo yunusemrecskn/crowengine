@@ -2,5 +2,7 @@
   "name": "Son Fener (örnek oyun)",
   "description": "Karanlık mağaralarda feneriyle ilerleyen bekçinin aksiyon-platform oyunu: üç bölüm, ışık ve gölgeler, düşmanlar, fizik bulmacaları, menü ve ayarlar. Motorun bütün özelliklerinin örneği.",
   "icon": "play",
-  "order": 1
+  "order": 1,
+  "sample": true,
+  "kind": "2D"
 }

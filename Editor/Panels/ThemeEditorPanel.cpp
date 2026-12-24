@@ -1,4 +1,5 @@
 #include "Editor/Panels/ThemeEditorPanel.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/UI/EditorTheme.h"
 #include "nlohmann/json.hpp"
 #include <imgui.h>
@@ -45,15 +46,14 @@ std::string ThemeEditorPanel::toJson() {
     nlohmann::json colors = nlohmann::json::object();
     for (const ColorField& f : kColors) colors[f.key] = colorJson(p.*f.member);
     return nlohmann::json{ { "colors", colors }, { "light", p.light },
-                           { "gradTop", { p.gradTop[0], p.gradTop[1], p.gradTop[2] } },
-                           { "gradBot", { p.gradBot[0], p.gradBot[1], p.gradBot[2] } } }
+                           { "scene", { p.scene[0], p.scene[1], p.scene[2] } } }
         .dump(2);
 }
 
 bool ThemeEditorPanel::fromJson(const std::string& text) {
     const nlohmann::json data = nlohmann::json::parse(text, nullptr, false);
     if (!data.is_object()) return false;
-    EditorTheme::Palette p = EditorTheme::basePalette(EditorTheme::Id::Grafit);   // eksik renkler için
+    EditorTheme::Palette p = EditorTheme::basePalette(EditorTheme::kDefault);   // eksik renkler için
     if (const auto colors = data.find("colors"); colors != data.end() && colors->is_object())
         for (const ColorField& f : kColors)
             if (const auto c = colors->find(f.key); c != colors->end()) {
@@ -61,8 +61,9 @@ bool ThemeEditorPanel::fromJson(const std::string& text) {
                 if (readColor(*c, v, 3)) p.*f.member = ImVec4(v[0], v[1], v[2], 1.f);
             }
     p.light = data.value("light", p.light);
-    if (const auto g = data.find("gradTop"); g != data.end()) readColor(*g, p.gradTop, 3);
-    if (const auto g = data.find("gradBot"); g != data.end()) readColor(*g, p.gradBot, 3);
+    // Eski dosyalar iki degrade rengi taşır; düz sahne zemini alttakidir.
+    if (const auto g = data.find("scene"); g != data.end()) readColor(*g, p.scene, 3);
+    else if (const auto old = data.find("gradBot"); old != data.end()) readColor(*old, p.scene, 3);
     EditorTheme::g_customBase = p;
     EditorTheme::g_customBaseSet = true;
     return true;
@@ -75,7 +76,7 @@ bool ThemeEditorPanel::draw() {
         m_focus = false;
     }
     ImGui::SetNextWindowSize(ImVec2(460.f, 560.f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Tema Renkleri", &m_open)) {
+    if (!ImGui::Begin((std::string(tr("Tema Renkleri")) + "###Tema Renkleri").c_str(), &m_open)) {
         ImGui::End();
         return false;
     }
@@ -91,11 +92,11 @@ bool ThemeEditorPanel::draw() {
         ImGui::EndCombo();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Bu temadan başla")) {
+    if (ImGui::Button(tr("Bu temadan başla"))) {
         p = EditorTheme::basePalette(static_cast<EditorTheme::Id>(m_preset));
         changed = true;
     }
-    ImGui::TextDisabled("Renkler anında uygulanır; alan zemini ve kenar tonları bunlardan hesaplanır.");
+    ImGui::TextDisabled(tr("Renkler anında uygulanır; alan zemini ve kenar tonları bunlardan hesaplanır."));
     ImGui::Separator();
 
     const auto section = [](const char* title) {
@@ -104,22 +105,21 @@ bool ThemeEditorPanel::draw() {
     };
     const auto colorRow = [&](const ColorField& f) {
         float v[3] = { (p.*f.member).x, (p.*f.member).y, (p.*f.member).z };
-        if (ImGui::ColorEdit3(f.label, v, ImGuiColorEditFlags_DisplayHex)) {
+        if (ImGui::ColorEdit3(tr(f.label), v, ImGuiColorEditFlags_DisplayHex)) {
             p.*f.member = ImVec4(v[0], v[1], v[2], 1.f);
             changed = true;
         }
     };
-    section("ZEMİN");
+    section(tr("ZEMİN"));
     for (int i = 0; i < 6; ++i) colorRow(kColors[i]);
     section("YAZI");
     for (int i = 6; i < 8; ++i) colorRow(kColors[i]);
     section("VURGU");
     for (int i = 8; i < 12; ++i) colorRow(kColors[i]);
-    section("SAHNE DEGRADESİ");
-    changed |= ImGui::ColorEdit3("Üst", p.gradTop, ImGuiColorEditFlags_DisplayHex);
-    changed |= ImGui::ColorEdit3("Alt", p.gradBot, ImGuiColorEditFlags_DisplayHex);
+    section("SAHNE");
+    changed |= ImGui::ColorEdit3(tr("Sahne zemini"), p.scene, ImGuiColorEditFlags_DisplayHex);
     ImGui::Dummy(ImVec2(0.f, 4.f));
-    changed |= ImGui::Checkbox("Açık tema (beyaz alanlar, koyu kenar kuralı)", &p.light);
+    changed |= ImGui::Checkbox(tr("Açık tema (beyaz alanlar, koyu kenar kuralı)"), &p.light);
 
     if (changed) {
         EditorTheme::g_customBase = p;

@@ -1,16 +1,23 @@
 #pragma once
 #include "RHI/GraphicsDevice.h"
+#include "RHI/ResourceSlots.h"
+#include "RHI/SpriteStreams.h"
+#include "RHI/IndexedTextures.h"
+#include "RHI/BufferRanges.h"
+#include "RHI/VulkanImageState.h"
+#include "RHI/QueueTimeline.h"
 #include <vulkan/vulkan.h>
 #include <array>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <list>
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  VulkanDevice — Vulkan 1.3+ backend'i
 //
-//  macOS'ta MoltenVK (Vulkan → Metal çevirici) üzerinden, Windows/Linux'ta
+//  macOS'ta MoltenVK (Vulkan → Metal çevirici) üzerinden, Windows'ta
 //  yerel sürücüyle çalışır. VK_KHR_dynamic_rendering (1.3 çekirdeği) kullanır:
 //  bu sayede VkRenderPass/VkFramebuffer nesneleri gerekmez ve motorun tembel
 //  "pass ilk çizimde açılır" modeli doğrudan karşılanır.
@@ -21,14 +28,18 @@ public:
 
     RenderBackend backend() const override { return RenderBackend::Vulkan; }
     const char*   deviceName() const override { return m_deviceName.c_str(); }
+    const char* presentationMode() const override { return m_presentationMode.c_str(); }
     float         lastGpuFrameMs() const override { return m_gpuFrameMs; }
+    std::uint64_t bufferStorageBytes() const override { return m_bufferReservedBytes; }
 
     bool init(SDL_Window* window, bool vsync) override;
     void shutdown() override;
     void onResize(int drawableWidth, int drawableHeight) override;
 
-    bool beginFrame() override;
+    bool beginFrame(bool present = true) override;
+    bool waitIdle() override;
     void endFrame() override;
+    bool isFrameActive() const override {return m_frameActive;}
 
     void bindRenderTarget(RenderTargetHandle target) override;
     void clear(float r, float g, float b, float a) override;
@@ -58,11 +69,20 @@ public:
     bool               readRenderTarget(RenderTargetHandle target,
                                         std::vector<unsigned char>& outRGBA,
                                         int& outWidth, int& outHeight) override;
+    RHI::ReadbackCapabilities asyncReadbackCapabilities() const override;
+    RHI::ReadbackRequestResult enqueueReadback(RenderTargetHandle target,std::uint64_t maxBytes) override;
+    RHI::ReadbackPollResult pollReadback(RHI::ReadbackHandle handle,RHI::ReadbackData& output) override;
+    bool cancelReadback(RHI::ReadbackHandle handle) override;
+    void collectReadbacks() override;
+    RHI::ReadbackStats readbackStats() const override {return m_readbacks.stats();}
     void               requestBackbufferCapture() override { m_captureRequested = true; }
+    bool usesPresentFences() const {return m_presentFenceMode!=0;}
     bool               fetchCapture(std::vector<unsigned char>& outRGBA,
                                     int& outWidth, int& outHeight) override;
 
     void submitBatch(const BatchDrawDesc& desc) override;
+    InstanceAllocation allocateInstances(size_t count) override;
+    void submitAllocatedBatch(const BatchDrawDesc& desc, const InstanceAllocation& allocation) override;
     void submitMesh(const MeshDrawDesc& desc) override;
 
     InstanceBufferHandle createInstanceBuffer(const QuadInstance* data, size_t count) override;
@@ -70,22 +90,75 @@ public:
                               size_t count) override;
     void destroyInstanceBuffer(InstanceBufferHandle buffer) override;
     void submitRetained(const RetainedDrawDesc& desc) override;
+    bool supportsSpriteStreams() const override { return true; }
+    std::uint64_t maxBufferBytes() const override { return m_maxBufferAllocationSize; }
+    std::uint32_t maxTextureDimension() const override { return m_maxTextureDimension; }
+    std::uint32_t maxTargetDimension() const override { return m_maxTargetDimension; }
+    bool supportsSpriteOrdering() const override { return m_orderedSupported; }
+    size_t maxSpriteOrderingRecords() const override;
+    void submitOrderedSprites(const RetainedDrawDesc&,InstanceBufferHandle) override;
+    InstanceBufferHandle createSpriteBuffer(const SpriteStreamUpdate& update) override;
+    void updateSpriteBuffer(InstanceBufferHandle buffer, const SpriteStreamUpdate& update) override;
+    void destroySpriteBuffer(InstanceBufferHandle buffer) override;
+    void submitSpriteBuffer(const RetainedDrawDesc& desc) override;
+    bool supportsIndexedSprites() const override { return m_indexedSupported; }
+    void submitIndexedSprites(const RetainedDrawDesc& desc) override;
+    bool supportsGpuCulling() const override { return m_cullPipeline != VK_NULL_HANDLE; }
+    void submitCulled(const RetainedDrawDesc& desc, const glm::vec4& bounds) override;
     ShaderHandle createShader(const ShaderDesc& desc, std::string& error) override;
     void         destroyShader(ShaderHandle shader) override;
     void drawFullscreen(const FullscreenDesc& desc) override;
+    bool downsampleBloom(const BloomDownsampleDesc& desc) override;
+    RenderTargetHandle createStorageRenderTarget(int w,int h,RenderTargetFormat f) override { return createRenderTargetWithUsage(w,h,f,true); }
+    // formatOverride: renk ekinin biçimi (VK_FORMAT_UNDEFINED → f'nin biçimi; hız hedefi R16G16).
+    // mips: tam mip zinciri (createMipRenderTarget; ek 0. düzeyin görünümüdür).
+    RenderTargetHandle createRenderTargetWithUsage(int w,int h,RenderTargetFormat f,bool storage,
+                                                   VkFormat formatOverride = VK_FORMAT_UNDEFINED, bool mips = false);
     double drawableWaitMs() const override { return m_drawableWaitMs; }
 
     NativeDeviceInfo nativeInfo() const override;
     bool           beginNativePass(NativePass& out) override;
+    bool           beginNativePass(NativePass& out,const NativeTextureRead* reads,std::size_t count) override;
+    std::size_t maxRetainedSpritesPerDraw() const override {return m_retainedPacketCap;}
     void           nativeStateChanged() override;
     bool           nativeTexture(TextureHandle texture, NativeTexture& out) const override;
     std::uint64_t  recordingFrame() const override { return m_frameSerial + (m_frameActive ? 0 : 1); }
     std::uint64_t  completedFrame() const override {
-        return m_frameSerial > kFramesInFlight ? m_frameSerial - kFramesInFlight : 0;
+        return m_completedSerial;
     }
 
+    // ── 3D (RHI/RHI3D.h) ─────────────────────────────────────────────────
+    bool supports3D() const override { return m_device != VK_NULL_HANDLE; }
+    MeshHandle createMesh(const MeshDesc& desc) override;
+    void destroyMesh(MeshHandle mesh) override;
+    RenderTargetHandle createDepthRenderTarget(int width, int height, RenderTargetFormat format) override;
+    RenderTargetHandle createShadowTarget(int size) override;
+    RenderTargetHandle createDepthTarget(int width, int height) override;
+    RenderTargetHandle createVelocityTarget(int width, int height) override;
+    RenderTargetHandle createMipRenderTarget(int width, int height, RenderTargetFormat format) override {
+        return createRenderTargetWithUsage(width, height, format, false, VK_FORMAT_UNDEFINED, true);
+    }
+    bool generateTargetMips(RenderTargetHandle target) override;
+    bool supportsScreenPasses3D() const override { return m_device != VK_NULL_HANDLE && !m_3DFailed; }
+    bool drawScreenPass3D(const ScreenPass3DDesc& desc) override;
+    void begin3DPass(const Frame3DUniforms& frame, const Pass3DDesc& pass) override;
+    void drawMesh3D(const Mesh3DDraw& draw) override;
+    void drawMesh3DInstanced(const Mesh3DDraw& draw, const Object3DUniforms* objects, std::uint32_t count) override;
+    std::uint32_t uploadSkin3D(const glm::mat4* joints, std::size_t count, const glm::mat4& unweighted) override;
+    std::uint32_t streamVertices3D(const Vertex3D* vertices, std::size_t count) override;
+    void drawSky3D(const Sky3DUniforms& sky) override;
+    void drawLines3D(const LineVertex3D* vertices, std::size_t count, bool depthTest) override;
+    void end3D() override;
+
 private:
-    static constexpr uint32_t kFramesInFlight = 2;
+    // Fixed for the lifetime of the device; optional latency/throughput diagnostic.
+    uint32_t m_framesInFlight = 3;
+    std::size_t m_retainedPacketCap=RHI::kMaxQuadsPerBatch;
+    std::uint8_t m_spriteColorMode=0; // 0 interpolated, 1 flat FP32, 2 packed/FP32
+    bool m_solidSprites=false; // opt-in until image/performance gates pass
+    bool m_sync2=false,m_indexedUpdateAfterBind=false;
+    int m_argumentBuffersOverride=-1; // per-instance MoltenVK setting; -1 follows driver/env
+    RHI::QueueTimeline m_queueTimeline;
 
     // GPU kare süresi (C2.9): kare yuvası başına iki zaman damgası (başı/sonu);
     // yuva yeniden kullanılırken (fence beklendi) önceki sonucu okunur.
@@ -94,19 +167,29 @@ private:
     std::uint64_t     m_timestampMask = ~0ull;
     std::vector<bool> m_timestampWritten;
     bool              m_timestampStarted = false;
+    unsigned m_timestampInterval = 1; // diagnostic cadence; 0 disables GPU queries
     float             m_gpuFrameMs = -1.f;
+    void collectTimestamp(uint32_t slot);
 
     struct Texture {
         VkImage        image  = VK_NULL_HANDLE;
         VkDeviceMemory memory = VK_NULL_HANDLE;
         VkImageView    view   = VK_NULL_HANDLE;
+        // Mip zincirli hedefin çizim eki: yalnız 0. düzeyin görünümü (view
+        // bütün düzeyleri örnekler). Öteki dokularda yok (ek view'dır).
+        VkImageView    attachmentView = VK_NULL_HANDLE;
         VkSampler      sampler = VK_NULL_HANDLE;
         VkImageLayout  layout = VK_IMAGE_LAYOUT_UNDEFINED;
+        std::uint32_t mipLevels=1;
+        mutable std::uint64_t recordedFrame=0;
+        std::array<RHI::VulkanImageState,32> states{};
         VkFormat       format = VK_FORMAT_R8G8B8A8_UNORM;
         TextureFilter  filter = TextureFilter::LinearMipmap;   // oluşturulurkenki
         bool           mips   = false;
+        bool           solidWhite = false;
         int            width = 0, height = 0;
         bool           isRenderTarget = false;
+        bool           storage = false;
         bool           inUse = false;
     };
     // Silinen doku: onu kullanmış olabilecek son kare (lastFrame) GPU'da
@@ -114,47 +197,178 @@ private:
     struct RetiredTexture {
         std::uint64_t lastFrame = 0;
         Texture       texture;
+        RHI::QueueToken completion{};
+        TextureHandle handle=kInvalidTexture;
+    };
+    // 3D derinlik eki (D32): renk hedefinin derinliği ya da gölge haritası.
+    struct DepthImage {
+        VkImage        image  = VK_NULL_HANDLE;
+        VkDeviceMemory memory = VK_NULL_HANDLE;
+        VkImageView    view   = VK_NULL_HANDLE;
+        VkImageLayout  layout = VK_IMAGE_LAYOUT_UNDEFINED;
     };
     struct RenderTarget {
         TextureHandle color = kInvalidTexture;
         int  width = 0, height = 0;
         bool inUse = false;
+        DepthImage depth{};
+        bool shadowOnly = false;   // yalnız derinlik (gölge haritası), renk eki yok
+        bool depthSampled = false; // createDepthTarget: sapmasız, ekran geçişlerinde örneklenir
+        bool velocity = false;     // createVelocityTarget: derinlik + R16G16 hız eki (color)
     };
     struct Buffer {
         VkBuffer       buffer = VK_NULL_HANDLE;
         VkDeviceMemory memory = VK_NULL_HANDLE;
         void*          mapped = nullptr;
         VkDeviceSize   size   = 0;
+        std::uint64_t bindingRevision = 0;
+        VkDeviceSize allocationSize=0, allocationOffset=0;
+        std::uint32_t page=UINT32_MAX;
     };
+    struct BufferPage {
+        VkDeviceMemory memory=VK_NULL_HANDLE;
+        void* mapped=nullptr;
+        std::uint32_t type=0, live=0;
+        VkDeviceSize size=0;
+        BufferRanges ranges{};
+    };
+    struct AsyncReadback {Buffer staging{};VkCommandBuffer command=VK_NULL_HANDLE;VkFence fence=VK_NULL_HANDLE;RHI::QueueToken completion{};};
+    RHI::ReadbackQueue<AsyncReadback> m_readbacks;
+    VkCommandPool m_readbackPool=VK_NULL_HANDLE;
+    VkCommandPool m_uploadPool=VK_NULL_HANDLE;
+    struct TransferJob {
+        Buffer staging{};
+        VkCommandBuffer command=VK_NULL_HANDLE;
+        VkFence fence=VK_NULL_HANDLE;
+        RHI::QueueToken completion{};
+        bool poisoned=false;
+    };
+    std::list<TransferJob> m_transfers;
+    void releaseTransfer(TransferJob&);
+    void collectTransfers(bool all=false);
+    void releaseReadback(AsyncReadback& job);
+    RHI::ReadbackState readbackState(const AsyncReadback& job);
+    mutable std::vector<BufferPage> m_bufferPages;
+    mutable std::uint64_t m_bufferReservedBytes=0;
+    mutable std::uint64_t m_bufferBindingRevision=0;
+    bool m_bufferPooling=true;
+    bool m_deviceLocalStreams=false;
+    std::uint64_t uploadSpriteRanges(Buffer&,const void*,const std::vector<InstanceRange>&);
 
     // Bir batch'in 16 doku yuvası (fallback uygulanmış hâli) ve örnekleme
     // kodları — descriptor set önbelleğinin anahtarı. Aynı küme kare içinde
     // tek set paylaşır.
     struct TextureSetKey {
+        std::uint64_t revision = 0;
         std::array<TextureHandle, RHI::kMaxBatchTextures> handles{};
         std::array<SamplerCode, RHI::kMaxBatchTextures>   samplers{};
         bool operator==(const TextureSetKey& o) const {
-            return handles == o.handles && samplers == o.samplers;
+            return revision == o.revision && handles == o.handles && samplers == o.samplers;
         }
     };
     struct TextureSetKeyHash {
         size_t operator()(const TextureSetKey& key) const noexcept {
             std::uint64_t h = 1469598103934665603ull;          // FNV-1a
+            h ^= key.revision; h *= 1099511628211ull;
             for (TextureHandle t : key.handles) { h ^= t; h *= 1099511628211ull; }
             for (SamplerCode c : key.samplers)  { h ^= c; h *= 1099511628211ull; }
             return static_cast<size_t>(h);
         }
     };
 
+    struct OrderSetKey {
+        std::array<VkBuffer,3> buffers{};
+        std::array<std::uint64_t,3> revisions{};
+        std::array<VkDeviceSize,3> ranges{};
+        bool operator==(const OrderSetKey& other) const {
+            return buffers==other.buffers && revisions==other.revisions && ranges==other.ranges;
+        }
+    };
+    struct OrderSetHash {
+        size_t operator()(const OrderSetKey& key) const noexcept {
+            std::uint64_t h=1469598103934665603ull;
+            for(auto value:key.revisions) {h^=value;h*=1099511628211ull;}
+            for(auto value:key.ranges) {h^=value;h*=1099511628211ull;}
+            return static_cast<size_t>(h);
+        }
+    };
+    // 3D doku set'i anahtarı: dört materyal dokusu, örnekleme kodu, gölge
+    // haritası, nokta/spot gölge atlası ve gök panoraması.
+    struct Texture3DKey {
+        std::uint64_t revision = 0;   // doku değişimi (replaceTexture) eski set'i geçersiz kılar
+        std::array<TextureHandle, 4> textures{};
+        SamplerCode sampler = 0;
+        VkImageView shadow = VK_NULL_HANDLE;
+        VkImageView localShadow = VK_NULL_HANDLE;
+        TextureHandle environment = 0;
+        TextureHandle occlusion = 0;
+        TextureHandle reflection = 0;
+        TextureHandle probes = 0;
+        VkImageView reflectionDepth = VK_NULL_HANDLE;
+        bool operator==(const Texture3DKey& o) const {
+            return revision == o.revision && textures == o.textures && sampler == o.sampler && shadow == o.shadow &&
+                   localShadow == o.localShadow && environment == o.environment && occlusion == o.occlusion &&
+                   reflection == o.reflection && reflectionDepth == o.reflectionDepth && probes == o.probes;
+        }
+    };
+    struct Texture3DKeyHash {
+        size_t operator()(const Texture3DKey& key) const noexcept {
+            std::uint64_t h = 1469598103934665603ull;
+            h ^= key.revision; h *= 1099511628211ull;
+            for (TextureHandle t : key.textures) { h ^= t; h *= 1099511628211ull; }
+            h ^= key.sampler; h *= 1099511628211ull;
+            h ^= reinterpret_cast<std::uint64_t>(key.shadow); h *= 1099511628211ull;
+            h ^= reinterpret_cast<std::uint64_t>(key.localShadow); h *= 1099511628211ull;
+            h ^= key.environment; h *= 1099511628211ull;
+            h ^= key.occlusion; h *= 1099511628211ull;
+            h ^= key.reflection; h *= 1099511628211ull;
+            h ^= key.probes; h *= 1099511628211ull;
+            h ^= reinterpret_cast<std::uint64_t>(key.reflectionDepth); h *= 1099511628211ull;
+            return static_cast<size_t>(h);
+        }
+    };
     // Uçuştaki her kareye ait kaynaklar. Kare başında o karenin fence'i
     // beklendiği için hepsi güvenle sıfırlanır.
+    Buffer m_unlitUniforms;
+    VkDescriptorPool m_unlitPool = VK_NULL_HANDLE;
+    VkDescriptorSet m_unlitSet = VK_NULL_HANDLE;
+    struct CullBuffers {
+        Buffer output, scratch, args;
+        VkDescriptorSet set = VK_NULL_HANDLE;
+        VkBuffer source = VK_NULL_HANDLE;
+        std::uint64_t sourceRevision=0;
+        VkDeviceSize sourceOffset=0,sourceRange=0;
+    };
+    std::uint64_t m_textureBindingRevision = 1;
+    bool m_computeSupported = false;
+    VkDescriptorSetLayout m_cullSetLayout = VK_NULL_HANDLE;
+    VkPipelineLayout m_cullLayout = VK_NULL_HANDLE;
+    VkPipeline m_cullPipeline = VK_NULL_HANDLE;
+    bool createCullingResources();
     struct FrameResources {
+        std::vector<CullBuffers> cullBuffers;
+        size_t cullIndex = 0;
+        std::uint64_t serial = 0;
+        RHI::QueueToken completion{};
+        VkCommandPool commandPool=VK_NULL_HANDLE;
         // Descriptor havuzları: etkin havuz dolunca yenisi eklenir, kare
         // başında hepsi sıfırlanır — kare başına batch sayısı sınırı yoktur.
         std::vector<VkDescriptorPool> descriptorPools;
         size_t   activePool       = 0;
         uint32_t setsInActivePool = 0;
         std::unordered_map<TextureSetKey, VkDescriptorSet, TextureSetKeyHash> setCache;
+        std::unordered_map<TextureSetKey,VkDescriptorSet,TextureSetKeyHash> postSetCache;
+        std::unordered_map<TextureSetKey,VkDescriptorSet,TextureSetKeyHash> bloomSetCache;
+        std::unordered_map<OrderSetKey,VkDescriptorSet,OrderSetHash> orderSetCache;
+        std::vector<VkDescriptorPool> persistentPools;
+        size_t persistentPool = 0;
+        uint32_t persistentSets = 0;
+        std::uint64_t textureRevision = 0;
+        std::vector<VkDescriptorPool> indexedPools;
+        size_t indexedPool = 0;
+        uint32_t indexedSets = 0;
+        std::uint64_t indexedRevision = 0;
+        std::unordered_map<IndexedTextures::Key,VkDescriptorSet,IndexedTextures::Hash> indexedCache;
         // Instance arenası: host-visible parçalar + bump imleci. Batch'ler
         // aynı parçayı ofsetle paylaşır; parça dolunca sıradaki kullanılır.
         std::vector<Buffer> instanceChunks;
@@ -169,6 +383,9 @@ private:
         struct UboChunk {
             Buffer          buffer{};
             VkDescriptorSet set = VK_NULL_HANDLE;   // havuz her kare sıfırlanır
+            VkDescriptorSet skinSet = VK_NULL_HANDLE;   // 3D: giydirme bloğu (set 2)
+            VkDescriptorSet instanceSet = VK_NULL_HANDLE;   // 3D: nesne bağı kopya dizisi boyunda
+            VkDescriptorSet lightsSet = VK_NULL_HANDLE;     // 3D: kümelenmiş ışık bloğu (set 3)
         };
         std::vector<UboChunk> uboChunks;
         size_t       uboChunk  = 0;
@@ -177,9 +394,18 @@ private:
         // Kare içi doku yüklemelerinin ara tamponu (büyüyebilir).
         Buffer       staging{};
         VkDeviceSize stagingOffset = 0;
+        // 3D kare ve çizim blokları: parça başına bir set (iki dinamik ofset).
+        std::vector<UboChunk> ubo3D;
+        size_t       ubo3DChunk  = 0;
+        VkDeviceSize ubo3DOffset = 0;
+        std::unordered_map<Texture3DKey, VkDescriptorSet, Texture3DKeyHash> textureSets3D;
     };
 
     // ── Kurulum adımları ─────────────────────────────────────────────────
+    static VKAPI_ATTR VkBool32 VKAPI_CALL validationMessage(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
+        VkDebugUtilsMessageTypeFlagsEXT type, const VkDebugUtilsMessengerCallbackDataEXT* data, void* owner);
+    VkDebugUtilsMessengerEXT m_debugMessenger = VK_NULL_HANDLE;
+    void destroyDebugMessenger();
     bool createInstance();
     bool createSurface();
     bool pickPhysicalDevice();
@@ -187,34 +413,53 @@ private:
     bool createSwapchain(bool vsync);
     void destroySwapchain();
     bool recreateSwapchain();
+    bool preparePresentFence();
+    bool waitPresentations();
     bool createCommandResources();
     bool createPipelineResources();
+    void createPipelineCache();
+    void savePipelineCache();
+    VkPipelineCache m_pipelineCache = VK_NULL_HANDLE;
+    std::string m_pipelineCachePath;
+    std::string m_pipelineConfigKey;
 
     // ── Yardımcılar ──────────────────────────────────────────────────────
     uint32_t findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags props) const;
     bool     createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
-                          VkMemoryPropertyFlags props, Buffer& out) const;
+                           VkMemoryPropertyFlags props, Buffer& out, bool allowPooling=true) const;
     void     destroyBuffer(Buffer& buffer) const;
-    VkCommandBuffer beginOneShot() const;
-    void            endOneShot(VkCommandBuffer cmd) const;
+    VkCommandBuffer beginOneShot();
+    bool            endOneShot(VkCommandBuffer cmd,Buffer* ownedStaging=nullptr,bool wait=false);
+    void imageBarriers(VkCommandBuffer,VkPipelineStageFlags,VkPipelineStageFlags,
+                       std::uint32_t,const VkImageMemoryBarrier*) const;
+    void useTexture(VkCommandBuffer,Texture&,VkImageLayout,VkPipelineStageFlags,VkAccessFlags,
+                    std::uint32_t firstMip=0,std::uint32_t mipCount=0);
+    bool prepareTextureReads(const TextureHandle*,std::size_t,VkPipelineStageFlags,bool conservative=false);
+    void hostReadBarrier(VkCommandBuffer,const Buffer&) const;
+    void finishTextureUpload(VkCommandBuffer,Texture&);
+    void logRuntimeConfiguration();
     void     transitionImage(VkCommandBuffer cmd, VkImage image,
                              VkImageLayout from, VkImageLayout to,
-                             uint32_t mipLevels = 1) const;
+                             uint32_t mipLevels = 1,
+                             VkPipelineStageFlags shaderStages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT) const;
     // shader ≠ 0 → kullanıcı shader'ının fragment modülü (yoksa varsayılan).
-    VkPipeline pipelineFor(VkFormat format, BlendMode blend, ShaderHandle shader = kDefaultShader);
+    VkPipeline pipelineFor(VkFormat format, BlendMode blend, ShaderHandle shader = kDefaultShader, std::uint8_t variant = 0);
     VkPipeline meshPipelineFor(VkFormat format, BlendMode blend,
                                ShaderHandle shader = kDefaultShader);
     // vertex ≠ 0: kullanıcı shader'ının köşe aşaması (yoksa motorun hazır aşaması).
     VkPipeline createBatchPipeline(VkFormat format, BlendMode blend, bool mesh,
-                                   VkShaderModule fragment, VkShaderModule vertex = VK_NULL_HANDLE);
+                                   VkShaderModule fragment, VkShaderModule vertex = VK_NULL_HANDLE, std::uint8_t variant = 0, bool sprite = false, VkPipelineLayout layout = VK_NULL_HANDLE);
+    bool m_solidTextures = false;
+    std::uint8_t specializedVariant(const LightingUniforms* lighting,std::uint16_t mask,const TextureHandle* textures,size_t count) const;
     VkShaderModule fragmentModuleFor(ShaderHandle shader) const;
     VkShaderModule vertexModuleFor(ShaderHandle shader, bool mesh) const;
-    VkPipeline postPipelineFor(VkFormat format, bool additive);
+    VkPipeline postPipelineFor(VkFormat format,std::uint8_t blend,PostPass pass=PostPass::Copy,std::uint32_t features=0);
     // Örnekleme kodu (≠ 0) için sampler (önbellekli).
     VkSampler  samplerFor(const Texture& tex, SamplerCode code);
     VkDescriptorPool createBatchDescriptorPool() const;
     VkDescriptorSet  allocateBatchSet(FrameResources& frame,
                                       VkDescriptorSetLayout layout = VK_NULL_HANDLE);
+    VkDescriptorSet allocatePersistentSet(FrameResources& frame, VkDescriptorSetLayout layout);
     bool             allocateInstances(FrameResources& frame, VkDeviceSize bytes,
                                        VkBuffer& outBuffer, VkDeviceSize& outOffset,
                                        void*& outPtr);
@@ -226,7 +471,7 @@ private:
                                    const SamplerCode* samplers, BlendMode blend,
                                    const glm::mat4& viewProjection,
                                    const LightingUniforms* lighting,
-                                   std::uint64_t lightingRevision, ShaderHandle shader);
+                                   std::uint64_t lightingRevision, ShaderHandle shader, std::uint16_t textureMask);
     void             deferDestroy(Buffer& buffer);
     bool             bindDrawState(VkPipeline pipeline, VkBuffer vertexBuffer,
                                    VkDeviceSize vertexOffset, const TextureHandle* textures,
@@ -242,11 +487,12 @@ private:
     TextureHandle storeTexture(const Texture& tex);
     Texture*       lookupTexture(TextureHandle handle);
     const Texture* lookupTexture(TextureHandle handle) const;
+    Texture* lookupNativeRead(const NativeTextureRead&);
 
     // ── Tembel dynamic-rendering pass yönetimi ───────────────────────────
     // Swapchain görüntüsünü ilk gerçekten gerektiği anda alır (geç alma).
     bool acquireImage();
-    void ensureRendering();
+    void ensureRendering(bool discard=false);
     void endRendering();
     void flushPendingClear();
     VkImageView   targetImageView(RenderTargetHandle target) const;
@@ -263,6 +509,7 @@ private:
     std::string      m_deviceName     = "Vulkan";
     bool             m_vsync          = true;
     bool             m_validation     = false;
+    std::string m_presentationMode = "unknown";
 
     // Swapchain
     VkSwapchainKHR           m_swapchain = VK_NULL_HANDLE;
@@ -271,6 +518,11 @@ private:
     std::vector<VkImage>     m_swapchainImages;
     std::vector<VkImageView> m_swapchainViews;
     std::vector<VkSemaphore> m_renderFinished;   // sunum başına (görüntü başına)
+    std::vector<VkFence> m_presentFences;
+    std::vector<std::uint8_t> m_presentPending;
+    std::uint8_t m_presentFenceMode=0; // 0 legacy, 1 EXT, 2 KHR maintenance1
+    bool m_surfaceMaintenanceExt=false,m_surfaceMaintenanceKhr=false;
+    bool m_swapchainTransferSource=false;
     uint32_t                 m_imageIndex = 0;
     bool                     m_swapchainDirty = false;
     bool                     m_imageAcquired = false;   // bu karede görüntü alındı mı
@@ -278,7 +530,6 @@ private:
     bool                     m_lastFrameNoImage = false;
 
     // Kare kaynakları
-    VkCommandPool                m_commandPool = VK_NULL_HANDLE;
     std::vector<VkCommandBuffer> m_commandBuffers;
     std::vector<VkSemaphore>     m_imageAvailable;
     std::vector<VkFence>         m_inFlight;
@@ -292,6 +543,25 @@ private:
     VkPipelineLayout      m_pipelineLayout = VK_NULL_HANDLE;
     VkShaderModule        m_vertModule     = VK_NULL_HANDLE;
     VkShaderModule        m_fragModule     = VK_NULL_HANDLE;
+    VkShaderModule m_halfFragModule = VK_NULL_HANDLE;
+    VkShaderModule m_spriteVertModule = VK_NULL_HANDLE;
+    VkShaderModule m_spriteColorVert=VK_NULL_HANDLE,m_spriteColorFrag=VK_NULL_HANDLE,m_spriteColorPull=VK_NULL_HANDLE;
+    VkShaderModule m_solidSpriteVert=VK_NULL_HANDLE,m_solidSpriteFrag=VK_NULL_HANDLE;
+    VkShaderModule m_pullVertModule = VK_NULL_HANDLE;
+    VkDescriptorSetLayout m_pullSetLayout = VK_NULL_HANDLE;
+    VkPipelineLayout m_pullLayout = VK_NULL_HANDLE;
+    bool m_orderedSupported=false;
+    VkDeviceSize m_maxStorageBufferRange = 0;
+    std::uint32_t m_maxTextureDimension=0,m_maxTargetDimension=0;
+    VkDeviceSize m_storageBufferAlignment=1,m_maxBufferAllocationSize=0;
+    std::uint32_t m_maxCullGroups=0;
+    bool createOrderedResources();
+    bool m_float16 = false, m_halfIO = false;
+    VkShaderModule m_ioVertModule = VK_NULL_HANDLE, m_ioMeshVertModule = VK_NULL_HANDLE;
+    bool m_indexedSupported = false;
+    VkDescriptorSetLayout m_indexedSetLayout = VK_NULL_HANDLE;
+    VkPipelineLayout m_indexedLayout = VK_NULL_HANDLE;
+    VkShaderModule m_indexedFrag = VK_NULL_HANDLE, m_indexedHalfFrag = VK_NULL_HANDLE;
     struct PipelineEntry {
         VkFormat     format;
         BlendMode    blend;
@@ -303,6 +573,8 @@ private:
     // vertex() varsa köşe modülleri ([0] quad, [1] mesh); m_shaderModules ile aynı sıra.
     std::vector<std::array<VkShaderModule, 2>> m_vertexModules;
     std::vector<PipelineEntry> m_pipelines;
+    struct FastPipeline { VkFormat format; BlendMode blend; std::uint8_t variant; VkPipeline pipeline; };
+    std::vector<FastPipeline> m_fastPipelines;
     std::vector<PipelineEntry> m_meshPipelines;
     VkShaderModule        m_meshVertModule = VK_NULL_HANDLE;
     // Tam ekran (post-processing) geçişi: 2 dokulu set + push constant.
@@ -312,10 +584,17 @@ private:
     VkShaderModule        m_postFragModule     = VK_NULL_HANDLE;
     struct PostPipelineEntry {
         VkFormat   format;
-        bool       additive;
+        std::uint8_t blend;   // fullscreenBlend
+        PostPass pass;
+        std::uint32_t features;
         VkPipeline pipeline;
     };
     std::vector<PostPipelineEntry> m_postPipelines;
+    VkDescriptorSetLayout m_bloomSetLayout = VK_NULL_HANDLE;
+    VkPipelineLayout m_bloomLayout = VK_NULL_HANDLE;
+    VkPipeline m_bloomPipeline = VK_NULL_HANDLE;
+    bool m_bloomAttempted = false;
+    bool createBloomPipeline();
     double m_drawableWaitMs = 0.0;   // vkAcquireNextImageKHR beklemesi (artan sayaç)
     // Sampler'lar: (filtre 3 × kenar 3 × mipmap 2); VK_NULL_HANDLE = henüz yok.
     static constexpr size_t kSamplerSlots = 18;
@@ -348,7 +627,6 @@ private:
     float           m_lastFlipY = 0.f;
 
     std::vector<Texture>      m_textures;
-    std::vector<std::uint16_t> m_textureGen;   // yuva nesli (RHI::packHandle)
     std::vector<RetiredTexture> m_retiredTextures;
     std::uint64_t             m_frameSerial = 0;   // başlatılan son karenin sıra numarası
     void releaseTexture(Texture& tex);
@@ -360,14 +638,124 @@ private:
     void collectRetiredTextures(bool all);
     std::vector<RenderTarget> m_targets;
     // Kalıcı instance tamponları: handle = index + 1; buffer boşsa yuva boş.
+    struct RetainedVersion { Buffer buffer{}; std::uint64_t lastUse = 0;RHI::QueueToken completion{}; };
     struct RetainedBuffer {
         Buffer buffer{};
         size_t count = 0;
+        std::uint64_t lastUse = 0;
+        std::vector<RetainedVersion> previous;
     };
+    std::uint64_t m_completedSerial = 0;
+    std::vector<RetainedVersion> m_retiredBuffers;
+    struct RetiredPipeline {VkPipeline pipeline=VK_NULL_HANDLE;std::uint64_t frame=0;RHI::QueueToken completion{};};
+    std::vector<RetiredPipeline> m_retiredPipelines;
+    void collectRetiredBuffers(bool all);
     std::vector<RetainedBuffer> m_retained;
+    RHI::ResourceSlots m_retainedSlots,m_spriteSlots,m_targetSlots,m_shaderSlots,m_textureSlots;
+    struct SpriteVersion { Buffer buffer{}; size_t capacity=0; std::uint64_t revision=0,lastUse=0; };
+    struct SpriteVersions { std::vector<SpriteVersion> versions; size_t current=0; };
+    struct SpriteBuffer {
+        SpriteStreamHistory history;
+        SpriteVersions transforms,appearances;
+        bool alive=false,mayHaveSdf=true;
+    };
+    std::vector<SpriteBuffer> m_sprites;
+    VkPipeline spritePipelineFor(VkFormat format,BlendMode blend,std::uint8_t variant);
+    std::vector<FastPipeline> m_spritePipelines, m_indexedPipelines;
 
     // Ekran görüntüsü
     bool m_captureRequested = false;
     std::vector<unsigned char> m_captureData;
     int  m_captureWidth = 0, m_captureHeight = 0;
+
+    // ── 3D kaynakları ────────────────────────────────────────────────────
+    struct Mesh3D {
+        Buffer        buffer{};        // köşeler, ardından indeksler (aygıt belleği)
+        VkDeviceSize  indexOffset = 0;
+        std::uint32_t indexCount  = 0;
+        bool          inUse = false;
+    };
+    struct RetiredDepth { DepthImage image{}; std::uint64_t frame = 0; RHI::QueueToken completion{}; };
+    struct Pipeline3D { std::uint32_t key = 0; VkFormat format = VK_FORMAT_UNDEFINED; VkPipeline pipeline = VK_NULL_HANDLE; };
+    std::vector<Mesh3D>       m_meshes3D;
+    RHI::ResourceSlots        m_meshSlots3D;
+    // Bükülmüş mesh akışları: karenin örnek arenasında, kare başında sıfırlanır.
+    struct VertexStream3D { VkBuffer buffer = VK_NULL_HANDLE; VkDeviceSize offset = 0; };
+    std::vector<VertexStream3D> m_vertexStreams3D;
+    std::vector<RetiredDepth> m_retiredDepth3D;
+    std::vector<Pipeline3D>   m_pipelines3D;
+    VkDescriptorSetLayout m_uniformLayout3D = VK_NULL_HANDLE;   // set 0: kare + çizim blokları
+    VkDescriptorSetLayout m_textureLayout3D = VK_NULL_HANDLE;   // set 1: 4 doku + gölge + atlas + panorama + AO + yansıma (derinlik, renk)
+    VkDescriptorSetLayout m_skinLayout3D    = VK_NULL_HANDLE;   // set 2: giydirme bloğu (dinamik ofset)
+    VkDescriptorSetLayout m_lightsLayout3D  = VK_NULL_HANDLE;   // set 3: kümelenmiş ışıklar (dinamik ofset)
+    VkPipelineLayout      m_layout3D        = VK_NULL_HANDLE;
+    // mesh köşe/parça, gökyüzü köşe/parça, çizgi köşe/parça, giydirmeli mesh köşe
+    // 0/1 mesh, 2/3 gök, 4/5 çizgi, 6 giydirmeli köşe, 7/8 kopyalı, 9/10/11 hız
+    // köşesi (tekli, giydirmeli, kopyalı), 12 hız parça aşaması.
+    VkShaderModule m_modules3D[13] = {};
+    VkSampler      m_samplers3D[12] = {};                      // (yakın, doğrusal) × kenar × mipmap
+    VkSampler      m_shadowSampler3D = VK_NULL_HANDLE;
+    VkSampler      m_envSampler3D = VK_NULL_HANDLE;            // panorama: u tekrar, v kenarda
+    // Bu karenin giydirme blokları (set, dinamik ofset).
+    std::vector<std::pair<VkDescriptorSet, std::uint32_t>> m_skins3D;
+    VkImageView    m_localShadowView3D = VK_NULL_HANDLE;
+    TextureHandle  m_environment3D = kInvalidTexture;
+    TextureHandle  m_occlusion3D = kInvalidTexture;
+    // Ekran uzayı yansımaları: önceki karenin rengi (mip zincirli; üç doğrusal
+    // örnekleyici) ve ön geçişin derinliği (yoksa beyaz / gölgesiz derinlik).
+    TextureHandle  m_reflection3D = kInvalidTexture;
+    TextureHandle  m_probes3D = kInvalidTexture;
+    VkImageView    m_reflectionDepth3D = VK_NULL_HANDLE;
+    VkSampler      m_reflectionSampler3D = VK_NULL_HANDLE;
+    TextureHandle  m_white3D = kInvalidTexture, m_flatNormal3D = kInvalidTexture;
+    // Ekran uzayı 3D geçişleri (screen3d): set 0 = Screen3D bloğu (dinamik
+    // ofset) + kaynak + derinlik; kenarda kalan doğrusal / en yakın örnekleyiciler.
+    VkDescriptorSetLayout m_screenLayout3D = VK_NULL_HANDLE;
+    VkPipelineLayout      m_screenPipelineLayout3D = VK_NULL_HANDLE;
+    VkShaderModule        m_screenModules3D[2] = {};
+    VkSampler             m_screenLinear3D = VK_NULL_HANDLE, m_screenNearest3D = VK_NULL_HANDLE;
+    struct ScreenPipeline3D {
+        VkFormat format = VK_FORMAT_UNDEFINED;
+        int  blend = 0;       // 0 yok, 1 ön-çarpılmış, 2 örtüyle ekleme
+        bool depth = false;   // hedefin derinlik eki var (sınanmaz, yazılmaz)
+        VkPipeline pipeline = VK_NULL_HANDLE;
+    };
+    std::vector<ScreenPipeline3D> m_screenPipelines3D;
+    DepthImage     m_noShadow3D{};
+    bool  m_3DReady = false, m_3DFailed = false;
+    bool  m_anisotropy = false;
+    float m_maxAnisotropy = 1.f;
+    bool  m_in3D = false, m_shadowPass3D = false, m_depthBias3D = false;
+    bool  m_velocityPass3D = false;   // hız geçişi (m_shadowPass3D de açık: doku/ışık yok)
+    Frame3DUniforms m_frame3D{};
+    VkImageView     m_shadowView3D = VK_NULL_HANDLE;
+    size_t          m_frameChunk3D = SIZE_MAX;   // kare bloğunun bulunduğu parça
+    std::uint32_t   m_frameOffset3D = 0;
+    // Geçişin kümelenmiş ışık bloğu (set 3; gölge geçişinde yok).
+    VkDescriptorSet m_lightsSet3D = VK_NULL_HANDLE;
+    std::uint32_t   m_lightsOffset3D = 0;
+    bool ensure3D();
+    void shutdown3D();
+    bool createDepthImage(std::uint32_t width, std::uint32_t height, VkImageUsageFlags usage, DepthImage& out);
+    void destroyDepthImage(DepthImage& image);
+    void retireDepthImage(DepthImage& image);
+    void collectRetiredDepth(bool all);
+    void depthBarrier(DepthImage& image, VkImageLayout layout);
+    RenderTarget* targetEntry(RenderTargetHandle target);
+    // bias: gölge çeşitlerinde eğime göre derinlik sapması (derinlik ön geçişinde yok).
+    VkPipeline pipeline3D(int kind, VkFormat format, Blend3D blend, CullMode3D cull, bool test, bool write,
+                          bool bias = false);
+    VkPipeline screenPipeline3D(VkFormat format, int blend, bool depth);
+    RenderTargetHandle createDepthOnlyTarget(int width, int height, bool sampled);
+    // Karenin 3D UBO parçasına bir blok yazar (kare bloğu olmadan).
+    bool uniform3D(const void* data, std::size_t bytes, VkBuffer& buffer, std::uint32_t& offset);
+    // Kümelenmiş ışık bloğunu karenin 3D tamponuna yazar (m_lightsSet3D / m_lightsOffset3D).
+    bool uploadLights3D(const Lights3DUniforms& lights);
+    // Bloğu bu karenin 3D tamponuna yazar; kare bloğu aynı parçada değilse önce onu da yazar.
+    // instanced: nesne bağı (binding 1) kopya dizisinin boyunda okunur.
+    bool upload3D(const void* data, std::size_t bytes, VkDescriptorSet& set, std::uint32_t offsets[2],
+                  bool instanced = false);
+    void submitMesh3D(const Mesh3DDraw& draw, const Object3DUniforms* objects, std::uint32_t instances);
+    VkSampler sampler3D(const Texture& texture, SamplerCode code);
+    VkDescriptorSet textureSet3D(const std::array<TextureHandle, 4>& textures, SamplerCode code);
 };

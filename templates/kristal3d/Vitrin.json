@@ -1,0 +1,5963 @@
+{
+ "name": "Vitrin",
+ "entities": [
+  {
+   "Tag": {
+    "name": "Kamera 3D"
+   },
+   "Transform": {
+    "position": [
+     0.9,
+     1.75,
+     5.0
+    ],
+    "rotation": [
+     -3.0,
+     5.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Camera3D": {
+    "projection": "perspective",
+    "fov": 60.0,
+    "near": 0.1,
+    "far": 300.0,
+    "primary": true
+   }
+  },
+  {
+   "Tag": {
+    "name": "Güneş"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     20.0,
+     0.0
+    ],
+    "rotation": [
+     -11.0,
+     128.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "directional",
+    "color": [
+     1.0,
+     0.78,
+     0.55
+    ],
+    "intensity": 2.2,
+    "castShadows": true,
+    "enabled": true
+   }
+  },
+  {
+   "Tag": {
+    "name": "Zemin"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     90.0,
+     1.0,
+     90.0
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "plane",
+    "color": [
+     0.07,
+     0.07,
+     0.075,
+     1.0
+    ],
+    "roughness": 0.1
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S1"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S1"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D1"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D1"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 1"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S2"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S2"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D2"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D2"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 2"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -5.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S3"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S3"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D3"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D3"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 3"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S4"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -15.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S4"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -15.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D4"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -15.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D4"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -15.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 4"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -15.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S5"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S5"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D5"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D5"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 5"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -20.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S6"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S6"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D6"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D6"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 6"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S7"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -30.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S7"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -30.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D7"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -30.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D7"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -30.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 7"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -30.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S8"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -35.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S8"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -35.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D8"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -35.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D8"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -35.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 8"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -35.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S9"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S9"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D9"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D9"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 9"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun S10"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     4.0,
+     -45.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide S10"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     0.2,
+     -45.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Sütun D10"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     4.0,
+     -45.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.1,
+     8.0,
+     1.1
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kaide D10"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     0.2,
+     -45.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.6,
+     0.4,
+     1.6
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.6,
+     0.57,
+     0.52,
+     1.0
+    ],
+    "roughness": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kiriş 10"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     8.3,
+     -45.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     11.4,
+     0.6,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Saçak S"
+   },
+   "Transform": {
+    "position": [
+     -5.0,
+     8.9,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.3,
+     0.6,
+     47.0
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Saçak D"
+   },
+   "Transform": {
+    "position": [
+     5.0,
+     8.9,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.3,
+     0.6,
+     47.0
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.75
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kapı ayağı S"
+   },
+   "Transform": {
+    "position": [
+     -6.5,
+     7.0,
+     -52.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     2.2,
+     14.0,
+     2.2
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.7
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kapı ayağı D"
+   },
+   "Transform": {
+    "position": [
+     6.5,
+     7.0,
+     -52.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     2.2,
+     14.0,
+     2.2
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.7
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kapı lentosu"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     14.8,
+     -52.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     15.2,
+     1.8,
+     2.4
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.78,
+     0.74,
+     0.67,
+     1.0
+    ],
+    "roughness": 0.7
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 1"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 1"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 1"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 2"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 2"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 2"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -2.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 3"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 3"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 3"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 4"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 4"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 4"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -7.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 5"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 5"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 5"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 6"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 6"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 6"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -12.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 7"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 7"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 7"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 8"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 8"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 8"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -17.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 9"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 9"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 9"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 10"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 10"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 10"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -22.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 11"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 11"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 11"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 12"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 12"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 12"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -27.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 13"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 13"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 13"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 14"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 14"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 14"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -32.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 15"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 15"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 15"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 16"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 16"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 16"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -37.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 17"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 17"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 17"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 18"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 18"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 18"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -42.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 19"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     1.2,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 19"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 19"
+   },
+   "Transform": {
+    "position": [
+     -3.4,
+     2.55,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener direği 20"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     1.2,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.08,
+     2.4,
+     0.08
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.12,
+     0.11,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.4,
+    "metallic": 0.8
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener 20"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.3,
+     0.3,
+     0.3
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     1.0,
+     0.9,
+     0.75,
+     1.0
+    ],
+    "roughness": 0.3,
+    "emissive": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "emissiveStrength": 9.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Fener ışığı 20"
+   },
+   "Transform": {
+    "position": [
+     3.4,
+     2.55,
+     -47.5
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.72,
+     0.42
+    ],
+    "intensity": 3.5,
+    "castShadows": false,
+    "enabled": true,
+    "range": 7.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal kaidesi 1"
+   },
+   "Transform": {
+    "position": [
+     -1.9,
+     0.45,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.16,
+     0.15,
+     0.15,
+     1.0
+    ],
+    "roughness": 0.35
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal 1"
+   },
+   "Transform": {
+    "position": [
+     -1.9,
+     1.65,
+     -10.0
+    ],
+    "rotation": [
+     12.0,
+     45.0,
+     8.0
+    ],
+    "scale": [
+     0.38,
+     1.3,
+     0.38
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.125,
+     0.425,
+     0.5,
+     1.0
+    ],
+    "roughness": 0.1,
+    "metallic": 0.1,
+    "emissive": [
+     0.25,
+     0.85,
+     1.0
+    ],
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal ışığı 1"
+   },
+   "Transform": {
+    "position": [
+     -1.9,
+     1.7,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     0.25,
+     0.85,
+     1.0
+    ],
+    "intensity": 4.0,
+    "castShadows": false,
+    "enabled": true,
+    "range": 6.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal kaidesi 2"
+   },
+   "Transform": {
+    "position": [
+     2.1,
+     0.45,
+     -16.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.16,
+     0.15,
+     0.15,
+     1.0
+    ],
+    "roughness": 0.35
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal 2"
+   },
+   "Transform": {
+    "position": [
+     2.1,
+     1.65,
+     -16.0
+    ],
+    "rotation": [
+     12.0,
+     65.0,
+     8.0
+    ],
+    "scale": [
+     0.38,
+     1.3,
+     0.38
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.5,
+     0.15,
+     0.375,
+     1.0
+    ],
+    "roughness": 0.1,
+    "metallic": 0.1,
+    "emissive": [
+     1.0,
+     0.3,
+     0.75
+    ],
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal ışığı 2"
+   },
+   "Transform": {
+    "position": [
+     2.1,
+     1.7,
+     -16.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.3,
+     0.75
+    ],
+    "intensity": 4.0,
+    "castShadows": false,
+    "enabled": true,
+    "range": 6.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal kaidesi 3"
+   },
+   "Transform": {
+    "position": [
+     -2.3,
+     0.45,
+     -24.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.16,
+     0.15,
+     0.15,
+     1.0
+    ],
+    "roughness": 0.35
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal 3"
+   },
+   "Transform": {
+    "position": [
+     -2.3,
+     1.65,
+     -24.0
+    ],
+    "rotation": [
+     12.0,
+     85.0,
+     8.0
+    ],
+    "scale": [
+     0.38,
+     1.3,
+     0.38
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.25,
+     0.5,
+     0.3,
+     1.0
+    ],
+    "roughness": 0.1,
+    "metallic": 0.1,
+    "emissive": [
+     0.5,
+     1.0,
+     0.6
+    ],
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal ışığı 3"
+   },
+   "Transform": {
+    "position": [
+     -2.3,
+     1.7,
+     -24.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     0.5,
+     1.0,
+     0.6
+    ],
+    "intensity": 4.0,
+    "castShadows": false,
+    "enabled": true,
+    "range": 6.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal kaidesi 4"
+   },
+   "Transform": {
+    "position": [
+     1.8,
+     0.45,
+     -31.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.16,
+     0.15,
+     0.15,
+     1.0
+    ],
+    "roughness": 0.35
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal 4"
+   },
+   "Transform": {
+    "position": [
+     1.8,
+     1.65,
+     -31.0
+    ],
+    "rotation": [
+     12.0,
+     105.0,
+     8.0
+    ],
+    "scale": [
+     0.38,
+     1.3,
+     0.38
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.15,
+     0.3,
+     0.5,
+     1.0
+    ],
+    "roughness": 0.1,
+    "metallic": 0.1,
+    "emissive": [
+     0.3,
+     0.6,
+     1.0
+    ],
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal ışığı 4"
+   },
+   "Transform": {
+    "position": [
+     1.8,
+     1.7,
+     -31.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     0.3,
+     0.6,
+     1.0
+    ],
+    "intensity": 4.0,
+    "castShadows": false,
+    "enabled": true,
+    "range": 6.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal kaidesi 5"
+   },
+   "Transform": {
+    "position": [
+     -1.5,
+     0.45,
+     -38.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.9,
+     0.9,
+     0.9
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     0.16,
+     0.15,
+     0.15,
+     1.0
+    ],
+    "roughness": 0.35
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal 5"
+   },
+   "Transform": {
+    "position": [
+     -1.5,
+     1.65,
+     -38.0
+    ],
+    "rotation": [
+     12.0,
+     125.0,
+     8.0
+    ],
+    "scale": [
+     0.38,
+     1.3,
+     0.38
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cube",
+    "color": [
+     0.5,
+     0.275,
+     0.1,
+     1.0
+    ],
+    "roughness": 0.1,
+    "metallic": 0.1,
+    "emissive": [
+     1.0,
+     0.55,
+     0.2
+    ],
+    "emissiveStrength": 4.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Kristal ışığı 5"
+   },
+   "Transform": {
+    "position": [
+     -1.5,
+     1.7,
+     -38.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.55,
+     0.2
+    ],
+    "intensity": 4.0,
+    "castShadows": false,
+    "enabled": true,
+    "range": 6.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 1"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 1"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -4.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 2"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -7.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 2"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -7.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 3"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 3"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -10.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 4"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -13.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 4"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -13.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 5"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -16.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 5"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -16.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 6"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -19.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 6"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -19.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 7"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -22.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 7"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -22.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 8"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 8"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -25.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 9"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -28.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 9"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -28.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 10"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -31.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 10"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -31.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 11"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -34.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 11"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -34.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 12"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -37.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 12"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -37.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 13"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 13"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -40.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 14"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -43.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 14"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -43.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 15"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.18,
+     -46.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 15"
+   },
+   "Transform": {
+    "position": [
+     -7.2,
+     0.5,
+     -46.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum 16"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.18,
+     -49.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     0.12,
+     0.36,
+     0.12
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "cylinder",
+    "color": [
+     1.0,
+     0.95,
+     0.85,
+     1.0
+    ],
+    "roughness": 0.6,
+    "emissive": [
+     1.0,
+     0.6,
+     0.25
+    ],
+    "emissiveStrength": 6.0,
+    "castShadows": false
+   }
+  },
+  {
+   "Tag": {
+    "name": "Mum ışığı 16"
+   },
+   "Transform": {
+    "position": [
+     7.2,
+     0.5,
+     -49.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "Light3D": {
+    "type": "point",
+    "color": [
+     1.0,
+     0.6,
+     0.3
+    ],
+    "intensity": 1.6,
+    "castShadows": false,
+    "enabled": true,
+    "range": 3.5
+   }
+  },
+  {
+   "Tag": {
+    "name": "Krom küre S"
+   },
+   "Transform": {
+    "position": [
+     -1.9,
+     0.6,
+     -7.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     0.95,
+     0.95,
+     0.95,
+     1.0
+    ],
+    "roughness": 0.06,
+    "metallic": 1.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Krom küre D"
+   },
+   "Transform": {
+    "position": [
+     1.9,
+     0.6,
+     -13.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.2,
+     1.2,
+     1.2
+    ]
+   },
+   "MeshRenderer": {
+    "source": "primitive",
+    "primitive": "sphere",
+    "color": [
+     0.95,
+     0.95,
+     0.95,
+     1.0
+    ],
+    "roughness": 0.06,
+    "metallic": 1.0
+   }
+  },
+  {
+   "Tag": {
+    "name": "Robot"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     -5.5
+    ],
+    "rotation": [
+     0.0,
+     -25.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "source": "model",
+    "modelPath": "Models/Robot.glb",
+    "color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "modelMaterials": true
+   },
+   "Animator3D": {
+    "clip": "Bekle",
+    "playing": true,
+    "loop": true,
+    "blendTime": 0.15
+   }
+  }
+ ],
+ "settings": {
+  "gravity": [
+   0.0,
+   0.0
+  ],
+  "music": "",
+  "musicVolume": 0.5,
+  "environment3D": {
+   "sky": {
+    "physical": true,
+    "lighting": true,
+    "haze": 2.5
+   },
+   "fog": {
+    "enabled": true,
+    "color": [
+     0.9,
+     0.75,
+     0.6
+    ],
+    "start": 0.0,
+    "end": 100.0,
+    "density": 0.025
+   },
+   "shadows": {
+    "size": 4096,
+    "distance": 70.0,
+    "bias": 1.0,
+    "cascades": 4
+   },
+   "occlusion": {
+    "enabled": true,
+    "radius": 0.8,
+    "power": 1.0
+   },
+   "volumetric": {
+    "enabled": true,
+    "intensity": 2.0,
+    "anisotropy": 0.7,
+    "distance": 70.0
+   },
+   "autoExposure": {
+    "enabled": true,
+    "min": -2.0,
+    "max": 3.0,
+    "compensation": 0.0,
+    "speed": 3.0
+   },
+   "bloom": {
+    "enabled": true,
+    "intensity": 0.07,
+    "spread": 0.65
+   },
+   "antialias": "taa",
+   "reflections": {
+    "enabled": true,
+    "distance": 60.0,
+    "thickness": 0.35,
+    "roughness": 0.6
+   }
+  }
+ }
+}

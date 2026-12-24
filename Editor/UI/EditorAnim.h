@@ -35,6 +35,9 @@ float itemActive(float speed = 26.f);
 
 // Verilen id için bir bayrağın (seçili, aktif ...) animasyonlu hâli.
 float toggle(ImGuiID id, bool on, float speed = 16.f);
+// approach gibi, ama ilk görüşte değer doğrudan hedeftir (açılışta sıçrama
+// yok); sonraki değişimler kayarak gelir (seçim çubuğu, sekme alt çizgisi).
+float glide(ImGuiID id, float target, float speed = 16.f);
 
 // 0..1 arası yumuşak giriş-çıkış eğrisi (doğrusal geçişten daha organik).
 float smoothstep(float t);

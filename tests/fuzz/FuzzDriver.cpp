@@ -1,6 +1,6 @@
 // Fuzz sürücüsü (libFuzzer olmayan derleyiciler için; C5.2).
 //
-//   MyEngineFuzz_scene [--iterations N] [--seconds T] [--seed S] [--max-len L]
+//   CrowEngineFuzz_scene [--iterations N] [--seconds T] [--seed S] [--max-len L]
 //                      [--keep-last DOSYA] [--repro DOSYA] <çekirdek dosya/klasör>...
 //
 // Çekirdekleri olduğu gibi, sonra rastgele bozarak hedefe verir: bit çevirme,

@@ -20,6 +20,7 @@ class SpriteSlicerPanel {
 public:
     // target: düzenlenecek nesne (entt::null: Uygula yeni nesne kurar).
     void open(Scene& scene, const std::string& imagePath, entt::entity target);
+    void close() { m_open = false; m_image = {}; m_empty.clear(); m_target = entt::null; }
     bool isOpen() const { return m_open; }
     // true: sahne değişti (geçmişe kaydedilir). spawnAt: yeni nesnenin yeri.
     // created: yeni kurulan nesne (seçmek için).
@@ -28,6 +29,7 @@ public:
 private:
     void drawSheet(float width, float height);
     bool apply(Scene& scene, glm::vec2 spawnAt, entt::entity* created);
+    bool clipsFit() const;
     void toggleFrame(int frame, bool range);
 
     bool  m_open = false;

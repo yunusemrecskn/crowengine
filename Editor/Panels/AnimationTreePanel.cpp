@@ -1,9 +1,11 @@
 #include "Editor/Panels/AnimationTreePanel.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/UI/EditorWidgets.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Scene/Scene.h"
 #include "Scene/Components/Components.h"
 #include "Systems/AnimationTree.h"
+#include "Systems/Animation3D.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -12,11 +14,15 @@
 
 namespace {
 
-// Nesnedeki oynatılabilir animasyonlar: AnimationPlayer'ınkiler, sonra sprite klipleri.
+// Nesnedeki oynatılabilir animasyonlar: AnimationPlayer'ınkiler, 3D modelinkiler
+// (Model Animasyonu), sonra sprite klipleri.
 std::vector<std::string> animationNames(const entt::registry& reg, entt::entity e) {
     std::vector<std::string> out;
     if (const auto* ap = reg.try_get<AnimationPlayerComponent>(e))
         for (const AnimationClip& c : ap->animations) out.push_back(c.name);
+    if (reg.all_of<Animator3DComponent>(e))
+        for (const std::string& c : Animation3D::clips(reg, e))
+            if (std::find(out.begin(), out.end(), c) == out.end()) out.push_back(c);
     if (const auto* sprite = reg.try_get<SpriteAnimationComponent>(e))
         for (const SpriteClip& c : sprite->clips)
             if (std::find(out.begin(), out.end(), c.name) == out.end()) out.push_back(c.name);
@@ -28,7 +34,7 @@ bool animationCombo(const char* id, std::string& value, const std::vector<std::s
     if (EditorUI::BeginCombo(id, value.empty() ? "—" : value.c_str())) {
         for (const std::string& n : names)
             if (ImGui::Selectable(n.c_str(), n == value)) { value = n; changed = true; }
-        if (names.empty()) ImGui::TextDisabled("Nesnede animasyon ya da sprite klibi yok.");
+        if (names.empty()) ImGui::TextDisabled(tr("Nesnede animasyon, model animasyonu ya da sprite klibi yok."));
         ImGui::EndCombo();
     }
     return changed;
@@ -60,8 +66,8 @@ ImVec2 edgePoint(ImVec2 center, ImVec2 half, ImVec2 dir) {
 
 const char* compareLabel(AnimCompare op) {
     switch (op) {
-        case AnimCompare::IsTrue:   return "açık";
-        case AnimCompare::IsFalse:  return "kapalı";
+        case AnimCompare::IsTrue:   return tr("açık");
+        case AnimCompare::IsFalse:  return tr("kapalı");
         case AnimCompare::Greater:  return ">";
         case AnimCompare::Less:     return "<";
         case AnimCompare::Equal:    return "=";
@@ -72,16 +78,16 @@ const char* compareLabel(AnimCompare op) {
 
 const char* typeLabel(AnimParamType t) {
     switch (t) {
-        case AnimParamType::Bool:    return "Bayrak";
-        case AnimParamType::Float:   return "Sayı";
-        case AnimParamType::Trigger: return "Tetik";
+        case AnimParamType::Bool:    return tr("Bayrak");
+        case AnimParamType::Float:   return tr("Sayı");
+        case AnimParamType::Trigger: return tr("Tetik");
     }
     return "?";
 }
 
-std::string conditionText(const AnimationTreeComponent& tree, const AnimTransition& tr) {
+std::string conditionText(const AnimationTreeComponent& tree, const AnimTransition& tn) {
     std::string out;
-    for (const AnimCondition& c : tr.conditions) {
+    for (const AnimCondition& c : tn.conditions) {
         if (!out.empty()) out += " ve ";
         out += c.param;
         const int i = tree.findParam(c.param);
@@ -91,10 +97,10 @@ std::string conditionText(const AnimationTreeComponent& tree, const AnimTransiti
             std::snprintf(v, sizeof(v), " %s %g", compareLabel(c.op), c.value);
             out += v;
         } else if (c.op == AnimCompare::IsFalse) {
-            out += " değil";
+            out += tr(" değil");
         }
     }
-    if (tr.atEnd) out += out.empty() ? "bitince" : " (bitince)";
+    if (tn.atEnd) out += out.empty() ? "bitince" : " (bitince)";
     return out;
 }
 
@@ -132,12 +138,9 @@ bool AnimationTreePanel::draw(Scene* scene, entt::entity selected, bool playing,
     AnimationTreeComponent* tree = reg && selected != entt::null && reg->valid(selected)
                                        ? reg->try_get<AnimationTreeComponent>(selected) : nullptr;
     if (!tree) {
-        ImGui::TextDisabled("Animasyon Ağacı olan bir nesne seç.");
-        ImGui::PushTextWrapPos(0.f);
-        ImGui::TextDisabled("Inspector > Bileşen ekle > Görünüm > Animasyon Ağacı. Durumlar nesnenin "
-                            "Animasyon Oynatıcı animasyonlarını ya da sprite kliplerini oynatır; script "
-                            "yalnız parametreleri yazar (setAnimParam, setAnimFlag, fireAnimTrigger).");
-        ImGui::PopTextWrapPos();
+        EditorUI::EmptyState(EditorUI::Icon::Film, tr("Animasyon Ağacı olan bir nesne seç"),
+                             tr("Eklemek için Inspector'da + > Görünüm > Animasyon Ağacı."),
+                             tr("Script yalnız parametreleri yazar (setAnimParam, fireAnimTrigger)."));
         ImGui::End();
         return false;
     }
@@ -177,8 +180,8 @@ bool AnimationTreePanel::drawSidebar(entt::registry& reg, entt::entity e, Animat
     else {
         ImGui::Separator();
         ImGui::PushTextWrapPos(0.f);
-        ImGui::TextDisabled("Çift tık: yeni durum. Kutunun sağındaki noktadan başka kutuya sürükle: "
-                            "geçiş. Kutuya ya da oka tıkla: ayarları burada. Delete: seçileni sil.");
+        ImGui::TextDisabled(tr("Çift tık: yeni durum. Kutunun sağındaki noktadan başka kutuya sürükle: "
+                            "geçiş. Kutuya ya da oka tıkla: ayarları burada. Delete: seçileni sil."));
         ImGui::PopTextWrapPos();
     }
     return changed;
@@ -186,13 +189,13 @@ bool AnimationTreePanel::drawSidebar(entt::registry& reg, entt::entity e, Animat
 
 bool AnimationTreePanel::drawParams(AnimationTreeComponent& tree, bool playing) {
     bool changed = false;
-    if (!EditorUI::ComponentHeader("tree_params", EditorUI::Icon::Code, "Parametreler")) return false;
+    if (!EditorUI::ComponentHeader("tree_params", EditorUI::Icon::Code, tr("Parametreler"))) return false;
     if (m_paramNames.size() != tree.params.size()) {
         m_paramNames.assign(tree.params.size(), {});
         for (size_t i = 0; i < tree.params.size(); ++i)
             std::snprintf(m_paramNames[i].data(), m_paramNames[i].size(), "%s", tree.params[i].name.c_str());
     }
-    if (playing) ImGui::TextDisabled("Oynarken: güncel değerler (denemek için değiştir).");
+    if (playing) ImGui::TextDisabled(tr("Oynarken: güncel değerler (denemek için değiştir)."));
     int remove = -1;
     const float x = ImGui::GetFrameHeight();
     for (size_t i = 0; i < tree.params.size(); ++i) {
@@ -247,7 +250,7 @@ bool AnimationTreePanel::drawParams(AnimationTreeComponent& tree, bool playing) 
         m_paramNames.clear();
         changed = true;
     }
-    if (ImGui::Button("+ Parametre")) {
+    if (ImGui::Button(tr("+ Parametre"))) {
         AnimParam p;
         p.name = uniqueName("parametre", [&](const std::string& n) { return tree.findParam(n) >= 0; });
         tree.params.push_back(p);
@@ -260,14 +263,14 @@ bool AnimationTreePanel::drawParams(AnimationTreeComponent& tree, bool playing) 
 bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, AnimationTreeComponent& tree) {
     bool changed = false;
     AnimState& s = tree.states[static_cast<size_t>(m_state)];
-    if (!EditorUI::ComponentHeader("tree_state", EditorUI::Icon::Play, "Durum")) return false;
+    if (!EditorUI::ComponentHeader("tree_state", EditorUI::Icon::Play, tr("Durum"))) return false;
     if (m_stateNameFor != m_state) {
         m_stateNameFor = m_state;
         std::snprintf(m_stateName.data(), m_stateName.size(), "%s", s.name.c_str());
     }
     const std::vector<std::string> names = animationNames(reg, e);
     if (EditorUI::BeginProperties("##stateprops")) {
-        EditorUI::Property("Ad");
+        EditorUI::Property(tr("Ad"));
         ImGui::InputText("##sn", m_stateName.data(), m_stateName.size());
         if (ImGui::IsItemDeactivatedAfterEdit() && m_stateName[0] && s.name != m_stateName.data()) {
             const std::string old = s.name;
@@ -277,8 +280,8 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
             changed = true;
         }
         bool blend = !s.blendParam.empty();
-        EditorUI::Property("1D karışım", "Durum bir sayı parametresine göre animasyonlar arasında karışır\n"
-                                         "(ör. hız 0 → bekle, 120 → yürü, 300 → koş).");
+        EditorUI::Property(tr("1D karışım"), tr("Durum bir sayı parametresine göre animasyonlar arasında karışır\n"
+                                         "(ör. hız 0 → bekle, 120 → yürü, 300 → koş)."));
         if (ImGui::Checkbox("##blend", &blend)) {
             s.blendParam.clear();
             if (blend) {
@@ -295,11 +298,12 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
             changed = true;
         }
         if (s.blendParam.empty()) {
-            EditorUI::Property("Animasyon", "Önce Animasyon Oynatıcı'da bu adda animasyon aranır,\n"
-                                            "yoksa Sprite Animasyonu'nda bu adda klip.");
+            EditorUI::Property(tr("Animasyon"), tr("Önce Animasyon Oynatıcı'da bu adda animasyon aranır,\n"
+                                            "sonra 3D modelin animasyonlarında (Model Animasyonu),\n"
+                                            "yoksa Sprite Animasyonu'nda bu adda klip."));
             changed |= animationCombo("##anim", s.animation, names);
         } else {
-            EditorUI::Property("Parametre");
+            EditorUI::Property(tr("Parametre"));
             if (EditorUI::BeginCombo("##bp", s.blendParam.c_str())) {
                 for (const AnimParam& p : tree.params)
                     if (p.type == AnimParamType::Float && ImGui::Selectable(p.name.c_str(), p.name == s.blendParam)) {
@@ -309,13 +313,13 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
                 ImGui::EndCombo();
             }
         }
-        EditorUI::Property("Hız", "1 = normal. Animasyon Oynatıcı'nın hızı ve sprite kliplerinin çarpanı.");
+        EditorUI::Property(tr("Hız"), tr("1 = normal. Animasyon Oynatıcı'nın hızı ve sprite kliplerinin çarpanı."));
         ImGui::DragFloat("##speed", &s.speed, 0.01f, 0.f, 10.f, "%.2f");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         EditorUI::EndProperties();
     }
     if (!s.blendParam.empty()) {
-        ImGui::TextDisabled("Noktalar (%s değeri → animasyon)", s.blendParam.c_str());
+        ImGui::TextDisabled(tr("Noktalar (%s değeri → animasyon)"), s.blendParam.c_str());
         int remove = -1;
         const float x = ImGui::GetFrameHeight();
         for (size_t i = 0; i < s.points.size(); ++i) {
@@ -338,7 +342,7 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
             s.points.erase(s.points.begin() + remove);
             changed = true;
         }
-        if (ImGui::Button("+ Nokta")) {
+        if (ImGui::Button(tr("+ Nokta"))) {
             const float at = s.points.empty() ? 0.f : s.points.back().at + 100.f;
             s.points.push_back({ at, names.empty() ? std::string() : names.front() });
             changed = true;
@@ -347,13 +351,13 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
     ImGui::Spacing();
     const bool isStart = tree.start == s.name || (tree.start.empty() && m_state == 0);
     ImGui::BeginDisabled(isStart);
-    if (ImGui::Button(isStart ? "Başlangıç durumu" : "Başlangıç durumu yap")) {
+    if (ImGui::Button(isStart ? tr("Başlangıç durumu") : tr("Başlangıç durumu yap"))) {
         tree.start = s.name;
         changed = true;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Durumu sil")) {
+    if (ImGui::Button(tr("Durumu sil"))) {
         removeState(tree, m_state);
         changed = true;
     }
@@ -362,17 +366,17 @@ bool AnimationTreePanel::drawStateProps(entt::registry& reg, entt::entity e, Ani
 
 bool AnimationTreePanel::drawTransitionProps(AnimationTreeComponent& tree) {
     bool changed = false;
-    AnimTransition& tr = tree.transitions[static_cast<size_t>(m_transition)];
-    if (!EditorUI::ComponentHeader("tree_transition", EditorUI::Icon::Redo, "Geçiş")) return false;
-    const std::string from = tr.from < 0 ? "Herhangi durum" : tree.states[static_cast<size_t>(tr.from)].name;
-    ImGui::Text("%s  →  %s", from.c_str(), tree.states[static_cast<size_t>(tr.to)].name.c_str());
+    AnimTransition& tn = tree.transitions[static_cast<size_t>(m_transition)];
+    if (!EditorUI::ComponentHeader("tree_transition", EditorUI::Icon::Redo, tr("Geçiş"))) return false;
+    const std::string from = tn.from < 0 ? tr("Herhangi durum") : tree.states[static_cast<size_t>(tn.from)].name;
+    ImGui::Text("%s  →  %s", from.c_str(), tree.states[static_cast<size_t>(tn.to)].name.c_str());
     ImGui::PushTextWrapPos(0.f);
-    ImGui::TextDisabled("Koşulların hepsi sağlanınca geçer (koşulsuz: hemen).");
+    ImGui::TextDisabled(tr("Koşulların hepsi sağlanınca geçer (koşulsuz: hemen)."));
     ImGui::PopTextWrapPos();
     int remove = -1;
     const float x = ImGui::GetFrameHeight();
-    for (size_t i = 0; i < tr.conditions.size(); ++i) {
-        AnimCondition& c = tr.conditions[i];
+    for (size_t i = 0; i < tn.conditions.size(); ++i) {
+        AnimCondition& c = tn.conditions[i];
         ImGui::PushID(static_cast<int>(i));
         const int pi = tree.findParam(c.param);
         const AnimParamType type = pi >= 0 ? tree.params[static_cast<size_t>(pi)].type : AnimParamType::Bool;
@@ -410,29 +414,29 @@ bool AnimationTreePanel::drawTransitionProps(AnimationTreeComponent& tree) {
         ImGui::PopID();
     }
     if (remove >= 0) {
-        tr.conditions.erase(tr.conditions.begin() + remove);
+        tn.conditions.erase(tn.conditions.begin() + remove);
         changed = true;
     }
     ImGui::BeginDisabled(tree.params.empty());
-    if (ImGui::Button("+ Koşul")) {
+    if (ImGui::Button(tr("+ Koşul"))) {
         const AnimParam& p = tree.params.front();
-        tr.conditions.push_back({ p.name, p.type == AnimParamType::Float ? AnimCompare::Greater : AnimCompare::IsTrue, 0.f });
+        tn.conditions.push_back({ p.name, p.type == AnimParamType::Float ? AnimCompare::Greater : AnimCompare::IsTrue, 0.f });
         changed = true;
     }
     ImGui::EndDisabled();
     if (tree.params.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("Önce yukarıda bir parametre ekleyin.");
+        ImGui::SetTooltip(tr("Önce yukarıda bir parametre ekleyin."));
     if (EditorUI::BeginProperties("##trprops")) {
-        EditorUI::Property("Bitince geç", "Kaynak durumun animasyonu bitene kadar bekler\n"
-                                          "(döngülü animasyonda bir tur).");
-        changed |= ImGui::Checkbox("##atend", &tr.atEnd);
-        EditorUI::Property("Geçiş süresi", "Animasyon Oynatıcı animasyonları bu sürede karışarak geçer;\n"
-                                           "sprite klipleri hemen geçer.");
-        ImGui::DragFloat("##fade", &tr.fade, 0.01f, 0.f, 2.f, "%.2f sn");
+        EditorUI::Property(tr("Bitince geç"), tr("Kaynak durumun animasyonu bitene kadar bekler\n"
+                                          "(döngülü animasyonda bir tur)."));
+        changed |= ImGui::Checkbox("##atend", &tn.atEnd);
+        EditorUI::Property(tr("Geçiş süresi"), tr("Animasyon Oynatıcı animasyonları bu sürede karışarak geçer;\n"
+                                           "sprite klipleri hemen geçer."));
+        ImGui::DragFloat("##fade", &tn.fade, 0.01f, 0.f, 2.f, tr("%.2f sn"));
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         EditorUI::EndProperties();
     }
-    if (ImGui::Button("Geçişi sil")) {
+    if (ImGui::Button(tr("Geçişi sil"))) {
         tree.transitions.erase(tree.transitions.begin() + m_transition);
         select(-1, -1);
         changed = true;
@@ -539,7 +543,7 @@ bool AnimationTreePanel::drawCanvas(AnimationTreeComponent& tree, bool playing) 
     }
     if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && nodeAt(mouse) == -2 && transitionAt(mouse) < 0) {
         AnimState s;
-        s.name = uniqueName("Durum", [&](const std::string& n) { return tree.findState(n) >= 0; });
+        s.name = uniqueName(tr("Durum"), [&](const std::string& n) { return tree.findState(n) >= 0; });
         const ImVec2 g = toGraph(mouse);
         s.position = { g.x - nodeG.x * 0.5f, g.y - nodeG.y * 0.5f };
         tree.states.push_back(s);
@@ -604,28 +608,28 @@ bool AnimationTreePanel::drawCanvas(AnimationTreeComponent& tree, bool playing) 
     if (ImGui::BeginPopup("##treemenu")) {
         if (m_menuState >= 0 && m_menuState < static_cast<int>(tree.states.size())) {
             AnimState& s = tree.states[static_cast<size_t>(m_menuState)];
-            if (ImGui::MenuItem("Buradan geçiş çiz")) m_linkFrom = m_menuState;
-            if (ImGui::MenuItem("Başlangıç durumu yap", nullptr, tree.start == s.name)) { tree.start = s.name; changed = true; }
-            if (ImGui::MenuItem("Sil")) { removeState(tree, m_menuState); changed = true; }
+            if (ImGui::MenuItem(tr("Buradan geçiş çiz"))) m_linkFrom = m_menuState;
+            if (ImGui::MenuItem(tr("Başlangıç durumu yap"), nullptr, tree.start == s.name)) { tree.start = s.name; changed = true; }
+            if (ImGui::MenuItem(tr("Sil"))) { removeState(tree, m_menuState); changed = true; }
         } else if (m_menuState == -1) {
-            if (ImGui::MenuItem("Buradan geçiş çiz (her durumdan geçerli)")) m_linkFrom = -1;
+            if (ImGui::MenuItem(tr("Buradan geçiş çiz (her durumdan geçerli)"))) m_linkFrom = -1;
         } else if (m_transition >= 0) {
-            if (ImGui::MenuItem("Geçişi sil")) {
+            if (ImGui::MenuItem(tr("Geçişi sil"))) {
                 tree.transitions.erase(tree.transitions.begin() + m_transition);
                 select(-1, -1);
                 changed = true;
             }
         } else {
-            if (ImGui::MenuItem("Yeni durum")) {
+            if (ImGui::MenuItem(tr("Yeni durum"))) {
                 AnimState s;
-                s.name = uniqueName("Durum", [&](const std::string& n) { return tree.findState(n) >= 0; });
+                s.name = uniqueName(tr("Durum"), [&](const std::string& n) { return tree.findState(n) >= 0; });
                 s.position = { m_menuAt.x - nodeG.x * 0.5f, m_menuAt.y - nodeG.y * 0.5f };
                 tree.states.push_back(s);
                 if (tree.start.empty()) tree.start = s.name;
                 select(static_cast<int>(tree.states.size()) - 1, -1);
                 changed = true;
             }
-            if (ImGui::MenuItem("Görünümü ortala")) m_frame = true;
+            if (ImGui::MenuItem(tr("Görünümü ortala"))) m_frame = true;
         }
         ImGui::EndPopup();
     }
@@ -635,7 +639,7 @@ bool AnimationTreePanel::drawCanvas(AnimationTreeComponent& tree, bool playing) 
 
     // ── Çizim ────────────────────────────────────────────────────────────
     dl->PushClipRect(origin, add(origin, size), true);
-    dl->AddRectFilled(origin, add(origin, size), EditorTheme::U32(pal.bg0), 6.f);
+    dl->AddRectFilled(origin, add(origin, size), EditorTheme::U32(pal.bg0), EditorTheme::kRadius);
     const float grid = fs * 2.f * z;
     const ImU32 gridCol = EditorTheme::U32(EditorTheme::alpha(pal.text, 0.05f));
     for (float gx = std::fmod(m_pan.x, grid); gx < size.x; gx += grid)
@@ -690,12 +694,12 @@ bool AnimationTreePanel::drawCanvas(AnimationTreeComponent& tree, bool playing) 
         dl->AddRect(mn, mx, sel ? selCol : EditorTheme::U32(pal.edge), 7.f * z, 0, sel ? 2.f : 1.f);
         if (!any && i == startIndex)   // başlangıç: solda yeşil şerit
             dl->AddRectFilled(mn, ImVec2(mn.x + 5.f * z, mx.y), IM_COL32(52, 178, 98, 255), 7.f * z, ImDrawFlags_RoundCornersLeft);
-        const char* title = any ? "Herhangi durum" : tree.states[static_cast<size_t>(i)].name.c_str();
+        const char* title = any ? tr("Herhangi durum") : tree.states[static_cast<size_t>(i)].name.c_str();
         std::string sub_;
         if (!any) {
             const AnimState& s = tree.states[static_cast<size_t>(i)];
-            sub_ = s.blendParam.empty() ? (s.animation.empty() ? "animasyon yok" : s.animation)
-                                        : "karışım: " + s.blendParam;
+            sub_ = s.blendParam.empty() ? (s.animation.empty() ? tr("animasyon yok") : s.animation)
+                                        : tr("karışım: ") + s.blendParam;
         }
         const float textSize = fs * z, lh = textSize * 1.15f;
         const float ty = any ? mn.y + (nodeSize.y - lh) * 0.5f : mn.y + nodeSize.y * 0.5f - lh;
@@ -714,9 +718,9 @@ bool AnimationTreePanel::drawCanvas(AnimationTreeComponent& tree, bool playing) 
     // Üst şerit: durum ve kısa ipucu.
     char status[160];
     if (playing && tree.currentState())
-        std::snprintf(status, sizeof(status), "Şu an: %s  (%.2f sn)", tree.currentState()->name.c_str(), tree.stateTime);
+        std::snprintf(status, sizeof(status), tr("Şu an: %s  (%.2f sn)"), tree.currentState()->name.c_str(), tree.stateTime);
     else
-        std::snprintf(status, sizeof(status), "%zu durum · %zu geçiş", tree.states.size(), tree.transitions.size());
+        std::snprintf(status, sizeof(status), tr("%zu durum · %zu geçiş"), tree.states.size(), tree.transitions.size());
     dl->AddText(ImVec2(origin.x + 10.f, origin.y + 8.f), EditorTheme::U32(pal.textDim), status);
     dl->PopClipRect();
     return changed;

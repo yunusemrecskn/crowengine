@@ -1,4 +1,5 @@
 #include "Editor/App/HistoryLabel.h"
+#include "Editor/UI/EditorLang.h"
 #include "Scene/Reflection/ComponentRegistry.h"
 #include "nlohmann/json.hpp"
 #include <algorithm>
@@ -23,7 +24,7 @@ void flatten(const json& list, const std::string& parent, Nodes& out) {
     if (!list.is_array()) return;
     for (const json& entity : list) {
         if (!entity.is_object()) continue;
-        std::string name = "Nesne";
+        std::string name = tr("Nesne");
         if (const auto tag = entity.find("Tag"); tag != entity.end() && tag->is_object())
             if (const auto n = tag->find("name"); n != tag->end() && n->is_string()) name = n->get<std::string>();
         const std::string path = parent.empty() ? name : parent + "/" + name;
@@ -57,10 +58,10 @@ bool ancestorIn(const std::string& key, const std::set<std::string>& set) {
 }
 
 std::string componentName(const std::string& key) {
-    if (key == "Tag") return "Ad";
-    if (key == "Groups") return "Gruplar";
-    if (const ComponentInfo* info = ComponentRegistry::find(key); info && !info->name.empty()) return info->name;
-    if (key == "Transform") return "Dönüşüm";
+    if (key == "Tag") return tr("Ad");
+    if (key == "Groups") return tr("Gruplar");
+    if (const ComponentInfo* info = ComponentRegistry::find(key); info && !info->name.empty()) return tr(info->name);
+    if (key == "Transform") return tr("Dönüşüm");
     return key;
 }
 
@@ -84,7 +85,7 @@ std::string describe(const std::string& before, const std::string& after) {
         a = json::parse(before);
         b = json::parse(after);
     } catch (...) {
-        return "Değişiklik";
+        return tr("Değişiklik");
     }
     const Nodes oldNodes = nodesOf(a), newNodes = nodesOf(b);
     std::set<std::string> added, removed;
@@ -104,14 +105,14 @@ std::string describe(const std::string& before, const std::string& after) {
         const Node& from = oldNodes.at(topRemoved[0]);
         const Node& to = newNodes.at(topAdded[0]);
         if (parentOf(topRemoved[0]) == parentOf(topAdded[0]) && from.name != to.name)
-            return "Yeniden adlandırıldı: " + from.name + " → " + to.name;
-        return "Taşındı: " + to.name;   // ebeveyni değişti
+            return tr("Yeniden adlandırıldı: ") + from.name + " → " + to.name;
+        return tr("Taşındı: ") + to.name;   // ebeveyni değişti
     }
     if (!topAdded.empty() && topRemoved.empty())
         return topAdded.size() == 1 ? "Eklendi: " + newNodes.at(topAdded[0]).name : count(topAdded.size(), "eklendi");
     if (!topRemoved.empty() && topAdded.empty())
         return topRemoved.size() == 1 ? "Silindi: " + oldNodes.at(topRemoved[0]).name : count(topRemoved.size(), "silindi");
-    if (!topAdded.empty()) return "Hiyerarşi değişti";
+    if (!topAdded.empty()) return tr("Hiyerarşi değişti");
 
     if (!changed.empty()) {
         const std::vector<std::string> keys = changedKeys(oldNodes.at(changed[0]).body, newNodes.at(changed[0]).body);
@@ -124,12 +125,12 @@ std::string describe(const std::string& before, const std::string& after) {
         const bool sameKeys = keys.size() == 1 && std::all_of(changed.begin(), changed.end(), [&](const std::string& key) {
             return changedKeys(oldNodes.at(key).body, newNodes.at(key).body) == keys;
         });
-        return sameKeys ? count(changed.size(), "· ") + componentName(keys[0]) : count(changed.size(), "değişti");
+        return sameKeys ? count(changed.size(), "· ") + componentName(keys[0]) : count(changed.size(), tr("değişti"));
     }
     if (!a.is_object() || !b.is_object() || a.value("settings", json()) != b.value("settings", json()) ||
         a.value("name", json()) != b.value("name", json()))
-        return "Sahne ayarları";
-    return "Sıra değişti";
+        return tr("Sahne ayarları");
+    return tr("Sıra değişti");
 }
 
 } // namespace HistoryLabel

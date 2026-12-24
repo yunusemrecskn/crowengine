@@ -1696,6 +1696,227 @@
    }
   },
   {
+   "MeshRenderer": {
+    "color": [
+     0.75,
+     0.875,
+     1.0,
+     1.125
+    ],
+    "metallic": 0.25,
+    "primitive": "cube",
+    "roughness": 0.675000011920929,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Mesh"
+   },
+   "Transform": {
+    "position": [
+     170.5,
+     0.625,
+     0.25
+    ],
+    "rotation": [
+     0.375,
+     0.5,
+     0.625
+    ],
+    "scale": [
+     0.75,
+     0.875,
+     1.0
+    ]
+   }
+  },
+  {
+   "Camera3D": {
+    "far": 250.625,
+    "fov": 30.25,
+    "near": 0.42500001192092896,
+    "orthoSize": 5.5,
+    "primary": false,
+    "projection": "perspective"
+   },
+   "Tag": {
+    "name": "Kamera3D"
+   },
+   "Transform": {
+    "position": [
+     175.625,
+     0.25,
+     0.375
+    ],
+    "rotation": [
+     0.5,
+     0.625,
+     0.25
+    ],
+    "scale": [
+     0.875,
+     1.0,
+     1.125
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": true,
+    "color": [
+     0.75,
+     0.875,
+     1.0
+    ],
+    "enabled": false,
+    "intensity": 1.125,
+    "range": 5.25,
+    "spotAngle": 17.875,
+    "spotBlend": 0.6000000238418579,
+    "type": "directional"
+   },
+   "Tag": {
+    "name": "Isik3D"
+   },
+   "Transform": {
+    "position": [
+     180.625,
+     0.25,
+     0.375
+    ],
+    "rotation": [
+     0.5,
+     0.625,
+     0.25
+    ],
+    "scale": [
+     0.875,
+     1.0,
+     1.125
+    ]
+   }
+  },
+  {
+   "Sprite": {
+    "color": [
+     0.75,
+     0.875,
+     1.0,
+     1.125
+    ],
+    "flipX": true,
+    "flipY": true,
+    "layer": 1,
+    "size": [
+     0.875,
+     1.0
+    ],
+    "texturePath": "",
+    "uvOffset": [
+     0.625,
+     0.25
+    ],
+    "uvSize": [
+     0.875,
+     1.0
+    ]
+   },
+   "Sprite3D": {
+    "billboard": "none",
+    "pixelSize": 0.6299999952316284
+   },
+   "Tag": {
+    "name": "Sprite3D"
+   },
+   "Transform": {
+    "position": [
+     185.25,
+     0.375,
+     0.5
+    ],
+    "rotation": [
+     0.625,
+     0.25,
+     0.375
+    ],
+    "scale": [
+     1.0,
+     1.125,
+     0.75
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.625,
+    "height": 1.5,
+    "radius": 0.875,
+    "restitution": 0.25,
+    "shape": "box",
+    "size": [
+     0.875,
+     1.0,
+     1.125
+    ]
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.2750000059604645,
+    "gravityScale": 0.875,
+    "linearDamping": 0.5249999761581421,
+    "mass": 1.125,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Govde3D"
+   },
+   "Transform": {
+    "position": [
+     190.25,
+     0.375,
+     0.5
+    ],
+    "rotation": [
+     0.625,
+     0.25,
+     0.375
+    ],
+    "scale": [
+     1.0,
+     1.125,
+     0.75
+    ]
+   }
+  },
+  {
+   "CharacterBody3D": {
+    "floorMaxAngle": 22.875,
+    "floorSnap": 0.6499999761581421,
+    "gravityScale": 1.125,
+    "mass": 35.25,
+    "pushForce": 0.875,
+    "stepHeight": 0.6499999761581421
+   },
+   "Tag": {
+    "name": "Karakter3D"
+   },
+   "Transform": {
+    "position": [
+     195.625,
+     0.25,
+     0.375
+    ],
+    "rotation": [
+     0.5,
+     0.625,
+     0.25
+    ],
+    "scale": [
+     0.875,
+     1.0,
+     1.125
+    ]
+   }
+  },
+  {
    "Children": [
     {
      "Tag": {

@@ -11,7 +11,7 @@ class Font;
 
 // Arka planda ön yükleme (C1.3): dokular bir iş parçacığında çözülür, update()
 // ana iş parçacığında GPU'ya yükler. Nesne bırakılınca iş parçacığı durur.
-class MYENGINE_API AssetPrefetch {
+class CROWENGINE_API AssetPrefetch {
 public:
     explicit AssetPrefetch(std::vector<std::string> paths);
     ~AssetPrefetch();
@@ -31,7 +31,7 @@ private:
 //  Tüm texture/font/ses dosyaları buradan yüklenir ve cache'lenir.
 //  Aynı dosya ikinci kez istenirse zaten yüklü olanı döndürür.
 // ══════════════════════════════════════════════════════════════════════════════
-class MYENGINE_API AssetManager {
+class CROWENGINE_API AssetManager {
 public:
     static void init();
     static void shutdown();

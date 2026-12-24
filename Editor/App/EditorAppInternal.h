@@ -21,6 +21,7 @@ inline constexpr float kUiFontSize = 15.f;
 
 // Ayarlar > Çizim > "Şimdi yeniden başlat": editör kapanınca main yeniden açar.
 extern bool g_restartRequested;
+extern bool g_reopenLastProject;
 // Yüklenen arayüz fontunun yolu (kod fontlarına yedek olarak birleştirilir).
 extern std::string s_uiFontPath;
 

@@ -1,6 +1,6 @@
 #include "Renderer/ShaderSpirv.h"
 
-#if MYENGINE_HAS_SHADER_COMPILER
+#if CROWENGINE_HAS_SHADER_COMPILER
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
 #include <glslang/SPIRV/GlslangToSpv.h>

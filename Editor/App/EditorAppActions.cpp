@@ -1,4 +1,5 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Scene/ProjectSettings.h"
 #include "Runtime/Application.h"
 #include <filesystem>
@@ -36,12 +37,20 @@ void EditorApp::setupActions() {
         .does([this] { playInSeparateWindow(); });
 
     // ── Sahne ──
-    a.add({ "scene.save", "Sahneyi kaydet" }).menu("Kaydet").search("save scene")
+    a.add({ "scene.save", "Etkin belgeyi kaydet" }).menu("Kaydet").search("save scene kod çeviri sahne")
         .icon(Icon::Save).keys({ ImGuiKey_S, true, false, true })
-        .when([this] { return m_code.hasFocus() || !m_playing; })
+        .when([this] { return m_translationTable.hasFocus() || codeDocumentFocused() || (m_hasProject && !m_playing); })
         .does([this] {
-            if (m_code.hasFocus()) m_code.saveActive();   // kod editörü odakta → kodu kaydet
+            if (m_translationTable.hasFocus()) m_translationTable.save();
+            else if (codeDocumentFocused()) m_code.saveActive();
             else saveScene();
+        });
+    a.add({ "project.saveAll", "Tüm değişiklikleri kaydet" }).search("save all sahne kod çeviri")
+        .icon(Icon::Save).when([this] { return m_hasProject && !m_playing && anyDocumentDirty(); })
+        .does([this] {
+            std::string error;
+            if (saveAllDocuments(error)) m_status = tr("Tüm değişiklikler kaydedildi.");
+            else { m_status = error; m_assets.setStatus(error, true); }
         });
     a.add({ "scene.saveAs", "Sahneyi farklı kaydet..." }).menu("Farklı kaydet...")
         .search("save as scene yeni ad").icon(Icon::Save).when(editing)
@@ -126,14 +135,18 @@ void EditorApp::setupActions() {
     a.add({ "edit.savePrefab", "Seçili nesneyi prefab olarak kaydet" }).menu("Prefab olarak kaydet")
         .search("prefab save").icon(Icon::Save).when(hasSelection)
         .does([this] { savePrefabOfSelected(); });
+    // 3D görünümde sağ tuşla uçarken W A S D Q E kamerayı yürütür, araç değiştirmez.
+    const auto toolKeys = [this, editing] { return editing() && !m_flying3D; };
     a.add({ "gizmo.select", "Seç aracı" }).search("select tool gizmo").icon(Icon::Cursor)
-        .keys({ ImGuiKey_Q }).when(editing).does([this] { m_gizmo.mode = Gizmo::Mode::None; });
+        .keys({ ImGuiKey_Q }).when(toolKeys).does([this] { m_gizmo.mode = Gizmo::Mode::None; });
     a.add({ "gizmo.move", "Taşı aracı" }).search("move tool gizmo").icon(Icon::Move)
-        .keys({ ImGuiKey_W }).when(editing).does([this] { m_gizmo.mode = Gizmo::Mode::Move; });
+        .keys({ ImGuiKey_W }).when(toolKeys).does([this] { m_gizmo.mode = Gizmo::Mode::Move; });
     a.add({ "gizmo.rotate", "Döndür aracı" }).search("rotate tool gizmo").icon(Icon::Rotate)
-        .keys({ ImGuiKey_E }).when(editing).does([this] { m_gizmo.mode = Gizmo::Mode::Rotate; });
+        .keys({ ImGuiKey_E }).when(toolKeys).does([this] { m_gizmo.mode = Gizmo::Mode::Rotate; });
     a.add({ "gizmo.scale", "Ölçekle aracı" }).search("scale tool gizmo").icon(Icon::Scale)
-        .keys({ ImGuiKey_R }).when(editing).does([this] { m_gizmo.mode = Gizmo::Mode::Scale; });
+        .keys({ ImGuiKey_R }).when(toolKeys).does([this] { m_gizmo.mode = Gizmo::Mode::Scale; });
+    a.add({ "view.toggle3D", "2D / 3D görünüm" }).search("3d 2d view görünüm boyut dimension")
+        .icon(Icon::Cube).when(editing).does([this] { setView3D(!m_view3D); });
 
     // ── Proje ──
     a.add({ "project.quickOpen", "Hızlı Aç (dosya ya da @nesne)" }).menu("Hızlı Aç...")
@@ -161,6 +174,12 @@ void EditorApp::setupActions() {
             openSettings(m_hasProject ? SettingsWindow::Page::General
                                       : SettingsWindow::Page::EditorRendering);
         });
+    a.add({ "project.graphics", "Grafik API'si..." })
+        .search("graphics api renderer render backend metal vulkan opengl grafik cizim arka uc ozellik")
+        .icon(Icon::Gpu).when([this] { return !m_settings.isOpen(); })
+        .does([this] {
+            openSettings(m_hasProject ? SettingsWindow::Page::Graphics : SettingsWindow::Page::EditorRendering);
+        });
     a.add({ "view.shortcuts", "Kısayolları düzenle..." }).search("shortcut keybinding kisayol tus")
         .icon(Icon::Keyboard).when([this] { return !m_settings.isOpen(); })
         .does([this] { openSettings(SettingsWindow::Page::Shortcuts); });
@@ -179,8 +198,17 @@ void EditorApp::setupActions() {
     a.add({ "project.importTiled", "Tiled haritası içe aktar..." }).search("tiled tmx harita import")
         .icon(Icon::Import).when(editing).does([this] { m_openImportPopup = true; });
     a.add({ "game.export", "Oyunu dışa aktar..." }).search("export build paket")
-        .icon(Icon::Export).when([this] { return !m_playing && !m_restricted; })
+        .icon(Icon::Export).when([this] { return m_hasProject && !m_playing && !m_restricted && !m_exportJob; })
         .does([this] { m_openExportPopup = true; });
+    a.add({ "project.translations", "Çeviri tablosu..." }).search("localization translation translations csv dil yerelleştirme")
+        .icon(Icon::Grid).when([this] { return m_hasProject && !m_playing; })
+        .does([this] {
+            std::string error;
+            if (!m_translationTable.openOrCreate(m_projectRoot, &error)) {
+                m_status = error;
+                m_assets.setStatus(error, true);
+            }
+        });
     a.add({ "scripts.rebuild", "Script'leri yeniden derle (hot reload)" }).menu("Script'leri yeniden derle")
         .search("script derle reload cpp").icon(Icon::Refresh).keys({ ImGuiKey_R, true })
         .when([this] {
@@ -211,7 +239,7 @@ void EditorApp::setupActions() {
     a.add({ "view.console", "Konsolu göster" }).search("log console").icon(Icon::Terminal)
         .does([this] {
             m_showConsole = true;
-            ImGui::SetWindowFocus("Konsol");
+            m_focusRequest = "Konsol";
         });
     a.add({ "view.profiler", "Performans / Profiler'ı göster" }).search("fps frame draw call stres test")
         .icon(Icon::Chart)
@@ -237,12 +265,51 @@ void EditorApp::setupActions() {
     a.add({ "view.animationTree", "Durum makinesini göster (Animasyon Ağacı)" })
         .search("animation tree state machine durum makinesi geçiş").icon(Icon::Play)
         .does([this] { m_focusAnimTree = true; });
-    a.add({ "view.resetLayout", "Yerleşimi sıfırla" }).search("layout dock reset panel")
-        .icon(Icon::Refresh).does([this] { m_resetLayout = true; });
+    a.add({ "view.resetLayout", "Yerleşimi sıfırla" }).search("layout dock reset panel düzen")
+        .icon(Icon::Refresh).does([this] {
+            const auto i = static_cast<std::size_t>(m_workspace);
+            m_layouts[i] = Workspace::defaults(m_workspace);
+            m_focusMode[i] = false;
+            m_regionTabs = {};
+            m_resetLayout = true;
+            m_focusProjectPanel = m_workspace != Workspace::Id::Animation;
+            m_focusViewportPanel = m_workspace != Workspace::Id::Code;
+            m_focusCodePanel = m_workspace == Workspace::Id::Code;
+            m_focusAnimationPanel = m_workspace == Workspace::Id::Animation;
+            m_prefsDirty = true;
+            m_status = std::string("Yerleşim sıfırlandı: ") + Workspace::name(m_workspace);
+        });
+
+    // ── Çalışma alanları ve bölgeler (Editor/Shell/Workspace.h) ──
+    a.add({ "workspace.scene", "Çalışma alanı: Sahne" }).menu("Sahne")
+        .search("workspace calisma alani sahne duzen layout").icon(Icon::Scene)
+        .keys({ ImGuiKey_1, true }).does([this] { setWorkspace(Workspace::Id::Scene); });
+    a.add({ "workspace.animation", "Çalışma alanı: Animasyon" }).menu("Animasyon")
+        .search("workspace calisma alani animasyon zaman cizelgesi timeline").icon(Icon::Film)
+        .keys({ ImGuiKey_2, true }).does([this] { setWorkspace(Workspace::Id::Animation); });
+    a.add({ "workspace.code", "Çalışma alanı: Kod" }).menu("Kod")
+        .search("workspace calisma alani kod script editor").icon(Icon::Code)
+        .keys({ ImGuiKey_3, true }).does([this] { setWorkspace(Workspace::Id::Code); });
+    a.add({ "view.toggleLeft", "Sol bölgeyi göster / gizle" }).menu("Sol bölge")
+        .search("panel sol hiyerarsi gizle goster sidebar").icon(Icon::PanelLeft)
+        .keys({ ImGuiKey_B, true }).does([this] { toggleRegion(Workspace::Region::Left); });
+    a.add({ "view.toggleRight", "Sağ bölgeyi (Inspector) göster / gizle" }).menu("Sağ bölge")
+        .search("panel sag inspector gizle goster").icon(Icon::PanelRight)
+        .keys({ ImGuiKey_I, true }).does([this] { toggleRegion(Workspace::Region::Right); });
+    a.add({ "view.toggleBottom", "Alt bölgeyi göster / gizle" }).menu("Alt bölge")
+        .search("panel alt konsol proje dosyalar gizle goster").icon(Icon::PanelBottom)
+        .keys({ ImGuiKey_J, true }).does([this] { toggleRegion(Workspace::Region::Bottom); });
+    a.add({ "view.focusMode", "Odak kipi: yalnız sahne / kod" }).menu("Odak kipi")
+        .search("focus zen tam ekran panelleri gizle odak").icon(Icon::Focus)
+        .keys({ ImGuiKey_Period, true }).does([this] { toggleFocusMode(); });
     a.add({ "palette.open", "Hızlı komut..." }).hidden().icon(Icon::Terminal)
         .keys({ ImGuiKey_K, true, false, true }).does([this] { m_openCommandPalette = true; });
     a.add({ "help.about", "Kısayollar ve hakkında" }).search("about shortcuts kisayol surum")
         .icon(Icon::Info).does([this] { m_openAboutPopup = true; });
+    a.add({ "help.fileTypes", "Dosya türleri" }).search("format file extension dosya uzantı desteklenen içe aktar")
+        .icon(Icon::File).does([this] { m_guidePage = 0; m_openFileTypes = true; });
+    a.add({ "help.guide", "Kullanım rehberi" }).search("guide help nasıl kullanılır sunum script localization shader yayın")
+        .icon(Icon::Info).does([this] { m_guidePage = 1; m_openFileTypes = true; });
     a.add({ "app.quit", "Çık" }).search("quit exit kapat").icon(Icon::Back)
         .does([this] { requestQuit(); });
 }
@@ -251,8 +318,8 @@ void EditorApp::setupActions() {
 void EditorApp::makeStartScene() {
     if (ProjectSettings::setStartScene(m_scenePath, m_projectRoot)) {
         m_startScene = relativeToProject(m_scenePath);
-        m_status = "Başlangıç sahnesi: " + m_startScene;
+        m_status = tr("Başlangıç sahnesi: ") + m_startScene;
     } else {
-        m_status = "project.json yazılamadı";
+        m_status = tr("project.json yazılamadı");
     }
 }

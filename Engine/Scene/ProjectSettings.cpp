@@ -12,15 +12,34 @@
 #include <fstream>
 #include <sstream>
 
-#ifndef MYENGINE_VERSION
-  #define MYENGINE_VERSION "0.0.0"
+#ifndef CROWENGINE_VERSION
+  #define CROWENGINE_VERSION "0.0.0"
 #endif
 
 namespace fs = std::filesystem;
 
 namespace {
 fs::path settingsFile(const std::string& projectRoot) {
-    return fs::path(projectRoot.empty() ? "." : projectRoot) / "project.json";
+    return fs::u8path(projectRoot.empty() ? "." : projectRoot) / "project.json";
+}
+
+// Okuma sırasında kabul edilen varsayılanlar bozuk veya okunamayan bir
+// project.json'un üzerine yazılmamalı. Yeni projede dosya henüz yoktur.
+bool settingsForWrite(const std::string& projectRoot, nlohmann::json& data, std::string* error = nullptr) {
+    const fs::path file = settingsFile(projectRoot);
+    std::error_code ec;
+    const auto status = fs::symlink_status(file, ec);
+    if (status.type() == fs::file_type::not_found) {
+        data = nlohmann::json::object();
+        return true;
+    }
+    std::string bytes;
+    if (!ec && fs::is_regular_file(status) && FileUtil::readFile(file, bytes)) {
+        data = nlohmann::json::parse(bytes, nullptr, false);
+        if (data.is_object()) return true;
+    }
+    if (error) *error = "project.json okunamadı veya geçersiz. Dosya değiştirilmedi.";
+    return false;
 }
 
 nlohmann::json readSettings(const std::string& projectRoot) {
@@ -46,20 +65,23 @@ std::string startScene(const std::string& projectRoot) {
 
 bool setStartScene(const std::string& scenePath, const std::string& projectRoot) {
     std::error_code ec;
-    const fs::path root = fs::weakly_canonical(projectRoot.empty() ? "." : projectRoot, ec);
-    fs::path scene(scenePath);
-    if (scene.is_absolute()) {
-        const fs::path rel = fs::weakly_canonical(scene, ec).lexically_relative(root);
-        if (!rel.empty() && *rel.begin() != "..") scene = rel;
+    const fs::path root = fs::weakly_canonical(settingsFile(projectRoot).parent_path(), ec);
+    if (ec || root.empty()) return false;
+    fs::path scene = fs::u8path(scenePath);
+    if (!scene.empty()) {
+        const fs::path target = fs::weakly_canonical(root / scene, ec);
+        if (ec || target == root || !FileUtil::isInside(target, root)) return false;
+        scene = target.lexically_relative(root);
     }
 
     // Var olan diğer alanlar korunur; yalnız startScene değişir.
-    nlohmann::json j = readSettings(projectRoot);
-    j["startScene"] = scene.generic_string();
+    nlohmann::json j;
+    if (!settingsForWrite(projectRoot, j)) return false;
+    j["startScene"] = scene.generic_u8string();
     return FileUtil::writeFileAtomically(settingsFile(projectRoot), j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n");
 }
 
-const char* engineVersion() { return MYENGINE_VERSION; }
+const char* engineVersion() { return CROWENGINE_VERSION; }
 
 bool isProject(const std::string& projectRoot) {
     std::error_code ec;
@@ -77,8 +99,7 @@ std::string folderName(const std::string& projectRoot) {
     return name.empty() ? std::string("Oyun") : name;
 }
 
-// "audio": { "<yol>": { "volume", "muted", "solo", "lowPass", "echoDelay", "echoAmount",
-//                      "reverbAmount", "reverbRoom" } }
+// "audio": { "<yol>": { "volume", "muted", "solo", "lowPass", "echoDelay", "echoAmount" } }
 // Yalnız varsayılandan farklı alanlar yazılır; tamamen varsayılan yol yazılmaz.
 nlohmann::json mixToJson(const AudioMix& mix) {
     nlohmann::json out = nlohmann::json::object();
@@ -92,8 +113,6 @@ nlohmann::json mixToJson(const AudioMix& mix) {
         if (s.lowPassHz != def.lowPassHz) bus["lowPass"] = s.lowPassHz;
         if (s.echoAmount != def.echoAmount) bus["echoAmount"] = s.echoAmount;
         if (s.echoDelay != def.echoDelay) bus["echoDelay"] = s.echoDelay;
-        if (s.reverbAmount != def.reverbAmount) bus["reverbAmount"] = s.reverbAmount;
-        if (s.reverbRoom != def.reverbRoom) bus["reverbRoom"] = s.reverbRoom;
         if (!bus.empty()) out[AudioBuses::key(static_cast<AudioBus>(i))] = std::move(bus);
     }
     return out;
@@ -120,10 +139,34 @@ void mixFromJson(const nlohmann::json& j, AudioMix& mix) {
         s.lowPassHz  = number(*it, "lowPass", s.lowPassHz);
         s.echoDelay  = number(*it, "echoDelay", s.echoDelay);
         s.echoAmount = number(*it, "echoAmount", s.echoAmount);
-        s.reverbRoom   = number(*it, "reverbRoom", s.reverbRoom);
-        s.reverbAmount = number(*it, "reverbAmount", s.reverbAmount);
         mix[static_cast<std::size_t>(bus)] = AudioBuses::sanitized(s);
     }
+}
+
+// "renderer": "auto"                                  bütün platformlar aynı (eski biçim)
+// "renderer": { "macos": "metal", "windows": "vulkan" } platform başına; yazılmayan "auto"
+// O platformda olmayan ya da bilinmeyen API "auto" olur (eski "metal" Windows'ta Otomatik).
+PlatformRenderers renderersFromJson(const nlohmann::json& game) {
+    PlatformRenderers out;
+    const auto it = game.find("renderer");
+    if (it == game.end()) return out;
+    if (it->is_string()) {
+        out.setAll(it->get<std::string>());
+    } else if (it->is_object()) {
+        for (RenderPlatform p : { RenderPlatform::MacOS, RenderPlatform::Windows }) {
+            const auto v = it->find(RHI::platformKey(p));
+            if (v != it->end() && v->is_string()) out[p] = RHI::normalizedRendererChoice(p, v->get<std::string>());
+        }
+    }
+    return out;
+}
+
+nlohmann::json renderersToJson(const PlatformRenderers& renderers) {
+    if (renderers.uniform()) return renderers.macos;
+    nlohmann::json out = nlohmann::json::object();
+    for (RenderPlatform p : { RenderPlatform::MacOS, RenderPlatform::Windows })
+        if (renderers[p] != "auto") out[RHI::platformKey(p)] = renderers[p];
+    return out;
 }
 
 void fromJson(const nlohmann::json& j, const std::string& projectRoot, ProjectInfo& info) {
@@ -151,7 +194,15 @@ void fromJson(const nlohmann::json& j, const std::string& projectRoot, ProjectIn
         info.game.bundleId   = str(*game, "bundleId", "");
         info.game.icon       = str(*game, "icon", "");
         info.game.language   = str(*game, "language", "auto");
-        info.game.renderer   = str(*game, "renderer", "auto");
+        info.game.renderers  = renderersFromJson(*game);
+        if (const auto targets = game->find("exportTargets"); targets != game->end() && targets->is_array())
+            for (const auto& t : *targets) {
+                RenderPlatform p{};
+                if (t.is_string() && RHI::parsePlatform(t.get<std::string>(), p) &&
+                    std::find(info.game.exportTargets.begin(), info.game.exportTargets.end(), p) ==
+                        info.game.exportTargets.end())
+                    info.game.exportTargets.push_back(p);
+            }
         info.game.stretch    = ScreenFit::parseMode(str(*game, "stretch", "disabled"));
         info.game.aspect     = ScreenFit::parseAspect(str(*game, "aspect", "keep"));
         auto flag = [&](const char* key) {
@@ -195,7 +246,14 @@ void toJson(const ProjectInfo& info, nlohmann::json& j) {
     game["bundleId"]   = info.game.bundleId;
     game["icon"]       = info.game.icon;
     game["language"]   = info.game.language;
-    game["renderer"]   = info.game.renderer;
+    game["renderer"]   = renderersToJson(info.game.renderers);
+    if (info.game.exportTargets.empty()) {
+        game.erase("exportTargets");
+    } else {
+        nlohmann::json targets = nlohmann::json::array();
+        for (RenderPlatform p : info.game.exportTargets) targets.push_back(RHI::platformKey(p));
+        game["exportTargets"] = targets;
+    }
     // Ekran ölçekleme: yalnız varsayılan dışındaki alanlar (eski projeler aynı kalır).
     auto setOrErase = [&game](const char* key, bool keep, const nlohmann::json& value) {
         if (keep) game[key] = value;
@@ -259,9 +317,18 @@ bool load(const std::string& projectRoot, ProjectInfo& info) {
 }
 
 bool save(const std::string& projectRoot, const ProjectInfo& info, std::string* error) {
-    nlohmann::json j = readSettings(projectRoot);
+    nlohmann::json j;
+    if (!settingsForWrite(projectRoot, j, error)) return false;
     toJson(info, j);
     return FileUtil::writeFileAtomically(settingsFile(projectRoot), j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n", error);
+}
+
+void adoptLegacyStateFolder(const fs::path& root) {
+    if (root.empty()) return;
+    std::error_code ec;
+    const fs::path legacy = root / ".myengine";
+    if (!fs::is_directory(legacy, ec) || fs::exists(root / ".crowengine", ec)) return;
+    fs::rename(legacy, root / ".crowengine", ec);
 }
 
 OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) {
@@ -269,7 +336,7 @@ OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) 
     const fs::path file = settingsFile(projectRoot);
     std::string text;
     if (!FileUtil::readFile(file, text)) {
-        message = "Bu klasörde project.json yok; MyEngine projesi değil.";
+        message = "Bu klasörde project.json yok; CrowEngine projesi değil.";
         return OpenResult::Invalid;
     }
     nlohmann::json j;
@@ -287,7 +354,7 @@ OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) 
     fromJson(j, projectRoot, info);
 
     if (info.formatVersion > kFormatVersion) {
-        message = "Bu proje daha yeni bir MyEngine sürümüyle kaydedilmiş (" +
+        message = "Bu proje daha yeni bir CrowEngine sürümüyle kaydedilmiş (" +
                   (info.engineVersion.empty() ? std::string("bilinmeyen sürüm")
                                               : info.engineVersion) +
                   "). Motoru güncellemen önerilir.";
@@ -298,7 +365,7 @@ OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) 
     if (upgrade) {
         // Göçten önce yedek: kullanıcı eski motora dönerse dosyası elinde olsun.
         std::error_code ec;
-        const fs::path backupDir = fs::path(projectRoot) / ".myengine" / "yedek";
+        const fs::path backupDir = fs::path(projectRoot) / ".crowengine" / "yedek";
         fs::create_directories(backupDir, ec);
         const fs::path backup = backupDir /
             ("project-v" + std::to_string(info.formatVersion) + "-" + timestamp() + ".json");
@@ -309,7 +376,7 @@ OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) 
         // v0 → v1: ad, oyun ayarları ve sürüm alanları eklenir.
         info.formatVersion = kFormatVersion;
         if (info.game.title.empty()) info.game.title = info.name;
-        if (info.game.bundleId.empty()) info.game.bundleId = "com.myengine." + slug(info.name);
+        if (info.game.bundleId.empty()) info.game.bundleId = "com.crowengine." + slug(info.name);
     }
     if (!upgrade && info.engineVersion == engineVersion()) return OpenResult::Ok;
 
@@ -325,7 +392,7 @@ OpenResult prepareForOpen(const std::string& projectRoot, std::string& message) 
         return OpenResult::Ok;
     }
     if (upgrade) {
-        message = "Proje dosyası bu sürüme taşındı (eski dosya .myengine/yedek altında).";
+        message = "Proje dosyası bu sürüme taşındı (eski dosya .crowengine/yedek altında).";
         return OpenResult::Upgraded;
     }
     return OpenResult::Ok;

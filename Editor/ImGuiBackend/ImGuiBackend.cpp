@@ -5,15 +5,16 @@
 
 #include <backends/imgui_impl_sdl2.h>
 #include <imgui.h>
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
 #include <backends/imgui_impl_opengl3.h>
 #endif
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
 #include <backends/imgui_impl_vulkan.h>
 #endif
 
 #include <unordered_map>
 #include <vector>
+#include <algorithm>
 
 namespace {
 
@@ -21,7 +22,7 @@ GraphicsDevice* g_device = nullptr;
 RenderBackend   g_backend = RenderBackend::OpenGL;
 bool            g_ready = false;
 
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
 // ── Vulkan: doku başına ImGui descriptor set'i ──────────────────────────────
 // ImGui'nin set havuzu sabit boyutludur: sınıra gelince en uzun süredir
 // kullanılmayan (GPU'da işi bitmiş) set bırakılır. Silinen ya da yerel
@@ -31,6 +32,8 @@ constexpr std::size_t   kMaxSets = kPoolSize - 16;
 
 struct VulkanSet {
     VkDescriptorSet set = VK_NULL_HANDLE;
+    TextureHandle texture=kInvalidTexture;
+    std::uint64_t nativeView=0;
     std::uint64_t   lastUse = 0;   // set'i kullanan son kare (GraphicsDevice::recordingFrame)
 };
 std::unordered_map<TextureHandle, VulkanSet> g_sets;
@@ -132,6 +135,8 @@ void newFrameVulkan() {
 }
 
 std::uint64_t textureIdVulkan(TextureHandle texture) {
+    // Every UI reference pins the prospective frame, including cached sets.
+    NativeTexture current;if(!g_device->nativeTexture(texture,current)) return 0;
     auto it = g_sets.find(texture);
     if (it == g_sets.end()) {
         NativeTexture native;
@@ -139,7 +144,7 @@ std::uint64_t textureIdVulkan(TextureHandle texture) {
         // Havuz dolduysa ve yer açılamazsa (hepsi bu karelerde kullanıldı)
         // küçük resim bu kare çizilmez; havuz taşıp boş set dönmez.
         if (liveSetCount() >= kMaxSets && !evictOldestSet()) return 0;
-        VulkanSet entry;
+        VulkanSet entry;entry.texture=texture;entry.nativeView=native.handle;
         entry.set = ImGui_ImplVulkan_AddTexture(static_cast<VkSampler>(native.sampler),
                                                 reinterpret_cast<VkImageView>(native.handle),
                                                 static_cast<VkImageLayout>(native.layout));
@@ -149,9 +154,9 @@ std::uint64_t textureIdVulkan(TextureHandle texture) {
     it->second.lastUse = g_device->recordingFrame();   // kare dışındaysa sıradaki kare
     return reinterpret_cast<std::uint64_t>(it->second.set);
 }
-#endif // MYENGINE_HAS_VULKAN
+#endif // CROWENGINE_HAS_VULKAN
 
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
 bool initOpenGL(GraphicsDevice& device) {
     const NativeDeviceInfo info = device.nativeInfo();
     if (!ImGui_ImplSDL2_InitForOpenGL(static_cast<SDL_Window*>(info.window), info.glContext)) return false;
@@ -178,17 +183,17 @@ bool init(GraphicsDevice& device) {
     g_backend = device.nativeInfo().backend;
     switch (g_backend) {
     case RenderBackend::OpenGL:
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
         g_ready = initOpenGL(device);
 #endif
         break;
     case RenderBackend::Metal:
-#if MYENGINE_HAS_METAL
+#if CROWENGINE_HAS_METAL
         g_ready = ImGuiBackendMetal::init(device);
 #endif
         break;
     case RenderBackend::Vulkan:
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
         g_ready = initVulkan(device);
 #endif
         break;
@@ -201,18 +206,18 @@ void shutdown() {
     if (!g_ready) return;
     switch (g_backend) {
     case RenderBackend::OpenGL:
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
         ImGui_ImplOpenGL3_Shutdown();
         ImGui_ImplSDL2_Shutdown();
 #endif
         break;
     case RenderBackend::Metal:
-#if MYENGINE_HAS_METAL
+#if CROWENGINE_HAS_METAL
         ImGuiBackendMetal::shutdown();
 #endif
         break;
     case RenderBackend::Vulkan:
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
         shutdownVulkan();
 #endif
         break;
@@ -226,18 +231,18 @@ void newFrame() {
     if (!g_ready) return;
     switch (g_backend) {
     case RenderBackend::OpenGL:
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
         ImGui_ImplOpenGL3_NewFrame();      // ilk karede cihaz nesnelerini kurar
         g_device->nativeStateChanged();
 #endif
         break;
     case RenderBackend::Metal:
-#if MYENGINE_HAS_METAL
+#if CROWENGINE_HAS_METAL
         ImGuiBackendMetal::newFrame();
 #endif
         break;
     case RenderBackend::Vulkan:
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
         newFrameVulkan();
 #endif
         break;
@@ -248,7 +253,7 @@ void render(ImDrawData* drawData) {
     if (!g_ready || !drawData) return;
     switch (g_backend) {
     case RenderBackend::OpenGL: {
-#if MYENGINE_HAS_OPENGL
+#if CROWENGINE_HAS_OPENGL
         NativePass pass;
         if (!g_device->beginNativePass(pass)) return;
         ImGui_ImplOpenGL3_RenderDrawData(drawData);
@@ -257,14 +262,30 @@ void render(ImDrawData* drawData) {
         break;
     }
     case RenderBackend::Metal:
-#if MYENGINE_HAS_METAL
+#if CROWENGINE_HAS_METAL
         ImGuiBackendMetal::render(*g_device, drawData);
 #endif
         break;
     case RenderBackend::Vulkan: {
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
+        // ImGui 1.92 font atlases are created/updated during NewFrame and
+        // layout. GetTexID() asserts until those requests have been uploaded.
+        // The backend normally does this in RenderDrawData(), but our native
+        // texture dependency scan must resolve them before inspecting commands.
+        if (drawData->Textures)
+            for (ImTextureData* texture : *drawData->Textures)
+                if (texture->Status != ImTextureStatus_OK) ImGui_ImplVulkan_UpdateTexture(texture);
         NativePass pass;
-        if (!g_device->beginNativePass(pass)) return;
+        std::vector<NativeTextureRead> reads;
+        // Include only descriptors actually referenced by this draw data, also
+        // retaining a deleted/replaced version already embedded in a command.
+        std::vector<ImTextureID> ids;
+        for(const auto* list:drawData->CmdLists) for(const auto& command:list->CmdBuffer) ids.push_back(command.GetTexID());
+        std::sort(ids.begin(),ids.end());ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+        auto used=[&](const VulkanSet& entry) {return std::binary_search(ids.begin(),ids.end(),reinterpret_cast<ImTextureID>(entry.set));};
+        for(const auto& pair:g_sets) if(used(pair.second)) reads.push_back({pair.second.texture,NativeSampleStage::Fragment,pair.second.nativeView});
+        for(const auto& entry:g_retiredSets) if(used(entry)) reads.push_back({entry.texture,NativeSampleStage::Fragment,entry.nativeView});
+        if(!g_device->beginNativePass(pass,reads.data(),reads.size())) return;
         ImGui_ImplVulkan_RenderDrawData(drawData, static_cast<VkCommandBuffer>(pass.commandBuffer));
         g_device->nativeStateChanged();
 #endif
@@ -275,7 +296,7 @@ void render(ImDrawData* drawData) {
 
 std::uint64_t textureId(TextureHandle texture) {
     if (!g_ready || texture == kInvalidTexture) return 0;
-#if MYENGINE_HAS_VULKAN
+#if CROWENGINE_HAS_VULKAN
     if (g_backend == RenderBackend::Vulkan) return textureIdVulkan(texture);
 #endif
     NativeTexture native;

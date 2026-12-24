@@ -1,8 +1,8 @@
 #!/bin/zsh
 # ══════════════════════════════════════════════════════════════════════════════
 #  Geliştirme kurulumu: güncel kaynaktan Release derler ve
-#  /Applications/MyEngine.app olarak kurar. Launchpad, Spotlight ve Dock'taki
-#  MyEngine böylece hep bu kaynak ağacının son halini açar.
+#  /Applications/CrowEngine.app olarak kurar. Launchpad, Spotlight ve Dock'taki
+#  CrowEngine böylece hep bu kaynak ağacının son halini açar.
 #
 #  Dağıtım paketi değildir: kurulan uygulama şablonları ve script başlıklarını
 #  bu kaynak ağacından okur. Başka bir bilgisayar için tools/package_mac.sh.
@@ -18,8 +18,8 @@ ROOT="${0:A:h:h}"
 cd "$ROOT"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-DEST="${MYENGINE_INSTALL_DIR:-/Applications}/MyEngine.app"
-BUILT="$ROOT/build/mac-release/MyEngine.app"
+DEST="${CROWENGINE_INSTALL_DIR:-/Applications}/CrowEngine.app"
+BUILT="$ROOT/build/mac-release/CrowEngine.app"
 LOG="$ROOT/build/mac-release/install.log"
 MARK="Contents/Resources/dev_install.txt"   # bu betiğin kurduğunu gösterir
 
@@ -27,8 +27,8 @@ step() { print -P "%F{cyan}==>%f $1"; }
 version() { defaults read "$1/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || print "?"; }
 
 # Çalışan uygulamanın altından dosyaları çekmemek için.
-if pgrep -qf "$DEST/Contents/MacOS/MyEngine"; then
-    print -u2 "MyEngine açık; kapatıp yeniden çalıştırın."
+if pgrep -qf "$DEST/Contents/MacOS/CrowEngine"; then
+    print -u2 "CrowEngine açık; kapatıp yeniden çalıştırın."
     exit 1
 fi
 
@@ -43,7 +43,7 @@ if [[ -e "$DEST" ]]; then
     if [[ -f "$DEST/$MARK" ]]; then
         rm -rf "$DEST"
     else
-        TRASH="$HOME/.Trash/MyEngine $(version "$DEST").app"
+        TRASH="$HOME/.Trash/CrowEngine $(version "$DEST").app"
         [[ -e "$TRASH" ]] && TRASH="${TRASH:r} $(date +%H%M%S).app"
         mv "$DEST" "$TRASH"
         print "    önceki kurulum Çöp Sepeti'ne taşındı: ${TRASH:t}"
@@ -59,4 +59,4 @@ print -l "kaynak: $ROOT" "commit: $COMMIT" "kurulum: $(date '+%Y-%m-%d %H:%M')" 
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
     -f "$DEST" 2>/dev/null || true
 
-step "Hazır: MyEngine $(version "$DEST") ($COMMIT)"
+step "Hazır: CrowEngine $(version "$DEST") ($COMMIT)"

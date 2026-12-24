@@ -1,10 +1,14 @@
 #include "Editor/Panels/ProjectManager.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Utf8.h"
 #include "Core/FileUtil.h"
 #include "Platform/PlatformPaths.h"
 #include "Gameplay/ScriptModule.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/UI/EditorWidgets.h"
+#include "Editor/UI/EditorAnim.h"
 #include "Editor/Tools/NativeFileDialog.h"
+#include "Editor/Tools/ScriptBuilder.h"
 #include "Scene/ProjectSettings.h"
 #include "nlohmann/json.hpp"
 #include <imgui.h>
@@ -12,6 +16,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
 
 namespace fs = std::filesystem;
@@ -39,6 +44,8 @@ std::vector<Template> list(const fs::path& templatesDir) {
             t.description = j.value("description", std::string{});
             t.icon        = j.value("icon", std::string{});
             t.order       = j.value("order", 100);
+            t.sample      = j.value("sample", false);
+            t.kind        = j.value("kind", std::string{});
         } catch (...) {
             continue;
         }
@@ -56,12 +63,12 @@ std::vector<Template> list() {
 }
 
 std::string validateName(const std::string& name) {
-    if (name.empty()) return "Bir proje adı yazın.";
-    if (name.size() > 80) return "Ad en çok 80 karakter olabilir.";
+    if (name.empty()) return tr("Bir proje adı yazın.");
+    if (name.size() > 80) return tr("Ad en çok 80 karakter olabilir.");
     if (name.find_first_of("/\\:*?\"<>|") != std::string::npos)
-        return "Ad şu karakterleri içeremez: / \\ : * ? \" < > |";
+        return tr("Ad şu karakterleri içeremez: / \\ : * ? \" < > |");
     if (name.front() == '.' || name.front() == ' ' || name.back() == ' ' || name.back() == '.')
-        return "Ad nokta ya da boşlukla başlayıp bitemez.";
+        return tr("Ad nokta ya da boşlukla başlayıp bitemez.");
     return {};
 }
 
@@ -70,26 +77,26 @@ bool create(const Template& tpl, const fs::path& parentDir, const std::string& n
     error.clear();
     if (const std::string why = validateName(name); !why.empty()) { error = why; return false; }
     std::error_code ec;
-    if (!fs::is_directory(tpl.dir, ec)) { error = "Şablon bulunamadı: " + tpl.name; return false; }
-    if (parentDir.empty()) { error = "Konum seçin."; return false; }
+    if (!fs::is_directory(tpl.dir, ec)) { error = tr("Şablon bulunamadı: ") + tpl.name; return false; }
+    if (parentDir.empty()) { error = tr("Konum seçin."); return false; }
     fs::create_directories(parentDir, ec);
     if (ec || !fs::is_directory(parentDir, ec)) {
-        error = "Konum oluşturulamadı: " + parentDir.string();
+        error = tr("Konum oluşturulamadı: ") + parentDir.string();
         return false;
     }
     const fs::path root = parentDir / fs::u8path(name);
     if (fs::exists(root, ec) && !fs::is_empty(root, ec)) {
-        error = "Bu konumda \"" + name + "\" adlı dolu bir klasör zaten var.";
+        error = tr("Bu konumda \"") + name + tr("\" adlı dolu bir klasör zaten var.");
         return false;
     }
     fs::create_directories(root, ec);
-    if (ec) { error = "Proje klasörü oluşturulamadı: " + ec.message(); return false; }
+    if (ec) { error = tr("Proje klasörü oluşturulamadı: ") + ec.message(); return false; }
 
     // Şablonun kopyası. Şablonun kendi tanımı ve editör/derleme artıkları girmez.
     auto skip = [](const fs::path& p) {
         const std::string n = p.filename().string();
         return n == "template.json" || n == ".DS_Store" || n == "imgui.ini" ||
-               n == ".myengine" || n == ".editor_play" || n == "Thumbs.db";
+               n == ".crowengine" || n == ".editor_play" || n == "Thumbs.db";
     };
     for (auto it = fs::recursive_directory_iterator(tpl.dir, ec);
          !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
@@ -107,24 +114,26 @@ bool create(const Template& tpl, const fs::path& parentDir, const std::string& n
             fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, itemEc);
         }
         if (itemEc) {
-            error = "Kopyalanamadı: " + rel.generic_string() + " (" + itemEc.message() + ")";
+            error = tr("Kopyalanamadı: ") + rel.generic_string() + " (" + itemEc.message() + ")";
             return false;
         }
     }
-    if (ec) { error = "Şablon okunamadı: " + ec.message(); return false; }
+    if (ec) { error = tr("Şablon okunamadı: ") + ec.message(); return false; }
     // Şablonla gelen hazır derlenmiş script modülü (paketleme üretir): derleyicisi
     // olmayan kullanıcı örnek projeyi yine de oynayabilsin.
     {
-        const fs::path prebuilt = tpl.dir / ".myengine" / "build" / "debug" / ScriptModule::defaultFileName();
+        const fs::path prebuilt = tpl.dir / ".crowengine" / "build" / "debug" / ScriptModule::defaultFileName();
         std::error_code pre;
         if (fs::is_regular_file(prebuilt, pre)) {
-            const fs::path dst = root / ".myengine" / "build" / "debug" / ScriptModule::defaultFileName();
+            const fs::path dst = root / ".crowengine" / "build" / "debug" / ScriptModule::defaultFileName();
             fs::create_directories(dst.parent_path(), pre);
             fs::copy_file(prebuilt, dst, fs::copy_options::overwrite_existing, pre);
-            const fs::path stamp = prebuilt.parent_path() / "engine.txt";
-            if (fs::is_regular_file(stamp, pre))
-                fs::copy_file(stamp, dst.parent_path() / "engine.txt",
-                              fs::copy_options::overwrite_existing, pre);
+            // Motor sürümü ve script listesi modülle birlikte gider: yoksa modül eski sayılır.
+            for (const auto& [from, to] : { std::pair(prebuilt.parent_path() / "engine.txt", dst.parent_path() / "engine.txt"),
+                                            std::pair(ScriptBuilder::moduleInputsFile(prebuilt),
+                                                      ScriptBuilder::moduleInputsFile(dst)) })
+                if (fs::is_regular_file(from, pre))
+                    fs::copy_file(from, to, fs::copy_options::overwrite_existing, pre);
         }
     }
 
@@ -134,7 +143,7 @@ bool create(const Template& tpl, const fs::path& parentDir, const std::string& n
     info.formatVersion = ProjectSettings::kFormatVersion;
     info.engineVersion = ProjectSettings::engineVersion();
     info.game.title = name;
-    info.game.bundleId = "com.myengine." + ProjectSettings::slug(name);
+    info.game.bundleId = "com.crowengine." + ProjectSettings::slug(name);
     info.game.version = "1.0.0";
     if (!ProjectSettings::save(root.string(), info, &error)) return false;
     outRoot = root;
@@ -143,7 +152,7 @@ bool create(const Template& tpl, const fs::path& parentDir, const std::string& n
 
 fs::path defaultLocation() {
     const fs::path docs = PlatformPaths::documentsDirectory();
-    return docs.empty() ? fs::path{} : docs / "MyEngine Projeleri";
+    return docs.empty() ? fs::path{} : docs / "CrowEngine Projeleri";
 }
 
 } // namespace ProjectTemplates
@@ -226,16 +235,16 @@ std::string displayPath(const std::string& path) {
 std::string relativeTime(long long then) {
     if (then <= 0) return {};
     const long long d = std::max(0LL, nowSeconds() - then);
-    if (d < 60) return "az önce";
-    if (d < 3600) return std::to_string(d / 60) + " dakika önce";
-    if (d < 86400) return std::to_string(d / 3600) + " saat önce";
-    if (d < 86400 * 2) return "dün";
-    if (d < 86400 * 30) return std::to_string(d / 86400) + " gün önce";
-    if (d < 86400 * 365) return std::to_string(d / (86400 * 30)) + " ay önce";
-    return std::to_string(d / (86400 * 365)) + " yıl önce";
+    if (d < 60) return tr("az önce");
+    if (d < 3600) return std::to_string(d / 60) + tr(" dakika önce");
+    if (d < 86400) return std::to_string(d / 3600) + tr(" saat önce");
+    if (d < 86400 * 2) return tr("dün");
+    if (d < 86400 * 30) return std::to_string(d / 86400) + tr(" gün önce");
+    if (d < 86400 * 365) return std::to_string(d / (86400 * 30)) + tr(" ay önce");
+    return std::to_string(d / (86400 * 365)) + tr(" yıl önce");
 }
 
-// Sığmayan yolu baştan kısaltır: "…/MyEngine Projeleri/Uzay Macerası"
+// Sığmayan yolu baştan kısaltır: "…/CrowEngine Projeleri/Uzay Macerası"
 // (klasör adı yolun en anlamlı kısmıdır).
 std::string elideLeft(const std::string& text, float maxWidth) {
     if (ImGui::CalcTextSize(text.c_str()).x <= maxWidth) return text;
@@ -254,6 +263,7 @@ Icon templateIcon(const std::string& icon) {
     if (icon == "code") return Icon::Code;
     if (icon == "spark") return Icon::Spark;
     if (icon == "plus") return Icon::Plus;
+    if (icon == "cube") return Icon::Cube;
     return Icon::Box;
 }
 
@@ -271,22 +281,10 @@ bool AccentButton(const char* label, ImVec2 size, bool enabled = true) {
     return clicked;
 }
 
-void DrawLogo(ImDrawList* dl, ImVec2 mn, float size) {
-    const auto& pal = EditorTheme::pal();
-    const ImVec2 mx(mn.x + size, mn.y + size);
-    dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.accent), size * 0.3f);
-    const ImVec2 c((mn.x + mx.x) * 0.5f, (mn.y + mx.y) * 0.5f);
-    const float r = size * 0.27f;
-    dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r),
-                      ImVec2(c.x - r, c.y), EditorTheme::U32(EditorTheme::onAccent()));
-    dl->AddCircleFilled(ImVec2(mx.x - size * 0.04f, mn.y + size * 0.04f), size * 0.15f,
-                        EditorTheme::U32(pal.accent2));
-}
-
 // Konumda boş (kullanılmayan) bir proje adı: "Yeni Oyunum" doluysa
 // "Yeni Oyunum 2", "Yeni Oyunum 3"...
 std::string freeProjectName(const fs::path& location, const std::string& wanted) {
-    std::string base = wanted.empty() ? std::string("Yeni Oyunum") : wanted;
+    std::string base = wanted.empty() ? std::string(tr("Yeni Oyunum")) : wanted;
     // Sondaki sayı ayrılır: "Oyun 3" doluysa "Oyun 4" önerilir, "Oyun 3 2" değil.
     if (const auto space = base.find_last_of(' '); space != std::string::npos && space + 1 < base.size() &&
         base.find_first_not_of("0123456789", space + 1) == std::string::npos)
@@ -308,8 +306,7 @@ std::string freeProjectName(const fs::path& location, const std::string& wanted)
 void CardBackground(ImVec2 mn, ImVec2 mx) {
     const auto& pal = EditorTheme::pal();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.bg0), 14.f);
-    dl->AddRect(mn, mx, EditorTheme::U32(pal.border), 14.f, 0, 1.f);
+    dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.bg0), EditorTheme::kRadiusLg);
 }
 
 } // namespace
@@ -333,12 +330,57 @@ void ProjectManagerPanel::openRoot(const std::string& root) {
     if (onOpen(root, error)) {
         m_message.clear();
     } else {
-        setMessage(error.empty() ? "Proje açılamadı." : error, true);
+        setMessage(error.empty() ? tr("Proje açılamadı.") : error, true);
+    }
+}
+
+void ProjectManagerPanel::openFolder() {
+    const fs::path start = m_recent.items().empty()
+        ? ProjectTemplates::defaultLocation()
+        : fs::u8path(m_recent.items().front().path).parent_path();
+    if (auto dir = NativeFileDialog::chooseFolder(tr("Proje klasörünü seç"), start))
+        openRoot(dir->string());
+}
+
+std::vector<int> ProjectManagerPanel::sampleTemplates() const {
+    std::vector<int> out;
+    for (int i = 0; i < static_cast<int>(m_templates.size()); ++i)
+        if (m_templates[static_cast<size_t>(i)].sample) out.push_back(i);
+    return out;
+}
+
+namespace {
+// Şablon adındaki açıklama ("Son Fener (örnek oyun)") proje adına ve örnek listesine girmez.
+std::string sampleBaseName(const ProjectTemplates::Template& t) {
+    return t.name.substr(0, t.name.find(" ("));
+}
+}  // namespace
+
+void ProjectManagerPanel::trySample(int index) {
+    if (index < 0 || index >= static_cast<int>(m_templates.size())) return;
+    const ProjectTemplates::Template& t = m_templates[static_cast<size_t>(index)];
+    const fs::path location = m_location[0] ? fs::u8path(m_location) : ProjectTemplates::defaultLocation();
+    std::string base = sampleBaseName(t);
+    if (base.empty() || !ProjectTemplates::validateName(base).empty()) base = tr("Örnek Oyun");
+    const std::string name = freeProjectName(location, base);
+    fs::path root;
+    std::string error;
+    if (ProjectTemplates::create(t, location, name, root, error)) {
+        m_samplesOpen = false;
+        if (onCreated) onCreated(root.string());
+        openRoot(root.string());
+    } else {
+        setMessage(error, true);
     }
 }
 
 void ProjectManagerPanel::draw(bool canClose) {
-    const auto& pal = EditorTheme::pal();
+    // Görsel doğrulama: _FOCUS=pm-new yeni proje adımını, pm-samples örnek listesini açar.
+    if (ImGui::GetFrameCount() == 5)
+        if (const char* focus = std::getenv("CROWENGINE_EDITOR_FOCUS")) {
+            if (std::strcmp(focus, "pm-new") == 0) m_view = View::NewProject;
+            if (std::strcmp(focus, "pm-samples") == 0) m_samplesOpen = true;
+        }
     ImGuiViewport* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->WorkPos);
     ImGui::SetNextWindowSize(vp->WorkSize);
@@ -346,7 +388,7 @@ void ProjectManagerPanel::draw(bool canClose) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, pal.canvas);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, EditorTheme::pal().canvas);
     ImGui::Begin("##ProjectManager", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                  ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings |
@@ -354,22 +396,25 @@ void ProjectManagerPanel::draw(bool canClose) {
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(3);
 
-    // İçerik ortada, en çok 1180 px genişlikte.
+    // İçerik ortada, en çok 1080 px genişlikte.
     const ImVec2 avail = ImGui::GetContentRegionAvail();
-    const float width = std::min(1180.f, avail.x - 64.f);
-    const float left = std::max(32.f, (avail.x - width) * 0.5f);
-    const float top = std::max(28.f, std::min(72.f, avail.y * 0.07f));
+    const float width = std::min(1080.f, avail.x - 56.f);
+    const float left = std::max(28.f, (avail.x - width) * 0.5f);
+    const float top = std::max(24.f, std::min(56.f, avail.y * 0.06f));
     ImGui::SetCursorPos(ImVec2(left, top));
     ImGui::BeginGroup();
     drawHeader(width, canClose);
-    ImGui::Dummy(ImVec2(0.f, 22.f));
-
-    const float gap = 22.f;
-    const float bodyH = std::max(360.f, avail.y - ImGui::GetCursorPosY() - 40.f);
-    const float newW = std::max(380.f, width * 0.44f);
-    drawNewProject(newW, bodyH);
-    ImGui::SameLine(0.f, gap);
-    drawRecent(width - newW - gap, bodyH);
+    ImGui::Dummy(ImVec2(0.f, 20.f));
+    const float bodyH = std::max(380.f, avail.y - ImGui::GetCursorPosY() - 32.f);
+    if (m_view == View::NewProject) {
+        drawNewProject(width, bodyH);
+    } else {
+        const float gap = 20.f;
+        const float startW = std::clamp(width * 0.36f, 300.f, 380.f);
+        drawStart(startW, bodyH);
+        ImGui::SameLine(0.f, gap);
+        drawRecent(width - startW - gap, bodyH);
+    }
     ImGui::EndGroup();
     ImGui::End();
 }
@@ -378,16 +423,16 @@ void ProjectManagerPanel::drawHeader(float width, bool canClose) {
     const auto& pal = EditorTheme::pal();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float logo = 52.f;
-    DrawLogo(dl, p, logo);
+    const float logo = EditorUI::kBrandMarkSize;
+    EditorUI::DrawBrandMark(dl, p, logo);
 
-    ImGui::SetCursorScreenPos(ImVec2(p.x + logo + 18.f, p.y + 1.f));
+    ImGui::SetCursorScreenPos(ImVec2(p.x + logo + 16.f, p.y + 1.f));
     ImGui::BeginGroup();
-    ImGui::PushFont(nullptr, 27.f);
-    ImGui::TextUnformatted("MyEngine 2D");
+    ImGui::PushFont(EditorUI::StrongFont(), 25.f);
+    ImGui::TextUnformatted("CrowEngine");
     ImGui::PopFont();
     ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
-    ImGui::Text("Sürüm %s  ·  2D oyun motoru ve editörü", ProjectSettings::engineVersion());
+    ImGui::Text(tr("Sürüm %s  ·  2D ve 3D oyun motoru ve editörü"), ProjectSettings::engineVersion());
     ImGui::PopStyleColor();
     ImGui::EndGroup();
 
@@ -396,7 +441,7 @@ void ProjectManagerPanel::drawHeader(float width, bool canClose) {
     if (canClose) {
         const float bw = 150.f;
         ImGui::SetCursorScreenPos(ImVec2(right - bw, p.y + (logo - 34.f) * 0.5f));
-        if (ImGui::Button("Editöre dön", ImVec2(bw, 34.f)) && onClose) onClose();
+        if (ImGui::Button(tr("Editöre dön"), ImVec2(bw, 34.f)) && onClose) onClose();
         right -= bw + 12.f;
     }
     if (!updateText.empty()) {
@@ -415,39 +460,182 @@ void ProjectManagerPanel::drawHeader(float width, bool canClose) {
     ImGui::Dummy(ImVec2(width, 0.f));
 }
 
+// ── Başla: üç büyük eylem ─────────────────────────────────────────────────────
+void ProjectManagerPanel::drawStart(float width, float height) {
+    const auto& pal = EditorTheme::pal();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    CardBackground(origin, ImVec2(origin.x + width, origin.y + height));
+    const float pad = 22.f;
+    const float inner = width - pad * 2.f;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    ImGui::BeginGroup();
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + pad, origin.y + pad));
+    ImGui::BeginGroup();
+    ImGui::PushFont(nullptr, 19.f);
+    ImGui::TextUnformatted(tr("Başla"));
+    ImGui::PopFont();
+    ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
+    ImGui::TextUnformatted(tr("Bir proje aç ya da yenisini kur."));
+    ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(0.f, 12.f));
+
+    // Büyük eylem satırı: renkli simge çemberi, başlık ve kısa açıklama.
+    auto action = [&](const char* id, Icon icon, const char* title, const char* hint, bool primary) {
+        const ImVec2 size(inner, 64.f);
+        const bool clicked = ImGui::InvisibleButton(id, size);
+        const bool hov = ImGui::IsItemHovered();
+        if (hov) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+        const ImVec4 bg = primary ? (hov ? pal.accentHi : pal.accent) : (hov ? pal.bg2 : pal.bg1);
+        dl->AddRectFilled(mn, mx, EditorTheme::U32(bg), EditorTheme::kRadiusLg);
+        const ImVec4 fg = primary ? EditorTheme::onAccent() : pal.text;
+        const ImVec2 ic(mn.x + 32.f, mn.y + size.y * 0.5f);
+        EditorUI::DrawIcon(dl, icon, ic, 8.f, EditorTheme::U32(primary ? fg : pal.accent), 1.6f);
+        dl->PushClipRect(mn, ImVec2(mx.x - 10.f, mx.y), true);   // dar pencerede yazı karttan taşmaz
+        dl->AddText(ImVec2(mn.x + 62.f, mn.y + 13.f), EditorTheme::U32(fg), title);
+        dl->AddText(ImVec2(mn.x + 62.f, mn.y + 35.f),
+                    EditorTheme::U32(primary ? EditorTheme::alpha(fg, 0.72f) : pal.textDim), hint);
+        dl->PopClipRect();
+        ImGui::Dummy(ImVec2(0.f, 4.f));
+        return clicked;
+    };
+
+    if (action("##pm_new", Icon::Plus, tr("Yeni proje"), tr("Şablon seç, ad ver, başla"), true)) {
+        m_view = View::NewProject;
+        m_focusName = true;
+        m_message.clear();
+    }
+    if (action("##pm_open", Icon::Folder, tr("Proje aç..."), tr("project.json içeren bir klasör"), false))
+        openFolder();
+    // Örnek oyunlar: düğme altında açılan kısa liste; satıra tıklamak o örneğin
+    // kopyasını kurup açar. Tek örnek varsa liste açılmadan doğrudan kurulur.
+    const std::vector<int> samples = sampleTemplates();
+    if (!samples.empty()) {
+        // Kapalıyken alt satır örneklerin türlerini sayar ("2D · 3D · 2.5D"); tek örnek
+        // varsa adını yazar. Adların hepsi dar kartın tek satırına sığmaz.
+        std::string hint;
+        if (samples.size() == 1) hint = sampleBaseName(m_templates[static_cast<size_t>(samples.front())]);
+        for (size_t k = 0; samples.size() > 1 && k < samples.size(); ++k) {
+            const std::string& kind = m_templates[static_cast<size_t>(samples[k])].kind;
+            if (kind.empty()) { hint.clear(); break; }
+            if (!hint.empty()) hint += "  \xC2\xB7  ";
+            hint += kind;
+        }
+        if (hint.empty()) hint = tr("Bir örnek seç");
+        if (action("##pm_sample", Icon::Play, tr("Örnek oyunu dene"),
+                   m_samplesOpen && samples.size() > 1 ? tr("Birini seç") : hint.c_str(), false)) {
+            if (samples.size() == 1) trySample(samples.front());
+            else m_samplesOpen = !m_samplesOpen;
+        }
+        const float openT = EditorAnim::toggle(ImGui::GetID("##pm_samples"), m_samplesOpen && samples.size() > 1, 14.f);
+        if (openT > 0.001f) {
+            const float rowH = 44.f, rowGap = 4.f, indent = 30.f;
+            const float fullH = static_cast<float>(samples.size()) * (rowH + rowGap);
+            const ImVec2 top = ImGui::GetCursorScreenPos();
+            const float shownH = fullH * openT;
+            dl->PushClipRect(top, ImVec2(top.x + inner, top.y + shownH), true);
+            // Sol kılavuz çizgisi: satırların düğmeye bağlı olduğunu gösterir.
+            dl->AddLine(ImVec2(top.x + 32.f, top.y), ImVec2(top.x + 32.f, top.y + fullH - rowGap - rowH * 0.5f),
+                        EditorTheme::U32(pal.border), 1.f);
+            for (size_t k = 0; k < samples.size(); ++k) {
+                const ProjectTemplates::Template& t = m_templates[static_cast<size_t>(samples[k])];
+                const ImVec2 mn(top.x + indent + 14.f, top.y + static_cast<float>(k) * (rowH + rowGap));
+                const ImVec2 mx(top.x + inner, mn.y + rowH);
+                ImGui::SetCursorScreenPos(mn);
+                ImGui::PushID(static_cast<int>(k));
+                const bool usable = openT > 0.98f;
+                const bool clicked = ImGui::InvisibleButton("##pm_sample_row", ImVec2(mx.x - mn.x, rowH)) && usable;
+                const bool hov = usable && ImGui::IsItemHovered();
+                ImGui::PopID();
+                if (hov) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                dl->AddLine(ImVec2(top.x + 32.f, mn.y + rowH * 0.5f), ImVec2(mn.x - 4.f, mn.y + rowH * 0.5f),
+                            EditorTheme::U32(pal.border), 1.f);
+                dl->AddRectFilled(mn, mx, EditorTheme::U32(hov ? pal.bg2 : pal.bg1), EditorTheme::kRadiusLg);
+                EditorUI::DrawIcon(dl, templateIcon(t.icon), ImVec2(mn.x + 22.f, mn.y + rowH * 0.5f), 7.f,
+                                   EditorTheme::U32(pal.accent), 1.5f);
+                const std::string label = sampleBaseName(t);
+                const float textY = mn.y + (rowH - ImGui::GetFontSize()) * 0.5f;
+                float right = mx.x - 12.f;
+                if (!t.kind.empty()) {
+                    const float kw = ImGui::CalcTextSize(t.kind.c_str()).x;
+                    right -= kw;
+                    dl->AddText(ImVec2(right, textY), EditorTheme::U32(pal.textDim), t.kind.c_str());
+                    right -= 10.f;
+                }
+                dl->PushClipRect(mn, ImVec2(right, mx.y), true);
+                dl->AddText(ImVec2(mn.x + 44.f, textY), EditorTheme::U32(pal.text), label.c_str());
+                dl->PopClipRect();
+                if (clicked) trySample(samples[k]);
+            }
+            dl->PopClipRect();
+            ImGui::SetCursorScreenPos(top);
+            ImGui::Dummy(ImVec2(inner, shownH));
+        }
+    }
+
+    // Alt kısım: projelerin nerede durduğu (kullanıcının klasörü, motorun değil).
+    const float noteY = origin.y + height - pad - ImGui::GetTextLineHeightWithSpacing() * 3.f;
+    if (ImGui::GetCursorScreenPos().y < noteY) {
+        ImGui::SetCursorScreenPos(ImVec2(origin.x + pad, noteY));
+        ImGui::PushTextWrapPos(origin.x + pad + inner);
+        ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
+        ImGui::TextWrapped(tr("Projeler %s altında durur. Motoru silmek ya da güncellemek "
+                           "projelerine dokunmaz."), displayPath(ProjectTemplates::defaultLocation().string()).c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::EndGroup();
+    ImGui::EndGroup();
+    ImGui::SetCursorScreenPos(origin);
+    ImGui::Dummy(ImVec2(width, height));
+}
+
+// ── Yeni proje: şablon kartları, ad ve konum ─────────────────────────────────
 void ProjectManagerPanel::drawNewProject(float width, float height) {
     const auto& pal = EditorTheme::pal();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     CardBackground(origin, ImVec2(origin.x + width, origin.y + height));
     const float pad = 26.f;
     const float inner = width - pad * 2.f;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
 
     ImGui::BeginGroup();
     ImGui::SetCursorScreenPos(ImVec2(origin.x + pad, origin.y + pad));
     ImGui::BeginGroup();
+    if (EditorUI::ToolButton("##pm_back", Icon::Back, false, true, tr("Geri  (Esc)"), ImVec2(32.f, 30.f)) ||
+        (ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive())) {
+        m_view = View::Home;
+        m_message.clear();
+    }
+    ImGui::SameLine(0.f, 10.f);
+    ImGui::BeginGroup();
     ImGui::PushFont(nullptr, 19.f);
-    ImGui::TextUnformatted("Yeni proje");
+    ImGui::TextUnformatted(tr("Yeni proje"));
     ImGui::PopFont();
     ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
-    ImGui::TextUnformatted("Bir şablon seç; her şeyi sonra değiştirebilirsin.");
+    ImGui::TextUnformatted(tr("Bir şablon seç; her şeyi sonra değiştirebilirsin."));
     ImGui::PopStyleColor();
-    ImGui::Dummy(ImVec2(0.f, 10.f));
+    ImGui::EndGroup();
+    ImGui::Dummy(ImVec2(0.f, 12.f));
 
-    // Şablon kartları (alt alta).
-    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // Şablon kartları: iki sütun.
     bool doubleClicked = false;
-    if (m_templates.empty()) {
-        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f),
-                           "Şablon bulunamadı: motor verisi eksik (templates/).");
+    if (m_templates.empty())
+        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), tr("Şablon bulunamadı: motor verisi eksik (templates/)."));
+    const float gap = 14.f;
+    const float cardW = (inner - gap) * 0.5f;
+    float rowH = 0.f;
+    for (int i = 0; i < static_cast<int>(m_templates.size()); ++i) {
+        const ProjectTemplates::Template& t = m_templates[static_cast<size_t>(i)];
+        const float descH = ImGui::CalcTextSize(t.description.c_str(), nullptr, false, cardW - 90.f).y;
+        rowH = std::max(rowH, std::max(92.f, 44.f + descH + 16.f));
     }
     for (int i = 0; i < static_cast<int>(m_templates.size()); ++i) {
         const ProjectTemplates::Template& t = m_templates[static_cast<size_t>(i)];
+        if (i % 2) ImGui::SameLine(0.f, gap);
         ImGui::PushID(i);
-        // Yükseklik açıklamaya göre: uzun açıklama kartın dışına taşmaz.
-        const float descH = ImGui::CalcTextSize(t.description.c_str(), nullptr, false,
-                                                inner - 90.f).y;
-        const ImVec2 card(inner, std::max(78.f, 37.f + descH + 14.f));
-        if (ImGui::InvisibleButton("##tpl", card)) m_template = i;
+        if (ImGui::InvisibleButton("##tpl", ImVec2(cardW, rowH))) m_template = i;
         if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
             m_template = i;
             doubleClicked = true;
@@ -455,65 +643,79 @@ void ProjectManagerPanel::drawNewProject(float width, float height) {
         const bool sel = m_template == i;
         const bool hov = ImGui::IsItemHovered();
         const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
-        const ImVec4 bg = sel ? EditorTheme::alpha(pal.accent, 0.13f) : (hov ? pal.bg2 : pal.bg1);
-        dl->AddRectFilled(mn, mx, EditorTheme::U32(bg), 12.f);
-        dl->AddRect(mn, mx, EditorTheme::U32(sel ? pal.accent : pal.border), 12.f, 0,
-                    sel ? 2.f : 1.f);
-        const ImVec2 ic(mn.x + 38.f, mn.y + card.y * 0.5f);
-        dl->AddCircleFilled(ic, 21.f, EditorTheme::U32(EditorTheme::alpha(pal.accent, sel ? 0.28f : 0.14f)));
-        EditorUI::DrawIcon(dl, templateIcon(t.icon), ic, 9.f, EditorTheme::U32(pal.accent), 1.9f);
-        dl->AddText(ImVec2(mn.x + 74.f, mn.y + 15.f), EditorTheme::U32(pal.text), t.name.c_str());
-        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(mn.x + 74.f, mn.y + 37.f),
-                    EditorTheme::U32(pal.textDim), t.description.c_str(), nullptr,
-                    card.x - 90.f);
+        dl->AddRectFilled(mn, mx, EditorTheme::U32(sel ? pal.bg2 : (hov ? pal.bg2 : pal.bg1)), EditorTheme::kRadiusLg);
+        if (sel) dl->AddRect(mn, mx, EditorTheme::U32(pal.light ? pal.accentLo : pal.accent), EditorTheme::kRadiusLg, 0, 1.5f);
+        const ImVec2 ic(mn.x + 38.f, mn.y + 38.f);
+        EditorUI::DrawIcon(dl, templateIcon(t.icon), ic, 10.f,
+                           EditorTheme::U32(sel ? pal.accent : EditorTheme::mix(pal.textDim, pal.accent, 0.5f)), 1.5f);
+        dl->AddText(ImVec2(mn.x + 74.f, mn.y + 16.f), EditorTheme::U32(pal.text), t.name.c_str());
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(mn.x + 74.f, mn.y + 40.f),
+                    EditorTheme::U32(pal.textDim), t.description.c_str(), nullptr, cardW - 90.f);
         ImGui::PopID();
-        ImGui::Dummy(ImVec2(0.f, 2.f));
     }
-    ImGui::Dummy(ImVec2(0.f, 10.f));
+    ImGui::Dummy(ImVec2(0.f, 14.f));
 
-    ImGui::TextUnformatted("Proje adı");
-    ImGui::SetNextItemWidth(inner);
+    // Ad ve konum yan yana. İkinci sütun ilk sütunun üst kenarından başlar: SameLine
+    // ilk grubun metin tabanını taşır ve "Konum" etiketi aşağı kayardı.
+    const float half = (inner - gap) * 0.5f;
+    const ImVec2 fieldsTop = ImGui::GetCursorScreenPos();
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(tr("Proje adı"));
+    ImGui::SetNextItemWidth(half);
+    if (m_focusName) { ImGui::SetKeyboardFocusHere(); m_focusName = false; }
     const bool enter = ImGui::InputText("##pm_name", m_name, sizeof(m_name),
                                         ImGuiInputTextFlags_EnterReturnsTrue);
-    ImGui::Dummy(ImVec2(0.f, 6.f));
-    ImGui::TextUnformatted("Konum");
-    const float browseW = 96.f;
-    ImGui::SetNextItemWidth(inner - browseW - 8.f);
+    ImGui::EndGroup();
+    ImGui::SetCursorScreenPos(ImVec2(fieldsTop.x + half + gap, fieldsTop.y));
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted(tr("Konum"));
+    const float browseW = 90.f;
+    ImGui::SetNextItemWidth(half - browseW - 8.f);
     ImGui::InputText("##pm_loc", m_location, sizeof(m_location));
     ImGui::SameLine(0.f, 8.f);
-    if (ImGui::Button("Seç...", ImVec2(browseW, 0.f))) {
-        if (auto dir = NativeFileDialog::chooseFolder("Projelerin konumu", fs::u8path(m_location)))
+    if (ImGui::Button(tr("Seç..."), ImVec2(browseW, 0.f))) {
+        if (auto dir = NativeFileDialog::chooseFolder(tr("Projelerin konumu"), fs::u8path(m_location)))
             std::snprintf(m_location, sizeof(m_location), "%s", dir->string().c_str());
     }
+    ImGui::EndGroup();
 
     const std::string name = m_name;
     const std::string why = ProjectTemplates::validateName(name);
     const fs::path target = fs::u8path(m_location) / fs::u8path(name.empty() ? "?" : name);
     std::error_code ec;
     const bool exists = why.empty() && fs::exists(target, ec) && !fs::is_empty(target, ec);
-    ImGui::Dummy(ImVec2(0.f, 2.f));
+    ImGui::Dummy(ImVec2(0.f, 4.f));
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + inner);
-    if (!why.empty())
+    if (!why.empty()) {
         ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), "%s", why.c_str());
-    else if (exists) {
-        ImGui::TextColored(ImVec4(0.98f, 0.80f, 0.30f, 1.f), "Bu konumda aynı adlı dolu bir klasör var.");
+    } else if (exists) {
+        ImGui::TextColored(ImVec4(0.98f, 0.80f, 0.30f, 1.f), tr("Bu konumda aynı adlı dolu bir klasör var."));
         const std::string suggestion = freeProjectName(fs::u8path(m_location), name);
         if (suggestion != name) {
-            const std::string label = "\"" + suggestion + "\" adını kullan";
-            if (ImGui::SmallButton(label.c_str()))
+            ImGui::SameLine();
+            char label[160];
+            std::snprintf(label, sizeof(label), tr("\"%s\" adını kullan"), suggestion.c_str());
+            if (ImGui::SmallButton(label))
                 std::snprintf(m_name, sizeof(m_name), "%s", suggestion.c_str());
         }
-    } else
-        ImGui::TextDisabled("%s", displayPath(target.string()).c_str());
+    } else {
+        ImGui::TextDisabled(tr("Oluşturulacak klasör: %s"), displayPath(target.string()).c_str());
+    }
     ImGui::PopTextWrapPos();
+    if (!m_message.empty()) ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), "%s", m_message.c_str());
 
-    // Oluştur düğmesi kartın dibine yaslı.
-    const float bh = 40.f;
+    // Düğmeler kartın dibinde, sağda.
+    const float bh = 40.f, createW = 200.f, cancelW = 110.f;
     const float bottom = origin.y + height - pad - bh;
-    if (ImGui::GetCursorScreenPos().y < bottom)
-        ImGui::SetCursorScreenPos(ImVec2(origin.x + pad, bottom));
+    ImGui::SetCursorScreenPos(ImVec2(origin.x + width - pad - createW - 10.f - cancelW,
+                                     std::max(bottom, ImGui::GetCursorScreenPos().y + 8.f)));
+    if (ImGui::Button(tr("Vazgeç"), ImVec2(cancelW, bh))) {
+        m_view = View::Home;
+        m_message.clear();
+    }
+    ImGui::SameLine(0.f, 10.f);
     const bool canCreate = why.empty() && !exists && !m_templates.empty() && m_location[0];
-    if ((AccentButton("Projeyi oluştur", ImVec2(inner, bh), canCreate) ||
+    if ((AccentButton(tr("Projeyi oluştur"), ImVec2(createW, bh), canCreate) ||
          ((enter || doubleClicked) && canCreate))) {
         fs::path root;
         std::string error;
@@ -522,6 +724,7 @@ void ProjectManagerPanel::drawNewProject(float width, float height) {
             // Bir sonraki yeni proje için ad hazır (aynı ad artık dolu).
             std::snprintf(m_name, sizeof(m_name), "%s",
                           freeProjectName(fs::u8path(m_location), name).c_str());
+            m_view = View::Home;
             if (onCreated) onCreated(root.string());
             openRoot(root.string());
         } else {
@@ -534,44 +737,38 @@ void ProjectManagerPanel::drawNewProject(float width, float height) {
     ImGui::Dummy(ImVec2(width, height));
 }
 
+// ── Son projeler: aranabilir liste ───────────────────────────────────────────
 void ProjectManagerPanel::drawRecent(float width, float height) {
     const auto& pal = EditorTheme::pal();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     CardBackground(origin, ImVec2(origin.x + width, origin.y + height));
-    const float pad = 26.f;
+    const float pad = 22.f;
     const float inner = width - pad * 2.f;
+    const auto& items = m_recent.items();
 
     ImGui::BeginGroup();
     ImGui::SetCursorScreenPos(ImVec2(origin.x + pad, origin.y + pad));
     ImGui::BeginGroup();
     const ImVec2 titlePos = ImGui::GetCursorScreenPos();
     ImGui::PushFont(nullptr, 19.f);
-    ImGui::TextUnformatted("Son projeler");
+    ImGui::TextUnformatted(tr("Son projeler"));
     ImGui::PopFont();
     ImGui::PushStyleColor(ImGuiCol_Text, pal.textDim);
-    ImGui::TextUnformatted("Açmak için tıkla. Listeden kaldırmak dosyalara dokunmaz.");
+    ImGui::TextUnformatted(tr("Açmak için tıkla. Listeden kaldırmak dosyalara dokunmaz."));
     ImGui::PopStyleColor();
 
-    // Sağ üstte "Klasörden aç".
-    {
-        const char* label = "Klasörden aç...";
-        const float bw = ImGui::CalcTextSize(label).x + 54.f;
+    // Sağ üstte arama (liste uzadıkça işe yarar).
+    if (items.size() > 4) {
+        const float fw = std::min(220.f, inner * 0.4f);
         const ImVec2 back = ImGui::GetCursorScreenPos();
-        ImGui::SetCursorScreenPos(ImVec2(origin.x + width - pad - bw, titlePos.y + 2.f));
-        if (EditorUI::FilledButton("##pm_open", Icon::Folder, label,
-                                   EditorTheme::U32(pal.bg2), ImVec2(bw, 34.f),
-                                   "project.json içeren bir proje klasörü seç")) {
-            const fs::path start = m_recent.items().empty()
-                ? ProjectTemplates::defaultLocation()
-                : fs::u8path(m_recent.items().front().path).parent_path();
-            if (auto dir = NativeFileDialog::chooseFolder("Proje klasörünü seç", start))
-                openRoot(dir->string());
-        }
+        ImGui::SetCursorScreenPos(ImVec2(origin.x + width - pad - fw, titlePos.y + 2.f));
+        ImGui::SetNextItemWidth(fw);
+        ImGui::InputTextWithHint("##pm_filter", tr("Proje ara..."), m_filter, sizeof(m_filter));
         ImGui::SetCursorScreenPos(back);
     }
     ImGui::Dummy(ImVec2(0.f, 10.f));
 
-    if (!m_message.empty()) {
+    if (!m_message.empty() && m_view == View::Home) {
         const ImVec4 col = m_messageError ? ImVec4(0.96f, 0.42f, 0.38f, 1.f) : pal.accent;
         const ImVec2 mn = ImGui::GetCursorScreenPos();
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + inner - 24.f);
@@ -590,22 +787,39 @@ void ProjectManagerPanel::drawRecent(float width, float height) {
     ImGui::BeginChild("##pm_recent", ImVec2(inner, std::max(80.f, listH)), ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoBackground);
     ImGui::PopStyleColor();
-    const auto& items = m_recent.items();
     if (items.empty()) {
-        ImGui::Dummy(ImVec2(0.f, 30.f));
-        const char* text = "Henüz proje yok. Soldan bir şablonla ilk projeni oluştur.";
-        const float tw = ImGui::CalcTextSize(text).x;
-        ImGui::SetCursorPosX(std::max(0.f, (inner - tw) * 0.5f));
-        ImGui::TextDisabled("%s", text);
+        // Boş liste: ne yapılacağını söyleyen sakin bir karşılama.
+        ImGui::Dummy(ImVec2(0.f, 40.f));
+        // Aynı işaret, temanın sakin renkleriyle (şekil başlıktakiyle aynı).
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float logo = EditorUI::kBrandMarkSize;
+        const ImVec2 top = ImGui::GetCursorScreenPos();
+        EditorUI::DrawBrandMark(dl, ImVec2(top.x + (inner - logo) * 0.5f, top.y), logo,
+                                EditorTheme::U32(pal.bg2), EditorTheme::U32(pal.textDim));
+        ImGui::Dummy(ImVec2(0.f, logo + 14.f));
+        const char* text = tr("Henüz proje yok.");
+        const char* sub = tr("Soldan yeni bir proje kur ya da bir örnek oyunu dene.");
+        ImGui::SetCursorPosX(std::max(0.f, (inner - ImGui::CalcTextSize(text).x) * 0.5f));
+        ImGui::TextUnformatted(text);
+        ImGui::SetCursorPosX(std::max(0.f, (inner - ImGui::CalcTextSize(sub).x) * 0.5f));
+        ImGui::TextDisabled("%s", sub);
     }
     std::string removePath, openPath;
     ImDrawList* dl = ImGui::GetWindowDrawList();
+    const std::string filter = m_filter;
+    auto matches = [&filter](const std::string& text) {
+        if (filter.empty()) return true;
+        return Utf8::containsLoose(text, filter);
+    };
+    int shown = 0;
     for (size_t i = 0; i < items.size(); ++i) {
         const RecentProject& p = items[i];
+        const std::string title = p.name.empty() ? fs::u8path(p.path).filename().string() : p.name;
+        if (!matches(title) && !matches(p.path)) continue;
+        ++shown;
         ImGui::PushID(static_cast<int>(i));
-        std::error_code ec;
         const bool missing = !ProjectSettings::isProject(p.path);
-        const float rowH = 66.f;
+        const float rowH = 62.f;
         const ImVec2 mn = ImGui::GetCursorScreenPos();
         const ImVec2 mx(mn.x + inner, mn.y + rowH);
         const float removeW = 30.f;
@@ -616,26 +830,25 @@ void ProjectManagerPanel::drawRecent(float width, float height) {
         ImGui::SetCursorScreenPos(ImVec2(mx.x - removeW - 14.f, mn.y + (rowH - removeW) * 0.5f));
         const bool removeClicked = ImGui::InvisibleButton("##rm", ImVec2(removeW, removeW));
         const bool rmHov = ImGui::IsItemHovered();
-        if (rmHov) ImGui::SetTooltip("Listeden kaldır (dosyalar silinmez)");
+        if (rmHov) ImGui::SetTooltip(tr("Listeden kaldır (dosyalar silinmez)"));
         if (removeClicked) removePath = p.path;
         const bool rowHot = hov || rmHov;
 
-        if (rowHot) dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.bg2), 10.f);
-        const ImVec2 ic(mn.x + 30.f, mn.y + rowH * 0.5f);
+        if (rowHot) dl->AddRectFilled(mn, mx, EditorTheme::U32(pal.bg2), EditorTheme::kRadiusLg);
+        const ImVec2 ic(mn.x + 28.f, mn.y + rowH * 0.5f);
         dl->AddRectFilled(ImVec2(ic.x - 18.f, ic.y - 18.f), ImVec2(ic.x + 18.f, ic.y + 18.f),
                           EditorTheme::U32(missing ? pal.bg2 : EditorTheme::alpha(pal.accent, 0.16f)), 9.f);
         EditorUI::DrawIcon(dl, Icon::Folder, ic, 8.f,
                            EditorTheme::U32(missing ? pal.textDim : pal.accent), 1.8f);
-        const std::string title = p.name.empty() ? fs::u8path(p.path).filename().string() : p.name;
-        dl->AddText(ImVec2(mn.x + 62.f, mn.y + 13.f),
+        dl->AddText(ImVec2(mn.x + 58.f, mn.y + 11.f),
                     EditorTheme::U32(missing ? pal.textDim : pal.text), title.c_str());
-        const float subW = inner - 62.f - removeW - 30.f;
+        const float subW = inner - 58.f - removeW - 30.f;
         std::string sub = elideLeft(displayPath(p.path), subW - (missing ? 90.f : 0.f));
-        if (missing) sub = "Bulunamadı · " + sub;
-        dl->AddText(ImVec2(mn.x + 62.f, mn.y + 36.f), EditorTheme::U32(pal.textDim), sub.c_str());
+        if (missing) sub = tr("Bulunamadı · ") + sub;
+        dl->AddText(ImVec2(mn.x + 58.f, mn.y + 33.f), EditorTheme::U32(pal.textDim), sub.c_str());
         const std::string when = relativeTime(p.lastOpened);
         const ImVec2 ws = ImGui::CalcTextSize(when.c_str());
-        dl->AddText(ImVec2(mx.x - removeW - 26.f - ws.x, mn.y + 13.f),
+        dl->AddText(ImVec2(mx.x - removeW - 26.f - ws.x, mn.y + 11.f),
                     EditorTheme::U32(pal.textDim), when.c_str());
         if (rowHot) {
             const ImVec2 rc(mx.x - removeW * 0.5f - 14.f, mn.y + rowH * 0.5f);
@@ -650,6 +863,7 @@ void ProjectManagerPanel::drawRecent(float width, float height) {
         ImGui::Dummy(ImVec2(inner, 4.f));
         ImGui::PopID();
     }
+    if (!items.empty() && shown == 0) ImGui::TextDisabled(tr("\"%s\" ile eşleşen proje yok."), m_filter);
     ImGui::EndChild();
     ImGui::EndGroup();
     ImGui::EndGroup();

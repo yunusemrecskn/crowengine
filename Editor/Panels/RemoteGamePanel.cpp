@@ -1,4 +1,6 @@
 #include "Editor/Panels/RemoteGamePanel.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Utf8.h"
 #include "Editor/Play/DebugClient.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/UI/EditorWidgets.h"
@@ -10,15 +12,12 @@
 
 namespace {
 
-std::string lower(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
+std::string lower(const std::string& text) { return Utf8::searchKey(text); }
 
 std::string componentTitle(const std::string& key) {
-    if (key == "Tag") return "Nesne";
-    if (key == "Transform") return "Dönüşüm";
-    if (key == "Groups") return "Gruplar";
+    if (key == "Tag") return tr("Nesne");
+    if (key == "Transform") return tr("Dönüşüm");
+    if (key == "Groups") return tr("Gruplar");
     if (const ComponentInfo* info = ComponentRegistry::find(key); info && !info->name.empty()) return info->name;
     return key;
 }
@@ -39,18 +38,40 @@ bool numbers(const nlohmann::json& value, std::size_t minSize, std::size_t maxSi
 
 void RemoteGamePanel::draw(DebugClient& client, bool* open) {
     if (open && !*open) return;
-    if (!EditorUI::BeginPanel("Canlı Oyun", open)) {
+    // Başlık: duraklat/sürdür · ⋯ (hata ayıklayıcı, sistem süreleri)
+    const bool live = client.connected();
+    const bool visible = EditorUI::BeginPanel("Canlı Oyun", open, 0, [&](EditorUI::HeaderActions& a) {
+        using EditorUI::Icon;
+        if (!live) return;
+        if (a.menu("##remote_more", Icon::More, tr("Hata ayıklayıcı ve sistem süreleri"))) {
+            if (ImGui::MenuItem(tr("Hata ayıklayıcıyı iliştir")) && onAttach) onAttach(client.pid);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+#if defined(__APPLE__)
+                ImGui::SetTooltip(tr("Terminal'de lldb -p %lld açılır (komut panoya da kopyalanır).\n"
+                                  "Kesme noktası: b DosyaAdi.cpp:satir, devam: c"), client.pid);
+#else
+                ImGui::SetTooltip(tr("Visual Studio'nun hata ayıklayıcısı bu sürece iliştirilir (vsjitdebugger -p %lld)."),
+                                  client.pid);
+#endif
+            ImGui::MenuItem(tr("Sistem sürelerini göster"), nullptr, &m_showSystems);
+            a.endMenu();
+        }
+        if (a.icon("##remote_pause", client.paused ? Icon::Play : Icon::Pause,
+                   client.paused ? tr("Oyunu sürdür") : tr("Oyunu duraklat"), client.paused))
+            client.pause(!client.paused);
+    });
+    if (!visible) {
         ImGui::End();
         return;
     }
     const auto& pal = EditorTheme::pal();
-    if (!client.connected()) {
-        ImGui::TextDisabled("%s", client.everConnected ? "Oyun kapandı." : "Bağlı oyun yok.");
-        ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x);
-        ImGui::TextUnformatted("\"Ayrı pencerede oyna\" ile başlatılan oyun buraya bağlanır: sahne ağacı, "
-                               "nesnelerin bileşenleri (düzenlenebilir), günlük ve performans canlı görünür.");
-        ImGui::PopTextWrapPos();
-        if (ImGui::Button("Ayrı pencerede oyna") && onStart) onStart();
+    if (!live) {
+        EditorUI::EmptyState(EditorUI::Icon::Monitor, client.everConnected ? tr("Oyun kapandı") : tr("Bağlı oyun yok"),
+                             tr("Ayrı pencerede başlatılan oyunun sahnesi, bileşenleri,"),
+                             tr("günlüğü ve performansı burada canlı görünür."));
+        const float bw = 200.f;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (ImGui::GetContentRegionAvail().x - bw) * 0.5f));
+        if (ImGui::Button(tr("Ayrı pencerede oyna"), ImVec2(bw, 0.f)) && onStart) onStart();
         ImGui::End();
         return;
     }
@@ -63,41 +84,25 @@ void RemoteGamePanel::draw(DebugClient& client, bool* open) {
                                                     client.paused ? IM_COL32(240, 180, 60, 255) : IM_COL32(80, 210, 120, 255));
         ImGui::Dummy(ImVec2(12.f, h));
         ImGui::SameLine();
-        ImGui::Text("%s", client.title.empty() ? "Oyun" : client.title.c_str());
+        ImGui::Text("%s", client.title.empty() ? tr("Oyun") : client.title.c_str());
         ImGui::SameLine();
-        ImGui::TextDisabled("· pid %lld · %s", client.pid, client.sceneName.c_str());
-        ImGui::SameLine();
-        if (ImGui::SmallButton(client.paused ? "Devam" : "Duraklat")) client.pause(!client.paused);
-        ImGui::SameLine();
-        if (ImGui::SmallButton("Hata ayıklayıcıyı iliştir") && onAttach) onAttach(client.pid);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-#if defined(__APPLE__)
-            ImGui::SetTooltip("Terminal'de lldb -p %lld açılır (komut panoya da kopyalanır).\n"
-                              "Kesme noktası: b DosyaAdi.cpp:satir, devam: c", client.pid);
-#elif defined(_WIN32)
-            ImGui::SetTooltip("Visual Studio'nun hata ayıklayıcısı bu sürece iliştirilir (vsjitdebugger -p %lld).",
-                              client.pid);
-#else
-            ImGui::SetTooltip("gdb -p %lld komutu panoya kopyalanır.", client.pid);
-#endif
-        ImGui::TextDisabled("%.0f FPS · %.1f ms · %d çizim · %d nesne", client.perf.fps, client.perf.ms, client.perf.draws,
-                            client.perf.entities);
-        ImGui::SameLine();
-        ImGui::Checkbox("Sistemler", &m_showSystems);
+        ImGui::TextDisabled(tr("· pid %lld · %s"), client.pid, client.sceneName.c_str());
+        ImGui::TextDisabled(tr("%.0f FPS · %.1f ms · %d çizim · %d nesne%s"), client.perf.fps, client.perf.ms,
+                            client.perf.draws, client.perf.entities, client.paused ? tr(" · duraklatıldı") : "");
         if (m_showSystems && !client.perf.systems.empty()) {
             auto systems = client.perf.systems;
             std::sort(systems.begin(), systems.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
             for (std::size_t i = 0; i < systems.size() && i < 8; ++i)
-                ImGui::TextDisabled("    %-18s %.2f ms", systems[i].first.c_str(), systems[i].second);
+                ImGui::TextDisabled(tr("    %-18s %.2f ms"), systems[i].first.c_str(), systems[i].second);
         }
         if (!client.lastSetError.empty())
-            ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), "Yazılamadı: %s", client.lastSetError.c_str());
+            ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), tr("Yazılamadı: %s"), client.lastSetError.c_str());
     }
     ImGui::Separator();
 
     if (ImGui::BeginTable("##remote_split", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV)) {
-        ImGui::TableSetupColumn("ağaç", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-        ImGui::TableSetupColumn("bileşenler", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+        ImGui::TableSetupColumn(tr("ağaç"), ImGuiTableColumnFlags_WidthStretch, 0.4f);
+        ImGui::TableSetupColumn(tr("bileşenler"), ImGuiTableColumnFlags_WidthStretch, 0.6f);
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         drawTree(client);
@@ -111,7 +116,7 @@ void RemoteGamePanel::draw(DebugClient& client, bool* open) {
 
 void RemoteGamePanel::drawTree(DebugClient& client) {
     ImGui::SetNextItemWidth(-1.f);
-    ImGui::InputTextWithHint("##remote_filter", "Nesne ara...", m_filter, sizeof(m_filter));
+    ImGui::InputTextWithHint("##remote_filter", tr("Nesne ara..."), m_filter, sizeof(m_filter));
     ImGui::BeginChild("##remote_tree", ImVec2(0.f, 0.f));
     const std::string needle = lower(m_filter);
     for (const DebugClient::Item& item : client.items) {
@@ -131,11 +136,11 @@ void RemoteGamePanel::drawTree(DebugClient& client) {
 void RemoteGamePanel::drawInspector(DebugClient& client) {
     ImGui::BeginChild("##remote_inspector", ImVec2(0.f, 0.f));
     if (client.watched < 0) {
-        ImGui::TextDisabled("Soldan bir nesne seç: bileşenleri burada canlı görünür.");
+        ImGui::TextDisabled(tr("Soldan bir nesne seç: bileşenleri burada canlı görünür."));
     } else if (client.watchedGone) {
-        ImGui::TextDisabled("Bu nesne oyunda artık yok.");
+        ImGui::TextDisabled(tr("Bu nesne oyunda artık yok."));
     } else if (!client.watchedJson.is_object()) {
-        ImGui::TextDisabled("Yükleniyor...");
+        ImGui::TextDisabled(tr("Yükleniyor..."));
     } else {
         for (auto it = client.watchedJson.begin(); it != client.watchedJson.end(); ++it) {
             const std::string key = it.key();
@@ -151,7 +156,7 @@ void RemoteGamePanel::drawInspector(DebugClient& client) {
                     changed |= editValue(field.key(), field.value(), editable);
                 EditorUI::EndProperties();
                 if (changed) client.set(client.watched, key, component);
-                if (!editable) ImGui::TextDisabled("Bu bileşen yalnız okunur (canlı düzenlenemez).");
+                if (!editable) ImGui::TextDisabled(tr("Bu bileşen yalnız okunur (canlı düzenlenemez)."));
             }
             ImGui::PopID();
         }

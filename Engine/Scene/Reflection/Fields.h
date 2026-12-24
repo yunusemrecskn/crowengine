@@ -15,7 +15,7 @@
 //  bunlardan genel olarak üretilir (SceneSerializer); Inspector ve animasyon da
 //  ileride aynı tanımları kullanır. Tanım:
 //
-//      MYENGINE_FIELD(Light2DComponent, energy, "energy").clampOnLoad(0.f)
+//      CROWENGINE_FIELD(Light2DComponent, energy, "energy").clampOnLoad(0.f)
 // ══════════════════════════════════════════════════════════════════════════════
 // UInt16: bit maskesi (çarpışma katmanı); dosyada tam sayı.
 enum class FieldType : std::uint8_t { Bool, Int, UInt16, Float, Vec2, Vec3, Vec4, String, Enum, Points };
@@ -46,6 +46,8 @@ struct FieldInfo {
     // loadMax] aralığına çekilir.
     const char* animLabel = nullptr;   // nullptr: canlandırılamaz
     float animMin = -std::numeric_limits<float>::infinity();
+    // Vec3 alan renk değil vektördür (3D kayma): animasyon izi Vec3 tipindedir.
+    bool animVector = false;
 
     FieldInfo& ifNotDefault() { write = FieldWrite::IfNotDefault; return *this; }
     FieldInfo& clampOnLoad(float lo, float hi = std::numeric_limits<float>::infinity()) {
@@ -58,6 +60,7 @@ struct FieldInfo {
         animMin = min;
         return *this;
     }
+    FieldInfo& vector() { animVector = true; return *this; }
     FieldInfo& names(std::vector<EnumName> table, const char* what) {
         enums = std::move(table);
         enumWhat = what;
@@ -119,4 +122,6 @@ template <typename C, auto Member> FieldInfo field(const char* key, const char* 
 
 }  // namespace Reflect
 
-#define MYENGINE_FIELD(Class, member, key) Reflect::field<Class, &Class::member>(key, #member)
+#define CROWENGINE_FIELD(Class, member, key) Reflect::field<Class, &Class::member>(key, #member)
+// Eski ad (motor MyEngine 2D iken yazılmış script'ler değiştirilmeden derlensin).
+#define MYENGINE_FIELD(Class, member, key) CROWENGINE_FIELD(Class, member, key)

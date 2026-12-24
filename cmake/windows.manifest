@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!-- Süreç kod sayfası UTF-8: std::filesystem ve C çalışma zamanı std::string
-     yolları (Belgeler\MyEngine Projeleri\Uzay Macerası) doğru çözer.
+     yolları (Belgeler\CrowEngine Projeleri\Uzay Macerası) doğru çözer.
      Windows 10 1903+; eski sürümlerde yok sayılır. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <application xmlns="urn:schemas-microsoft-com:asm.v3">

@@ -5,7 +5,7 @@
 #include <thread>
 
 // ══════════════════════════════════════════════════════════════════════════════
-//  UpdateChecker — yeni MyEngine sürümü var mı? (arka planda, sessiz)
+//  UpdateChecker — yeni CrowEngine sürümü var mı? (arka planda, sessiz)
 //
 //  Yayın sayfasının JSON'unu (GitHub "releases/latest" biçimi: tag_name,
 //  html_url, body) bir kez indirir ve sürümü bu derlemeyle karşılaştırır.
@@ -14,7 +14,7 @@
 //  indirip uygulamayı değiştirir — projeler uygulamanın dışında durduğu için
 //  etkilenmez.
 //
-//  Adres derlemede verilir (CMake: MYENGINE_UPDATE_URL); boşsa denetim kapalı.
+//  Adres derlemede verilir (CMake: CROWENGINE_UPDATE_URL); boşsa denetim kapalı.
 // ══════════════════════════════════════════════════════════════════════════════
 class UpdateChecker {
 public:

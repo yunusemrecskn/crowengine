@@ -2,9 +2,15 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  Yeni sürüm yayınlama: GitHub Release v<sürüm> + kurulum dosyaları
 #
-#    dist/MyEngine2D-<sürüm>-macOS.dmg              (tools/package_mac.sh)
-#    dist/MyEngine2D-<sürüm>-Windows-x64-Setup.exe  (Windows paketi iş akışı)
-#    dist/MyEngine2D-<sürüm>-Windows-x64.zip        (Windows paketi iş akışı)
+#    dist/CrowEngine-<sürüm>-macOS.dmg              (tools/package_mac.sh)
+#    dist/CrowEngine-<sürüm>-Windows-x64-Setup.exe  (tools/windows/Test-ve-Paketle.bat)
+#    dist/CrowEngine-<sürüm>-Windows-x64.zip        (tools/windows/Test-ve-Paketle.bat)
+#    dist/CrowEngine-<sürüm>-templates-macOS.zip    (tools/package_mac.sh)
+#    dist/CrowEngine-<sürüm>-templates-Windows.zip  (tools/windows/Test-ve-Paketle.bat)
+#
+#  Şablonlar editörün "öbür platform için dışa aktar" indirmesidir
+#  (CROWENGINE_TEMPLATES_URL bu adları bekler). Windows şablonu ayrıca
+#  package_mac.sh'ten önce dist/ altında olmalıdır: .dmg'nin içine girer.
 #
 #  Editörlerin güncelleme denetimi (Editor/UpdateChecker) bu deponun
 #  "releases/latest" adresine bakar: yayınlanan sürüm, eski sürümü kullananlara
@@ -13,13 +19,15 @@
 #  Güncelleme ve veri güvenliği).
 #
 #  Adımlar: sürüm CMakeLists.txt'ten okunur; HEAD gönderilmiş olmalıdır.
-#  Windows dosyaları, HEAD için başarıyla biten "Windows paketi" çalıştırmasından
-#  indirilir (yoksa: gh workflow run windows.yml, bitince bu betiği yeniden
-#  çalıştırın). dmg yoksa ya da eskiyse package_mac.sh çalıştırılır.
+#  Windows dosyaları bir Windows bilgisayarında aynı commit'ten üretilir
+#  (tools\windows\Test-ve-Paketle.bat) ve oradaki dist\CrowEngine-* dosyaları
+#  buradaki dist/windows/ altına kopyalanır. ...-Windows-kaynak.txt hangi
+#  commit'ten geldiklerini söyler; HEAD değilse betik durur. GitHub Actions
+#  kullanılmaz. dmg yoksa ya da eskiyse package_mac.sh çalıştırılır.
 #
 #    ./tools/release.sh            taslak sürüm oluşturur (yalnız siz görürsünüz)
 #    ./tools/release.sh --publish  doğrudan yayınlar
-#  Notlar CHANGELOG_v3.md'deki "# v<ana.alt>" bölümünden alınır.
+#  Notlar CHANGELOG.md'deki "# v<ana.alt>" bölümünden alınır.
 # ══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -30,11 +38,13 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 PUBLISH=0
 [[ "${1:-}" == "--publish" ]] && PUBLISH=1
 
-VERSION=$(sed -n 's/^project(MyEngine2D VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+VERSION=$(sed -n 's/^project(CrowEngine VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 TAG="v$VERSION"
-DMG="dist/MyEngine2D-$VERSION-macOS.dmg"
-SETUP="dist/MyEngine2D-$VERSION-Windows-x64-Setup.exe"
-ZIP="dist/MyEngine2D-$VERSION-Windows-x64.zip"
+DMG="dist/CrowEngine-$VERSION-macOS.dmg"
+SETUP="dist/CrowEngine-$VERSION-Windows-x64-Setup.exe"
+ZIP="dist/CrowEngine-$VERSION-Windows-x64.zip"
+MAC_TEMPLATES="dist/CrowEngine-$VERSION-templates-macOS.zip"
+WIN_TEMPLATES="dist/CrowEngine-$VERSION-templates-Windows.zip"
 
 step() { print -P "%F{cyan}==>%f $1"; }
 fail() { print -P "%F{red}$1%f"; exit 1; }
@@ -49,30 +59,38 @@ if gh release view "$TAG" > /dev/null 2>&1; then
 fi
 
 step "Windows kurulum dosyaları"
-RUN_ID=$(gh run list --workflow windows.yml --status success --limit 20 \
-    --json databaseId,headSha --jq "map(select(.headSha == \"$HEAD_SHA\")) | .[0].databaseId // empty")
-[[ -n "$RUN_ID" ]] || fail "Bu commit için başarılı Windows paketi yok. Başlatın: gh workflow run windows.yml"
-rm -rf dist/windows-artifacts
-gh run download "$RUN_ID" -D dist/windows-artifacts
-mkdir -p dist
-cp dist/windows-artifacts/*/MyEngine2D-$VERSION-Windows-x64-Setup.exe "$SETUP"
-cp dist/windows-artifacts/*/MyEngine2D-$VERSION-Windows-x64.zip "$ZIP"
-rm -rf dist/windows-artifacts
+WIN_DIR="${CROWENGINE_WINDOWS_DIST:-dist/windows}"
+SOURCE_NOTE="$WIN_DIR/CrowEngine-$VERSION-Windows-kaynak.txt"
+HOW="Windows'ta bu commit'ten tools/windows/Test-ve-Paketle.bat çalıştırıp oradaki dist/CrowEngine-* dosyalarını $WIN_DIR/ altına kopyalayın."
+for file in "$SETUP" "$ZIP" "$WIN_TEMPLATES"; do
+    [[ -s "$WIN_DIR/${file:t}" ]] || fail "Windows dosyası yok: $WIN_DIR/${file:t}. $HOW"
+done
+[[ -s "$SOURCE_NOTE" ]] || fail "Windows dosyalarının kaynağı bilinmiyor (${SOURCE_NOTE:t} yok). $HOW"
+WIN_SHA=$(head -1 "$SOURCE_NOTE" | tr -d '\r')
+[[ "$WIN_SHA" == "$HEAD_SHA" ]] || fail "Windows dosyaları başka bir kaynaktan ($WIN_SHA). $HOW"
+# Aynı dosyaya dokunulmaz: yeni şablon .dmg'nin yeniden paketlenmesini ister.
+for file in "$SETUP" "$ZIP" "$WIN_TEMPLATES"; do
+    cmp -s "$WIN_DIR/${file:t}" "$file" || cp "$WIN_DIR/${file:t}" "$file"
+done
 
 step "macOS disk görüntüsü"
-if [[ ! -f "$DMG" || -n "$(git log -1 --format=%H --since="$(stat -f %Sm -t %Y-%m-%dT%H:%M:%S "$DMG")")" ]]; then
+if [[ ! -f "$DMG" || ! -f "$MAC_TEMPLATES" || "$WIN_TEMPLATES" -nt "$DMG" || -n "$(git log -1 --format=%H --since="$(stat -f %Sm -t %Y-%m-%dT%H:%M:%S "$DMG")")" ]]; then
     ./tools/package_mac.sh
 fi
+
+for file in "$DMG" "$SETUP" "$ZIP" "$MAC_TEMPLATES" "$WIN_TEMPLATES"; do
+    [[ -s "$file" ]] || fail "Yayın dosyası eksik: $file"
+done
 
 step "Sürüm notları"
 NOTES=$(mktemp)
 MAJOR_MINOR=${VERSION%.*}
 awk -v hdr="# v$MAJOR_MINOR " 'index($0, hdr) == 1 { on = 1; next } on && /^# v/ { exit } on' \
-    CHANGELOG_v3.md > "$NOTES"
+    CHANGELOG.md > "$NOTES"
 cat >> "$NOTES" <<EOF
 
 ---
-**Kurulum:** macOS için \`.dmg\` (MyEngine'i Uygulamalar'a sürükleyin), Windows için \`Setup.exe\`.
+**Kurulum:** macOS için \`.dmg\` (CrowEngine'i Uygulamalar'a sürükleyin), Windows için \`Setup.exe\`.
 Kurulumsuz Windows kullanımı için \`.zip\`. Güncellemek için yeni sürümü aynı şekilde kurun;
 projeleriniz ve ayarlarınız korunur.
 EOF
@@ -80,8 +98,8 @@ EOF
 step "GitHub sürümü"
 FLAGS=(--draft)
 (( PUBLISH )) && FLAGS=()
-gh release create "$TAG" --target "$HEAD_SHA" --title "MyEngine 2D $VERSION" \
-    --notes-file "$NOTES" "${FLAGS[@]}" "$DMG" "$SETUP" "$ZIP"
+gh release create "$TAG" --target "$HEAD_SHA" --title "CrowEngine $VERSION" \
+    --notes-file "$NOTES" "${FLAGS[@]}" "$DMG" "$SETUP" "$ZIP" "$MAC_TEMPLATES" "$WIN_TEMPLATES"
 rm -f "$NOTES"
 if (( PUBLISH )); then
     print "Yayınlandı: $TAG"

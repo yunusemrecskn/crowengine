@@ -8,6 +8,12 @@
 #include <functional>
 #include <vector>
 
+// Motor ve script API'si Box2D 3.1'e göre yazılmıştır. 3.2 ve sonrası sürüm
+// makrosu tanımlar ve API'si farklıdır (ThirdParty/box2d/CMakeLists.txt).
+#if defined(B2_VERSION_MAJOR) && (B2_VERSION_MAJOR != 3 || B2_VERSION_MINOR != 1)
+#error "Box2D 3.1 başlıkları bekleniyordu: include sırasını ya da CROWENGINE_SYSTEM_BOX2D seçeneğini denetleyin."
+#endif
+
 class Scene;
 struct RigidBodyComponent;
 
@@ -26,7 +32,7 @@ struct CollisionInfo {
 };
 
 // Sahnenin servisidir (Scene::enablePhysics kurar, sahne kapanırken kapanır).
-class MYENGINE_API PhysicsWorld : public SceneService {
+class CROWENGINE_API PhysicsWorld : public SceneService {
 public:
     static constexpr float PIXELS_PER_METER = 32.f;
 
@@ -72,6 +78,8 @@ public:
 
     // Son fizik adımının süresi (ms) ve o adımda çok iş parçacığı kullanıldı mı.
     float lastStepMs() const { return m_lastStepMs; }
+    // Son step() çağrısında atılan sabit adım sayısı (3D fizik aynı sayıda adımlar).
+    int   lastFrameSteps() const { return m_frameSteps; }
     bool  lastStepParallel() const { return !m_serialStep; }
 
     // Bu sayının altında uyanık gövde varken adım tek iş parçacığında atılır:
@@ -93,6 +101,9 @@ public:
     // onFixedUpdate'i; Runtime kurar). Fizik script'leri bilmez.
     using SubstepHook = void (*)(Scene& scene, float fixedDt);
     static void setSubstepHook(SubstepHook hook);
+    // Kancayı bir sabit adım için çalıştırır (inFixedStep() bu sürede true).
+    // 2D dünyası olmayan sahnede 3D fizik dünyası kendi adımlarında çağırır.
+    static void runSubstepHook(Scene& scene, float fixedDt);
     // Bir adımın içindeyken true: o an uygulanan kuvvet o adıma verilir.
     static bool inFixedStep();
     // Proje ayarı (Ayarlar > Fizik): dinamik gövdeler çizimde son iki fizik
@@ -186,6 +197,7 @@ private:
     Scene* m_scene = nullptr;
 
     float m_accumulator = 0.f;
+    int   m_frameSteps = 0;
     std::uint32_t m_stepCounter = 0;          // sabit adım sayacı (interpolasyon)
     std::vector<entt::entity> m_lastMoved;    // son adımda hareket eden dinamik gövdeler
     std::vector<std::pair<entt::entity, glm::vec3>> m_renderSaved;   // çizim sonrası geri yazılacak

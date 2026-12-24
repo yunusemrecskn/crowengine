@@ -1,4 +1,4 @@
-# MİMARİ — MyEngine 2D v5.1
+# MİMARİ — CrowEngine v5.2
 
 Bu belge motorun katmanlarını, süreç ve oyun oturumu ayrımını, bir karenin
 yaşam döngüsünü, bileşen kaydını, script modülünü ve editörün yapısını
@@ -47,9 +47,9 @@ flowchart BT
   `Core/Input.h`, `Scene/SceneManager.h`) yalnız eski kullanıcı script'leri
   içindir; motor ve editör kodu onları include edemez.
 
-Derleme hedefleri üç tanedir: `MyEngineRuntime` (Windows'ta `MyEngineCore.dll`),
-`myengine_editor` (statik; yalnız editöre bağlanır) ve uygulamalar
-(`MyEngine` = editör, `MyEnginePlayer` = oyun çalıştırıcısı). Oyun
+Derleme hedefleri üç tanedir: `CrowEngineRuntime` (Windows'ta `CrowEngineCore.dll`),
+`crowengine_editor` (statik; yalnız editöre bağlanır) ve uygulamalar
+(`CrowEngine` = editör, `CrowEnginePlayer` = oyun çalıştırıcısı). Oyun
 çalıştırıcısında ImGui ya da editör kodu bulunmadığını ctest `game_purity`
 denetler (`nm`).
 
@@ -93,7 +93,7 @@ sequenceDiagram
     App->>App: olaylar · Input · istatistikler sıfırlanır
     App->>SM: update(dt) — kararma geçişi
     App->>Sc: onUpdate(dt)
-    Note over Sc: states → persist → ui → scripts.start → chains.build → paths →<br/>physics (onFixedUpdate) → chains.line → parallax →<br/>scripts.update → navigation → animation_tree → sprite_animation →<br/>particles → audio_sources → timers → tweens → animation →<br/>animation_tree.blend → scripts.late → cameras → destroy_queue
+    Note over Sc: states → persist → ui → scripts.start → chains.build → paths →<br/>physics (onFixedUpdate) → chains.line → parallax →<br/>scripts.update → navigation → animation_tree → sprite_animation →<br/>particles → audio_sources → timers → tweens → animation →<br/>animation_tree.blend → animation3d → scripts.late → cameras → destroy_queue
     App->>R: render(scene, hedef)
     Note over R: kamera AABB · culling · katman kovaları<br/>tilemap · sprite · şekil · parçacık · ışık · ekran efektleri · arayüz
     App->>SM: processPending() — sahne geçişleri kare sonunda
@@ -102,7 +102,11 @@ sequenceDiagram
 Sahne güncellemesi kayıtlı sistemlerden oluşan bir boru hattıdır
 (`Scene/SystemPipeline`); sıra tek yerde, `Runtime/DefaultSystems.cpp`'de
 yazılıdır ve uygulama, editör önizlemesi ve testler aynı kurulumu kullanır.
-Her sistemin süresi ölçülür (Profiler paneli). Yeni bir script'in `onCreate`'i
+Her sistemin süresi ölçülür (Profiler paneli). `addPrepared` ile kaydedilen
+komşu sistemler okuma/yazma erişimleri çakışmıyorsa aynı dalgada çalışır.
+Hazırlık ve commit ana iş parçacığında, bağımsız hesaplar `JobSystem`
+havuzunda yürütülür. Sprite animasyonu ve CPU parçacıkları bu yolu kullanır;
+diğer sistemler sıra bariyeridir. [Sözleşme ve testler](SISTEM_ZAMANLAYICI.md). Yeni bir script'in `onCreate`'i
 fizikten **önce** çalışır: çarpışma dinleyicisi ilk temasları da duyar.
 
 **Yeni sistem eklemek:** `installDefaultSystems`'e bir satır
@@ -116,8 +120,8 @@ tanımlanır (`ComponentRegistry`):
 
 ```cpp
 out.push_back(describe<Light2DComponent>("Light2D", order += 10, {
-    MYENGINE_FIELD(Light2DComponent, color,  "color").animatable("Işık rengi"),
-    MYENGINE_FIELD(Light2DComponent, energy, "energy").clampOnLoad(0.f).animatable("Işık gücü"),
+    CROWENGINE_FIELD(Light2DComponent, color,  "color").animatable("Işık rengi"),
+    CROWENGINE_FIELD(Light2DComponent, energy, "energy").clampOnLoad(0.f).animatable("Işık gücü"),
     ...
 }).menu("Işık", "Işık 2D", "light", "light ışık lamba").entityIcon(60)
   .animation("light", "Işık"));
@@ -152,7 +156,7 @@ Kayıt, kayıt/yükleme, Bileşen ekle menüsü ve animasyon kendiliğinden geli
 ## 5. Script'ler
 
 Oyunun davranışı C++ script'leridir (`struct Oyuncu : Script`); script'ler
-yalnız `<Engine.h>` içerir ve `MYENGINE_REGISTER_SCRIPT(Oyuncu)` ile kaydolur.
+yalnız `<Engine.h>` içerir ve `CROWENGINE_REGISTER_SCRIPT(Oyuncu)` ile kaydolur.
 Sahne dosyası script'in yalnız **adını** ve nesneye özel özelliklerini saklar;
 script ilk başlatılışında adıyla bağlanır (`Gameplay/ScriptSystem`).
 
@@ -162,11 +166,11 @@ Projenin `Scripts/` klasörü `Editor/Tools/ScriptBuilder` ile derleyici
 doğrudan çağrılarak bir modüle (`GameScripts.dylib/.dll`) derlenir; başlıklar
 ve bayraklar script SDK'sından gelir (`script_sdk.txt`). macOS'ta motor bir
 "script host"tur (çalıştırılabilir dosya, semboller dışa açık; modül
-`-undefined dynamic_lookup` ile bağlanır), Windows'ta `MyEngineCore.dll`.
+`-undefined dynamic_lookup` ile bağlanır), Windows'ta `CrowEngineCore.dll`.
 
 `Gameplay/ScriptModule` modülü benzersiz bir kopyadan yükler; statik kayıt
 nesneleri script'leri `ScriptRegistry`'ye ekler. ScriptBuilder her modüle
-üretilmiş bir `myengine_module_abi()` ekler (`Gameplay/ModuleAbi.h`): script'lerin
+üretilmiş bir `crowengine_module_abi()` ekler (`Gameplay/ModuleAbi.h`): script'lerin
 doğrudan kullandığı türlerin boyut özeti ve bir motor işlevinin modülden
 görülen adresi. Yükleyici bunları motorun kendi değerleriyle karşılaştırır;
 uyuşmazsa (eski başlıklarla derlenmiş modül ya da motor kodunun ikinci
@@ -266,7 +270,7 @@ bu API'nin üstünde yalnız script'lerle yazılmıştır ve `sonfener` testi on
 pencere açmadan baştan sona oynatır.
 
 **Dışa aktarma = çalıştırıcı + paket.**
-Oyun için motor derlenmez: editörsüz `MyEnginePlayer` kopyalanır, projenin
+Oyun için motor derlenmez: editörsüz `CrowEnginePlayer` kopyalanır, projenin
 varlıkları tek bir pakete (`game.pak`, `Core/VirtualFS`) ve Release derlenmiş
 script modülü yanına konur. Paket macOS'ta `.app`'in içinde, Windows'ta
 `.exe`'nin sonundadır; dizini paketin sonunda olduğu için başka bir dosyanın
@@ -283,7 +287,7 @@ eksenleri hesaplar (`Renderer/QuadMath.h`).
 
 **Ölçülebilir render yolu.**
 Sahne çizimi `SceneRenderer`'da ayrı bir birimdir (Application ve editör ince
-sarmalayıcıdır). `MyEngineRenderBench` aynı yolu deterministik sahnelerle üç
+sarmalayıcıdır). `CrowEngineRenderBench` aynı yolu deterministik sahnelerle üç
 backend'de ölçer ve son kareleri PNG olarak yazıp karşılaştırır — optimizasyonlar
 hem hız hem görsel eşdeğerlik açısından sayıyla doğrulanır.
 

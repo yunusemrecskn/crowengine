@@ -1,32 +1,24 @@
 #include "Editor/Panels/CodeEditorPanel.h"
+#include "Editor/UI/EditorLang.h"
+#include "Editor/Content/EditableText.h"
+#include "Editor/Content/FileGuide.h"
 #include "Editor/UI/EditorWidgets.h"
 #include "Core/Log.h"
+#include "Core/FileUtil.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <climits>
 #include <filesystem>
-#include <fstream>
+#include <limits>
 #include <string_view>
 #include <system_error>
 #include <unordered_set>
-
-#if defined(_WIN32)
-  #ifndef WIN32_LEAN_AND_MEAN
-    #define WIN32_LEAN_AND_MEAN
-  #endif
-  #ifndef NOMINMAX
-    #define NOMINMAX
-  #endif
-  #include <windows.h>
-#else
-  #include <unistd.h>
-#endif
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -34,66 +26,7 @@ namespace {
 
 using WordSet = std::unordered_set<std::string_view>;
 
-constexpr std::size_t kMaxFileBytes = 4u * 1024u * 1024u;
-constexpr std::size_t kMaxLineBytes = 1u * 1024u * 1024u;
-
-std::uint64_t processId() {
-#if defined(_WIN32)
-    return static_cast<std::uint64_t>(GetCurrentProcessId());
-#else
-    return static_cast<std::uint64_t>(getpid());
-#endif
-}
-
-bool temporarySibling(const fs::path& destination, fs::path& out,
-                      std::string& error) {
-    static std::atomic<std::uint64_t> sequence{1};
-    const fs::path parent = destination.has_parent_path()
-                                ? destination.parent_path()
-                                : fs::path(".");
-    const std::string prefix = "." + destination.filename().string() +
-                               ".myengine-save-" +
-                               std::to_string(processId()) + "-";
-
-    for (int attempt = 0; attempt < 64; ++attempt) {
-        const fs::path candidate = parent /
-            (prefix + std::to_string(sequence.fetch_add(1)) + ".tmp");
-        std::error_code ec;
-        const bool exists = fs::exists(candidate, ec);
-        if (ec) {
-            error = "Geçici dosya yolu denetlenemedi: " + ec.message();
-            return false;
-        }
-        if (!exists) {
-            out = candidate;
-            return true;
-        }
-    }
-
-    error = "Benzersiz bir geçici dosya adı oluşturulamadı.";
-    return false;
-}
-
-bool replaceAtomically(const fs::path& source, const fs::path& destination,
-                       std::string& error) {
-#if defined(_WIN32)
-    if (MoveFileExW(source.c_str(), destination.c_str(),
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
-        return true;
-    const std::error_code ec(static_cast<int>(GetLastError()),
-                             std::system_category());
-    error = "Dosya atomik olarak değiştirilemedi: " + ec.message();
-    return false;
-#else
-    std::error_code ec;
-    fs::rename(source, destination, ec); // aynı klasör: POSIX'te atomik replace
-    if (!ec) return true;
-    error = "Dosya atomik olarak değiştirilemedi: " + ec.message();
-    return false;
-#endif
-}
-
-std::string lowerAscii(std::string value) {
+[[maybe_unused]] std::string lowerAscii(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
     });
@@ -273,10 +206,11 @@ int CodeEditorPanel::findDocNormalized(const std::string& path) const {
     return -1;
 }
 
-bool CodeEditorPanel::checkable(const Doc& d) {
+bool CodeEditorPanel::checkable(const Doc& d) const {
     if (d.language != Language::Cpp) return false;
-    const std::string ext = lowerAscii(fs::path(d.path).extension().string());
-    return ext == ".cpp" || ext == ".cc" || ext == ".cxx";
+    const auto path = fs::u8path(d.path);
+    return AssetTypes::isScriptSource(AssetTypes::lowerExtension(path)) &&
+        (m_projectRoot.empty() || AssetTypes::inScripts(path.lexically_relative(m_projectRoot)));
 }
 
 std::vector<std::string> CodeEditorPanel::openPaths() const {
@@ -335,11 +269,11 @@ void CodeEditorPanel::pumpChecks() {
             job = std::move(m_checkResult);
         }
         const int index = findDocByUid(job.uid);
-        if (index >= 0 && job.generation == m_checkerGeneration) {
+        if (index >= 0 && job.generation == m_checkerGeneration && m_docs[index].textVersion == job.version) {
             Doc& d = m_docs[index];
             if (!job.ok) {
                 d.checkUnavailable = true;
-            } else if (d.textVersion == job.version) {
+            } else {
                 d.diagnostics = std::move(job.diagnostics);
                 d.diagnosticsStale = false;
                 d.checked = true;
@@ -372,7 +306,12 @@ void CodeEditorPanel::pumpChecks() {
         job.uid = uid;
         job.version = version;
         job.generation = generation;
-        job.ok = checker(path, text, job.diagnostics);
+        try {
+            job.ok = checker(path, text, job.diagnostics);
+        } catch (const std::exception& e) {
+            LOG_WARN("C++ syntax check: " << e.what());
+            job.ok = false;
+        }
         {
             std::lock_guard<std::mutex> lock(m_checkMutex);
             m_checkResult = std::move(job);
@@ -382,19 +321,24 @@ void CodeEditorPanel::pumpChecks() {
 }
 
 void CodeEditorPanel::jumpToDiagnostic(Doc& d, int direction) {
-    if (d.diagnostics.empty()) return;
+    const std::size_t total = d.diagnostics.size();
+    if (total == 0 || total > static_cast<std::size_t>(std::numeric_limits<int>::max())) return;
+    const int n = static_cast<int>(total);
     // Satır sırasıyla; hatalar uyarılardan önce değil, dosyadaki sırayla.
-    std::vector<int> order(d.diagnostics.size());
-    for (int i = 0; i < static_cast<int>(order.size()); ++i) order[i] = i;
+    std::vector<int> order(total);
+    for (int i = 0; i < n; ++i) order[i] = i;
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         const CodeDiagnostic& x = d.diagnostics[a];
         const CodeDiagnostic& y = d.diagnostics[b];
         return x.line != y.line ? x.line < y.line : x.column < y.column;
     });
-    const int n = static_cast<int>(order.size());
     int position = 0;
     for (int i = 0; i < n; ++i) if (order[i] == d.diagnosticCursor) position = i;
-    if (d.diagnosticCursor >= 0) position = ((position + direction) % n + n) % n;
+    if (d.diagnosticCursor >= 0) {
+        std::int64_t next = (static_cast<std::int64_t>(position) + direction) % n;
+        if (next < 0) next += n;
+        position = static_cast<int>(next);
+    }
     else if (direction < 0) position = n - 1;
     d.diagnosticCursor = order[position];
     const CodeDiagnostic& target = d.diagnostics[d.diagnosticCursor];
@@ -423,61 +367,34 @@ void CodeEditorPanel::eraseDoc(int index) {
 }
 
 CodeEditorPanel::Language CodeEditorPanel::languageForPath(const std::string& path) {
-    const std::string ext = lowerAscii(fs::path(path).extension().string());
-    if (ext == ".c" || ext == ".cc" || ext == ".cpp" || ext == ".cxx" ||
-        ext == ".h" || ext == ".hh" || ext == ".hpp" || ext == ".hxx" ||
-        ext == ".inl" || ext == ".ipp" || ext == ".m" || ext == ".mm")
-        return Language::Cpp;
-    if (ext == ".glsl" || ext == ".vert" || ext == ".frag" || ext == ".geom" ||
-        ext == ".comp" || ext == ".tesc" || ext == ".tese" || ext == ".shader")
-        return Language::Glsl;
-    if (ext == ".metal") return Language::Metal;
-    if (ext == ".json" || ext == ".jsonc" || ext == ".tmj" || ext == ".tsj")
-        return Language::Json;
-    return Language::PlainText;
+    return AssetTypes::format(AssetTypes::lowerExtension(fs::u8path(path))).syntax;
 }
 
-const char* CodeEditorPanel::languageName(Language language) {
-    switch (language) {
-    case Language::Cpp:       return "C / C++";
+const char* CodeEditorPanel::languageName(const Doc& d) const {
+    switch (d.language) {
+    case Language::None:      return tr("Desteklenmiyor");
+    case Language::Cpp: {
+        if (!checkable(d)) return FileGuide::title(AssetTypes::format(AssetTypes::lowerExtension(fs::u8path(d.path))).kind);
+        if (!m_checker || d.checkUnavailable) return tr("C++17 · Denetim kapalı");
+#if defined(__APPLE__)
+        return "C++17 · Clang";
+#elif defined(_WIN32)
+        return "C++17 · MSVC";
+#else
+        return "C++17";
+#endif
+    }
     case Language::Glsl:      return "GLSL";
     case Language::Metal:     return "Metal";
     case Language::Json:      return "JSON";
-    case Language::PlainText: return "Metin";
+    case Language::PlainText: return tr("Metin");
     }
-    return "Metin";
+    return tr("Metin");
 }
 
 bool CodeEditorPanel::validateText(const char* data, std::size_t size,
                                    std::string& error) {
-    if (size > kMaxFileBytes) {
-        error = "Dosya 4 MiB güvenli düzenleme sınırını aşıyor.";
-        return false;
-    }
-    if (size > static_cast<std::size_t>(INT_MAX - 1)) {
-        error = "Dosya ImGui metin tamponu için fazla büyük.";
-        return false;
-    }
-
-    std::size_t line = 1;
-    std::size_t lineBytes = 0;
-    for (std::size_t i = 0; i < size; ++i) {
-        if (data[i] == '\0') {
-            error = "Metin dosyasında NUL baytı bulundu; ikili dosyalar düzenlenemez.";
-            return false;
-        }
-        if (data[i] == '\n') {
-            ++line;
-            lineBytes = 0;
-            continue;
-        }
-        if (++lineBytes > kMaxLineBytes) {
-            error = "Satır " + std::to_string(line) +
-                    " 1 MiB sınırını aşıyor; güvenli görüntüleme için dosya açılmadı.";
-            return false;
-        }
-    }
-    return true;
+    return EditableText::validate(std::string_view(data, size), error);
 }
 
 void CodeEditorPanel::reportError(const std::string& message) {
@@ -496,48 +413,16 @@ void CodeEditorPanel::openFile(const std::string& path) {
         return;
     }
 
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
-    if (!f) {
-        reportError("Dosya açılamadı: " + path);
+    std::string text, error;
+    if (!EditableText::read(fs::u8path(path), text, error, m_projectRoot)) {
+        reportError(error);
         return;
     }
-
-    const std::streampos end = f.tellg();
-    if (end < 0) {
-        reportError("Dosya boyutu okunamadı: " + path);
-        return;
-    }
-    const auto fileSize = static_cast<std::uintmax_t>(end);
-    if (fileSize > kMaxFileBytes) {
-        reportError("Dosya 4 MiB güvenli düzenleme sınırını aşıyor: " + path);
-        return;
-    }
-
-    std::string text(static_cast<std::size_t>(fileSize), '\0');
-    f.seekg(0, std::ios::beg);
-    if (!f) {
-        reportError("Dosyanın başına gidilemedi: " + path);
-        return;
-    }
-    if (!text.empty()) {
-        f.read(text.data(), static_cast<std::streamsize>(text.size()));
-        if (f.gcount() != static_cast<std::streamsize>(text.size()) ||
-            (!f && !f.eof())) {
-            reportError("Dosya eksiksiz okunamadı: " + path);
-            return;
-        }
-    }
-
-    std::string validationError;
-    if (!validateText(text.data(), text.size(), validationError)) {
-        reportError(validationError + "\n" + path);
-        return;
-    }
-
     Doc d;
+    d.diskDigest = Digest::sha256(text);
     d.uid = m_nextDocUid++;
     d.path = path;
-    d.title = fs::path(path).filename().string();
+    d.title = fs::u8path(path).filename().u8string();
     d.text = std::move(text);
     d.dirty = false;
     d.language = languageForPath(path);
@@ -551,14 +436,20 @@ void CodeEditorPanel::openFile(const std::string& path) {
 
 void CodeEditorPanel::applyAssetMove(const std::function<std::string(const std::string&)>& remap,
                                      const std::function<int(std::string&)>& rewrite,
-                                     const std::function<bool(const std::string&)>& rewrittenOnDisk) {
+                                     const std::function<bool(const std::string&, Digest::Sha256&)>& updateDigest) {
     for (Doc& d : m_docs) {
         if (const std::string moved = remap(d.path); !moved.empty()) {
             d.path = moved;
             d.title = fs::u8path(moved).filename().u8string();
             d.language = languageForPath(moved);
+            ++d.textVersion;
+            d.syntaxDirty = true;
+            d.diagnostics.clear();
+            d.checked = d.checkUnavailable = false;
+            d.checkWanted = m_checker && checkable(d);
         }
-        if ((d.dirty || rewrittenOnDisk(d.path)) && rewrite(d.text) > 0) {
+        const bool updated = updateDigest(d.path, d.diskDigest);
+        if ((d.dirty || updated) && rewrite(d.text) > 0) {
             d.syntaxDirty = true;
             ++d.textVersion;
             if (!d.diagnostics.empty()) d.diagnosticsStale = true;
@@ -578,80 +469,32 @@ void CodeEditorPanel::closeWhere(const std::function<bool(const std::string&)>& 
 bool CodeEditorPanel::saveDoc(Doc& d) {
     std::string validationError;
     if (!validateText(d.text.data(), d.text.size(), validationError)) {
-        reportError(d.title + " kaydedilemedi: " + validationError);
+        reportError(d.title + tr(" kaydedilemedi: ") + validationError);
         return false;
     }
 
-    fs::path destination(d.path);
+    if (!d.dirty) return true;
+    fs::path destination = fs::u8path(d.path);
+    if (!EditableText::unchanged(destination, d.diskDigest, validationError, m_projectRoot)) {
+        reportError(d.title + " — " + validationError);
+        return false;
+    }
     std::error_code pathEc;
     if (fs::is_symlink(fs::symlink_status(destination, pathEc))) {
         const fs::path resolved = fs::canonical(destination, pathEc);
         if (pathEc || resolved.empty()) {
-            reportError(d.title + " kaydedilemedi: sembolik bağlantı çözülemedi.");
+            reportError(d.title + tr(" kaydedilemedi: sembolik bağlantı çözülemedi."));
             return false;
         }
         destination = resolved;
     }
 
-    fs::path temporary;
     std::string ioError;
-    if (!temporarySibling(destination, temporary, ioError)) {
-        reportError(d.title + " kaydedilemedi: " + ioError);
+    if (!FileUtil::writeFileAtomically(destination, d.text, &ioError)) {
+        reportError(d.title + tr(" kaydedilemedi: ") + ioError);
         return false;
     }
-
-    auto removeTemporary = [&temporary] {
-        std::error_code ignored;
-        fs::remove(temporary, ignored);
-    };
-
-    std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-    if (!output) {
-        reportError(d.title + " kaydedilemedi: geçici dosya açılamadı.");
-        removeTemporary();
-        return false;
-    }
-    if (!d.text.empty())
-        output.write(d.text.data(), static_cast<std::streamsize>(d.text.size()));
-    output.flush();
-    if (!output) {
-        output.close();
-        reportError(d.title + " kaydedilemedi: geçici dosyaya yazma başarısız.");
-        removeTemporary();
-        return false;
-    }
-    output.close();
-    if (output.fail()) {
-        reportError(d.title + " kaydedilemedi: geçici dosya kapatılamadı.");
-        removeTemporary();
-        return false;
-    }
-
-#if !defined(_WIN32)
-    // Atomik rename yeni inode'u hedefe taşıdığı için mevcut POSIX izinlerini
-    // açıkça koru. İzin okunamıyorsa rename yine güvenli varsayılan izinlerle
-    // devam eder; okunup uygulanamıyorsa kullanıcıya hata verilir.
-    std::error_code statusEc;
-    const fs::file_status oldStatus = fs::status(destination, statusEc);
-    if (!statusEc && fs::exists(oldStatus)) {
-        std::error_code permissionEc;
-        fs::permissions(temporary, oldStatus.permissions(),
-                        fs::perm_options::replace, permissionEc);
-        if (permissionEc) {
-            reportError(d.title + " kaydedilemedi: dosya izinleri korunamadı (" +
-                        permissionEc.message() + ").");
-            removeTemporary();
-            return false;
-        }
-    }
-#endif
-
-    if (!replaceAtomically(temporary, destination, ioError)) {
-        reportError(d.title + " kaydedilemedi: " + ioError);
-        removeTemporary();
-        return false;
-    }
-
+    d.diskDigest = Digest::sha256(d.text);
     d.dirty = false;
     LOG_INFO("Kod editörü: kaydedildi " << d.path);
     if (onAfterSave) onAfterSave(d.path);
@@ -693,6 +536,13 @@ std::vector<std::string> CodeEditorPanel::dirtyList() const {
     std::vector<std::string> out;
     for (const auto& d : m_docs)
         if (d.dirty) out.push_back(d.path);
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> CodeEditorPanel::unsavedTexts() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& d : m_docs)
+        if (d.dirty) out.emplace_back(d.path, d.text);
     return out;
 }
 
@@ -825,7 +675,7 @@ void CodeEditorPanel::drawCompletionPopup(const Doc& d, const ImVec2& at) {
         ImGui::TextWrapped("%s", chosen.doc.c_str());
         ImGui::PopTextWrapPos();
     }
-    ImGui::TextDisabled("Tab/Enter ekle  ·  ↑↓ seç  ·  Esc kapat");
+    ImGui::TextDisabled(tr("Tab/Enter ekle  ·  ↑↓ seç  ·  Esc kapat"));
     ImGui::EndTooltip();
 }
 
@@ -880,6 +730,7 @@ void CodeEditorPanel::rebuildSyntax(Doc& d) {
                 return true;
             }
             break;
+        case Language::None:
         case Language::PlainText:
             break;
         }
@@ -1245,7 +1096,7 @@ void CodeEditorPanel::drawDocument(Doc& d, float reserveBottom) {
         d.syntaxDirty = true;
         ++d.textVersion;
         if (!d.diagnostics.empty()) d.diagnosticsStale = true;
-        if (checkable(d)) {
+        if (m_checker && checkable(d)) {
             d.checkWanted = true;
             d.lastEdit = ImGui::GetTime();
         }
@@ -1612,12 +1463,12 @@ void CodeEditorPanel::drawDocument(Doc& d, float reserveBottom) {
             if (!firstItem) ImGui::Separator();
             firstItem = false;
             ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(diag.error ? kErrorColor : kWarningColor),
-                               "%s · satır %d%s", diag.error ? "Hata" : "Uyarı", diag.line,
-                               diag.column > 0 ? (", sütun " + std::to_string(diag.column)).c_str() : "");
+                               tr("%s · satır %d%s"), diag.error ? tr("Hata") : tr("Uyarı"), diag.line,
+                               diag.column > 0 ? (tr(", sütun ") + std::to_string(diag.column)).c_str() : "");
             ImGui::TextUnformatted(diag.message.c_str());
         }
         if (d.diagnosticsStale)
-            ImGui::TextDisabled("(metin değişti; yeniden denetleniyor)");
+            ImGui::TextDisabled(tr("(metin değişti; yeniden denetleniyor)"));
         ImGui::PopTextWrapPos();
         ImGui::EndTooltip();
     }
@@ -1655,16 +1506,16 @@ void CodeEditorPanel::drawDiagnosticsBar(Doc& d) {
     std::string summary;
     ImU32 summaryColor = scheme.gutterText;
     if (errors || warnings) {
-        summary = std::to_string(errors) + " hata  " + std::to_string(warnings) + " uyarı";
+        summary = std::to_string(errors) + tr(" hata  ") + std::to_string(warnings) + tr(" uyarı");
     } else if (d.checkUnavailable) {
-        summary = "Derleyici yok: yazarken denetim kapalı";
+        summary = tr("Sözdizimi denetlenemedi");
     } else if (d.checked && !checking) {
-        summary = "Hata yok";
+        summary = tr("Hata yok");
         summaryColor = kOkColor;
     } else if (!m_checker) {
-        summary = "Denetim kapalı";
+        summary = tr("Denetim kapalı");
     } else {
-        summary = "Denetleniyor…";
+        summary = tr("Denetleniyor…");
     }
     const float iconSpace = (errors || warnings || (d.checked && !checking)) ? r * 2.0f + 6.0f : 0.0f;
     const float summaryWidth = iconSpace + ImGui::CalcTextSize(summary.c_str()).x + (warnings ? r * 2.0f + 6.0f : 0.0f);
@@ -1674,7 +1525,7 @@ void CodeEditorPanel::drawDiagnosticsBar(Doc& d) {
     if (ImGui::IsItemClicked() && (errors || warnings))
         jumpToDiagnostic(d, ImGui::GetIO().KeyShift ? -1 : +1);
     if (hovered && (errors || warnings))
-        ImGui::SetTooltip("Sonraki hataya git (F8)\nÖnceki: Shift+tık / Shift+F8");
+        ImGui::SetTooltip(tr("Sonraki hataya git (F8)\nÖnceki: Shift+tık / Shift+F8"));
     if (hovered && (errors || warnings))
         dl->AddRectFilled(ImVec2(x - 6.0f, start.y + 2.0f),
                           ImVec2(x + summaryWidth + 6.0f, start.y + height - 2.0f),
@@ -1690,11 +1541,11 @@ void CodeEditorPanel::drawDiagnosticsBar(Doc& d) {
                               ImVec2(x - r * 0.1f, cy + r * 0.9f),
                               warnings ? kWarningColor : withAlpha(kWarningColor, 0.35f));
         x += r * 2.0f + 6.0f;
-        const std::string w = std::to_string(warnings) + " uyarı";
+        const std::string w = std::to_string(warnings) + tr(" uyarı");
         dl->AddText(ImVec2(x, textY), warnings ? kWarningColor : scheme.gutterText, w.c_str());
         x += ImGui::CalcTextSize(w.c_str()).x;
         if (checking || d.diagnosticsStale) {
-            const char* note = "  · denetleniyor…";
+            const char* note = tr("  · denetleniyor…");
             dl->AddText(ImVec2(x, textY), scheme.gutterText, note);
             x += ImGui::CalcTextSize(note).x;
         }
@@ -1711,7 +1562,7 @@ void CodeEditorPanel::drawDiagnosticsBar(Doc& d) {
 
     // Sağda imleç konumu; ortada imlecin satırındaki ilk ileti.
     char position[64];
-    std::snprintf(position, sizeof(position), "Satır %zu, Sütun %d", lineIndex + 1, column);
+    std::snprintf(position, sizeof(position), tr("Satır %zu, Sütun %d"), lineIndex + 1, column);
     const float positionWidth = ImGui::CalcTextSize(position).x;
     const float right = start.x + width - 10.0f;
     dl->AddText(ImVec2(right - positionWidth, textY), scheme.gutterText, position);
@@ -1731,11 +1582,8 @@ void CodeEditorPanel::drawDiagnosticsBar(Doc& d) {
 }
 
 void CodeEditorPanel::drawAppearanceMenu() {
-    if (ImGui::Button("Görünüm")) ImGui::OpenPopup("##code_appearance");
-    if (!ImGui::BeginPopup("##code_appearance")) return;
-
     // ── Renk şeması ─────────────────────────────────────────────────────
-    ImGui::TextDisabled("Renk şeması");
+    ImGui::TextDisabled(tr("Renk şeması"));
     ImGui::SetNextItemWidth(240.f);
     if (EditorUI::BeginCombo("##code_theme", CodeTheme::name(m_theme))) {
         for (int i = 0; i < static_cast<int>(CodeTheme::Id::COUNT); ++i) {
@@ -1768,12 +1616,12 @@ void CodeEditorPanel::drawAppearanceMenu() {
 
     // ── Font ────────────────────────────────────────────────────────────
     ImGui::Spacing();
-    ImGui::TextDisabled("Font");
+    ImGui::TextDisabled(tr("Font"));
     const std::vector<EditorUI::CodeFontEntry>& catalog = EditorUI::CodeFontCatalog();
     if (catalog.empty()) {
-        ImGui::TextWrapped("Eşit genişlikli font bulunamadı.");
+        ImGui::TextWrapped(tr("Eşit genişlikli font bulunamadı."));
     } else {
-        const char* current = m_fontName.empty() ? "(varsayılan)" : m_fontName.c_str();
+        const char* current = m_fontName.empty() ? tr("(varsayılan)") : m_fontName.c_str();
         ImGui::SetNextItemWidth(240.f);
         if (EditorUI::BeginCombo("##code_font", current)) {
             for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
@@ -1785,7 +1633,7 @@ void CodeEditorPanel::drawAppearanceMenu() {
                 }
                 if (entry.boldPath.empty()) {
                     ImGui::SameLine();
-                    ImGui::TextDisabled("(kalın yüz yok)");
+                    ImGui::TextDisabled(tr("(kalın yüz yok)"));
                 }
             }
             ImGui::EndCombo();
@@ -1794,14 +1642,13 @@ void CodeEditorPanel::drawAppearanceMenu() {
 
     float size = EditorUI::CodeFontSize();
     ImGui::SetNextItemWidth(240.f);
-    if (EditorUI::SliderFloat("##code_font_size", &size, 10.f, 26.f, "%.0f punto")) {
+    if (EditorUI::SliderFloat("##code_font_size", &size, 10.f, 26.f, tr("%.0f punto"))) {
         if (onFontSizeSelected) onFontSizeSelected(size);
     }
 
     ImGui::Spacing();
-    ImGui::TextDisabled("Kendi fontunuzu Assets/fonts/ klasörüne\n"
-                        "koyarsanız listede kendiliğinden çıkar.");
-    ImGui::EndPopup();
+    ImGui::TextDisabled(tr("Kendi fontunuzu Assets/fonts/ klasörüne\n"
+                        "koyarsanız listede kendiliğinden çıkar."));
 }
 
 // ── Bul / değiştir (C2.4) ───────────────────────────────────────────────────
@@ -1811,7 +1658,7 @@ void CodeEditorPanel::refreshFind(Doc& d) {
     if (key == m_findKey) return;
     m_findKey = key;
     m_findMatches = TextSearch::findAll(d.text, m_findText, m_findCase, m_findWord);
-    if (m_findCurrent >= static_cast<int>(m_findMatches.size())) m_findCurrent = -1;
+    m_findCurrent = -1;
 }
 
 void CodeEditorPanel::findStep(Doc& d, bool forward) {
@@ -1819,7 +1666,9 @@ void CodeEditorPanel::findStep(Doc& d, bool forward) {
     if (m_findMatches.empty()) { m_findCurrent = -1; return; }
     const int n = static_cast<int>(m_findMatches.size());
     const bool onCurrent = m_findCurrent >= 0 && m_findCurrent < n &&
-                           m_findMatches[static_cast<std::size_t>(m_findCurrent)].begin == d.cursorByte;
+        (m_findMatches[static_cast<std::size_t>(m_findCurrent)].begin == d.cursorByte ||
+         m_findMatches[static_cast<std::size_t>(m_findCurrent)].begin +
+            m_findMatches[static_cast<std::size_t>(m_findCurrent)].length == d.cursorByte);
     if (onCurrent) m_findCurrent = (m_findCurrent + (forward ? 1 : n - 1)) % n;
     else m_findCurrent = TextSearch::nearest(m_findMatches, d.cursorByte, forward);
     const TextSearch::Match& m = m_findMatches[static_cast<std::size_t>(m_findCurrent)];
@@ -1828,6 +1677,44 @@ void CodeEditorPanel::findStep(Doc& d, bool forward) {
     d.jumpFrames = 4;
     d.jumpSelect = static_cast<int>(m.length);
     m_findRefocus = true;   // atlama bitince arama kutusuna dön (Enter ile sürsün)
+}
+
+bool CodeEditorPanel::replaceFound(Doc& d, bool all) {
+    refreshFind(d);
+    if (m_findMatches.empty()) return false;
+    if (!all && m_findCurrent < 0) m_findCurrent = TextSearch::nearest(m_findMatches, d.cursorByte, true);
+    const auto& match = m_findMatches[all ? 0 : static_cast<std::size_t>(m_findCurrent)];
+    const std::string replacement = m_replaceText;
+    const auto count = all ? m_findMatches.size() : 1u;
+    // Dosya büyürken sonucu oluşturmadan önce sınırı denetle. Milyonlarca
+    // kısa eşleşmeyi uzun bir metinle değiştirmek belleği tüketmemeli.
+    if (replacement.size() > match.length &&
+        count > (AssetTypes::maxTextBytes - d.text.size()) / (replacement.size() - match.length)) {
+        reportError(tr("Değiştirme sonucu 4 MiB sınırını aşıyor. Metin korundu."));
+        return false;
+    }
+    std::string next = all ? TextSearch::replaceMatches(d.text, m_findMatches, replacement)
+                           : std::string(d.text).replace(match.begin, match.length, replacement);
+    std::string error;
+    if (!EditableText::validate(next, error)) {
+        reportError(error);
+        return false;
+    }
+    d.cursorByte = match.begin + replacement.size();
+    if (d.text != next) {
+        d.text = std::move(next);
+        d.dirty = d.syntaxDirty = true;
+        ++d.textVersion;
+        if (!d.diagnostics.empty()) d.diagnosticsStale = true;
+        if (m_checker && checkable(d)) {
+            d.checkWanted = true;
+            d.lastEdit = ImGui::GetTime();
+        }
+    }
+    refreshFind(d);
+    m_findCurrent = -1;
+    if (!all) findStep(d, true);
+    return true;
 }
 
 void CodeEditorPanel::drawFindBar(Doc& d) {
@@ -1841,7 +1728,7 @@ void CodeEditorPanel::drawFindBar(Doc& d) {
         m_findFocus = false;
     }
     ImGui::SetNextItemWidth(std::max(140.f, ImGui::GetContentRegionAvail().x * 0.35f));
-    const bool enter = ImGui::InputTextWithHint("##find", "Bul", m_findText, sizeof(m_findText),
+    const bool enter = ImGui::InputTextWithHint("##find", tr("Bul"), m_findText, sizeof(m_findText),
                                                 ImGuiInputTextFlags_EnterReturnsTrue);
     const bool findActive = ImGui::IsItemActive();
     refreshFind(d);
@@ -1852,48 +1739,29 @@ void CodeEditorPanel::drawFindBar(Doc& d) {
     ImGui::SameLine();
     if (ImGui::SmallButton(">")) findStep(d, true);
     ImGui::SameLine();
-    ImGui::Checkbox("Aa", &m_findCase);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Büyük/küçük harf duyarlı");
+    if (ImGui::Checkbox("Aa", &m_findCase)) refreshFind(d);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Büyük/küçük harf duyarlı"));
     ImGui::SameLine();
-    ImGui::Checkbox("Sözcük", &m_findWord);
+    if (ImGui::Checkbox(tr("Sözcük"), &m_findWord)) refreshFind(d);
     ImGui::SameLine();
-    if (m_findText[0])
-        ImGui::TextDisabled(m_findMatches.empty() ? "yok" : "%d/%zu", m_findCurrent + 1, m_findMatches.size());
-    ImGui::SameLine();
-    if (ImGui::SmallButton(m_replaceOpen ? "Değiştirmeyi gizle" : "Değiştir...")) m_replaceOpen = !m_replaceOpen;
+    if (m_findText[0]) {
+        if (m_findMatches.empty()) ImGui::TextDisabled("%s", tr("yok"));
+        else if (m_findCurrent < 0) ImGui::TextDisabled("%zu", m_findMatches.size());
+        else ImGui::TextDisabled("%d/%zu", m_findCurrent + 1, m_findMatches.size());
+        ImGui::SameLine();
+    }
+    if (ImGui::SmallButton(m_replaceOpen ? tr("Değiştirmeyi gizle") : tr("Değiştir..."))) m_replaceOpen = !m_replaceOpen;
     ImGui::SameLine();
     if (ImGui::SmallButton("x") || (findActive && ImGui::IsKeyPressed(ImGuiKey_Escape, false))) m_findOpen = false;
     if (m_replaceOpen) {
         ImGui::SetNextItemWidth(std::max(140.f, ImGui::GetContentRegionAvail().x * 0.35f));
-        ImGui::InputTextWithHint("##replace", "Yerine", m_replaceText, sizeof(m_replaceText));
-        auto edited = [&] {
-            d.dirty = true;
-            d.syntaxDirty = true;
-            ++d.textVersion;
-            if (!d.diagnostics.empty()) d.diagnosticsStale = true;
-            if (checkable(d)) {
-                d.checkWanted = true;
-                d.lastEdit = ImGui::GetTime();
-            }
-        };
+        ImGui::InputTextWithHint("##replace", tr("Yerine"), m_replaceText, sizeof(m_replaceText));
+        ImGui::BeginDisabled(m_findMatches.empty());
         ImGui::SameLine();
-        if (ImGui::SmallButton("Değiştir") && m_findCurrent >= 0 && m_findCurrent < static_cast<int>(m_findMatches.size())) {
-            const TextSearch::Match m = m_findMatches[static_cast<std::size_t>(m_findCurrent)];
-            d.text.replace(m.begin, m.length, m_replaceText);
-            d.cursorByte = m.begin + std::strlen(m_replaceText);
-            edited();
-            refreshFind(d);
-            m_findCurrent = -1;
-            findStep(d, true);
-        }
+        if (ImGui::SmallButton(tr("Değiştir"))) replaceFound(d, false);
         ImGui::SameLine();
-        if (ImGui::SmallButton("Tümünü değiştir") && m_findText[0]) {
-            int count = 0;
-            d.text = TextSearch::replaceAll(d.text, m_findText, m_replaceText, m_findCase, m_findWord, &count);
-            if (count > 0) edited();
-            refreshFind(d);
-            m_findCurrent = -1;
-        }
+        if (ImGui::SmallButton(tr("Tümünü değiştir"))) replaceFound(d, true);
+        ImGui::EndDisabled();
     }
     ImGui::PopID();
     ImGui::Separator();
@@ -1902,7 +1770,32 @@ void CodeEditorPanel::drawFindBar(Doc& d) {
 void CodeEditorPanel::draw(bool* open) {
     if (open && !*open) return;
     pumpChecks();
-    EditorUI::BeginPanel("Kod Editörü", open);
+    // Başlık: kaydet · bul · ⋯ (satıra git, renk şeması, font)
+    const bool hasActive = m_active >= 0 && m_active < static_cast<int>(m_docs.size());
+    EditorUI::BeginPanel("Kod Editörü", open, 0, [&](EditorUI::HeaderActions& a) {
+        using EditorUI::Icon;
+        if (a.menu("##code_more", Icon::More, tr("Satıra git, renk şeması ve font"))) {
+            if (ImGui::MenuItem(tr("Satıra git..."), "Ctrl/⌘+G", false, hasActive)) {
+                m_gotoOpen = true;
+                m_gotoText[0] = '\0';
+            }
+            ImGui::Separator();
+            drawAppearanceMenu();
+            a.endMenu();
+        }
+        if (!hasActive) return;
+        if (a.icon("##code_find", Icon::Search, tr("Bul ve değiştir (Ctrl/⌘+F)"), m_findOpen)) {
+            m_findOpen = !m_findOpen;
+            m_findFocus = m_findOpen;
+        }
+        Doc& active = m_docs[m_active];
+        if (a.icon("##code_save", Icon::Save,
+                   active.dirty ? tr("Kaydet (Ctrl/⌘+S) — kaydedilmemiş değişiklik var") : tr("Kaydet (Ctrl/⌘+S)"),
+                   active.dirty)) {
+            m_error.clear();
+            saveDoc(active);
+        }
+    });
     m_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
     if (m_focused && m_active >= 0 && m_active < static_cast<int>(m_docs.size()) &&
         ImGui::IsKeyPressed(ImGuiKey_F8, false))
@@ -1912,39 +1805,37 @@ void CodeEditorPanel::draw(bool* open) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.48f, 0.42f, 1.0f));
         ImGui::TextWrapped("%s", m_error.c_str());
         ImGui::PopStyleColor();
-        if (ImGui::Button("Hata mesajını kapat")) m_error.clear();
+        if (ImGui::Button(tr("Hata mesajını kapat"))) m_error.clear();
+        if (m_active >= 0 && m_active < static_cast<int>(m_docs.size()) && m_docs[m_active].dirty) {
+            if (ImGui::GetContentRegionAvail().x > 280.f) ImGui::SameLine();
+            if (ImGui::Button(tr("Taslağı kopyala")))
+                ImGui::SetClipboardText(m_docs[m_active].text.c_str());
+        }
         ImGui::Separator();
     }
 
     if (m_docs.empty()) {
-        ImGui::TextDisabled("Açık dosya yok.");
-        ImGui::TextWrapped("Proje panelinden bir kod, shader veya JSON dosyasına "
-                           "çift tıkla.");
+        EditorUI::EmptyState(EditorUI::Icon::Code, tr("Açık dosya yok"),
+                             tr("Proje panelinde bir script, shader ya da JSON"),
+                             tr("dosyasına çift tıkla."));
         ImGui::End();
         return;
     }
 
     if (m_active >= 0 && m_active < static_cast<int>(m_docs.size())) {
         Doc& active = m_docs[m_active];
-        if (ImGui::Button("Kaydet")) {
-            m_error.clear();
-            saveDoc(active);
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled("Ctrl+S");
-        ImGui::SameLine();
-        drawAppearanceMenu();
-        ImGui::SameLine();
 
         // Yol sığmazsa baştan kısaltılır ("…/Scripts/Oyuncu.cpp"): dosya adı
         // en anlamlı kısımdır; dil etiketi sağda kalır.
-        const char* language = languageName(active.language);
+        const char* language = languageName(active);
         const float languageWidth = ImGui::CalcTextSize(language).x + 16.0f;
         const float right = ImGui::GetWindowContentRegionMax().x;
         const float pathRoom = right - languageWidth - ImGui::GetCursorPosX() - 12.0f;
-        std::string shownPath = "  " + active.path;
+        const auto relative = fs::u8path(active.path).lexically_relative(m_projectRoot);
+        const auto label = relative.empty() || *relative.begin() == ".." ? active.title : relative.generic_u8string();
+        std::string shownPath = "  " + label;
         if (ImGui::CalcTextSize(shownPath.c_str()).x > pathRoom) {
-            std::string tail = active.path;
+            std::string tail = label;
             while (!tail.empty() && ImGui::CalcTextSize(("  …" + tail).c_str()).x > pathRoom) {
                 tail.erase(0, 1);
                 while (!tail.empty() && (static_cast<unsigned char>(tail[0]) & 0xC0) == 0x80) tail.erase(0, 1);
@@ -1953,12 +1844,13 @@ void CodeEditorPanel::draw(bool* open) {
         }
         if (pathRoom > 20.0f) {
             ImGui::TextDisabled("%s", shownPath.c_str());
-            if (ImGui::IsItemHovered() && shownPath.size() != active.path.size() + 2)
+            if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s", active.path.c_str());
         }
         if (ImGui::GetCursorPosX() + languageWidth < right) {
             ImGui::SameLine(right - languageWidth);
             ImGui::TextColored(ImVec4(0.35f, 0.80f, 0.76f, 0.90f), "%s", language);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", FileGuide::context(relative, false));
         }
     }
     ImGui::Separator();
@@ -1981,7 +1873,7 @@ void CodeEditorPanel::draw(bool* open) {
             m_gotoOpen = false;
         }
         if (ImGui::BeginPopup("##goto_line")) {
-            ImGui::TextDisabled("Satıra git (1-%zu)", std::max<std::size_t>(1, active.lines.size()));
+            ImGui::TextDisabled(tr("Satıra git (1-%zu)"), std::max<std::size_t>(1, active.lines.size()));
             if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
             ImGui::SetNextItemWidth(160.f);
             if (ImGui::InputText("##goto", m_gotoText, sizeof(m_gotoText),
@@ -2040,19 +1932,19 @@ void CodeEditorPanel::draw(bool* open) {
     };
 
     if (m_openCloseConfirmation) {
-        ImGui::OpenPopup("Kaydedilmemiş Dosya");
+        ImGui::OpenPopup(tr("Kaydedilmemiş Dosya"));
         m_openCloseConfirmation = false;
     }
-    if (ImGui::BeginPopupModal("Kaydedilmemiş Dosya", nullptr,
+    if (ImGui::BeginPopupModal(tr("Kaydedilmemiş Dosya"), nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
         const int pendingIndex = findDocByUid(m_pendingCloseUid);
         if (pendingIndex >= 0) {
             Doc& pending = m_docs[pendingIndex];
-            ImGui::Text("%s dosyasında kaydedilmemiş değişiklikler var.",
+            ImGui::Text(tr("%s dosyasında kaydedilmemiş değişiklikler var."),
                         pending.title.c_str());
-            ImGui::TextDisabled("Sekmeyi kapatmadan önce ne yapmak istiyorsunuz?");
+            ImGui::TextDisabled(tr("Sekmeyi kapatmadan önce ne yapmak istiyorsunuz?"));
             ImGui::Separator();
-            if (ImGui::Button("Kaydet ve Kapat", ImVec2(130.f, 0.f))) {
+            if (ImGui::Button(tr("Kaydet ve Kapat"), ImVec2(130.f, 0.f))) {
                 m_error.clear();
                 if (saveDoc(pending)) {
                     erasePending();
@@ -2060,13 +1952,13 @@ void CodeEditorPanel::draw(bool* open) {
                 }
             }
             ImGui::SameLine();
-            if (ImGui::Button("Değişiklikleri At", ImVec2(130.f, 0.f))) {
+            if (ImGui::Button(tr("Değişiklikleri At"), ImVec2(130.f, 0.f))) {
                 m_error.clear();
                 erasePending();
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button("İptal", ImVec2(80.f, 0.f))) {
+            if (ImGui::Button(tr("İptal"), ImVec2(80.f, 0.f))) {
                 m_pendingCloseUid = 0;
                 ImGui::CloseCurrentPopup();
             }
@@ -2076,6 +1968,8 @@ void CodeEditorPanel::draw(bool* open) {
                                       ImVec4(1.00f, 0.48f, 0.42f, 1.0f));
                 ImGui::TextWrapped("%s", m_error.c_str());
                 ImGui::PopStyleColor();
+                if (ImGui::Button(tr("Taslağı kopyala")))
+                    ImGui::SetClipboardText(pending.text.c_str());
             }
         } else {
             ImGui::CloseCurrentPopup();

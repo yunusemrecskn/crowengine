@@ -7,7 +7,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 //  ScriptBuilder — projenin C++ script'lerini derler (CMake gerekmez)
 //
-//  <proje>/Scripts/**/*.cpp → <proje>/.myengine/build/<yapı>/GameScripts.dylib
+//  <proje>/Scripts/**/*.cpp → <proje>/.crowengine/build/<yapı>/GameScripts.dylib
 //
 //  Derleyici doğrudan çağrılır (macOS: Xcode Komut Satırı Araçları'nın
 //  clang++'ı). Başlıklar ve bayraklar motorun "script SDK"sından gelir:
@@ -69,9 +69,11 @@ bool supported();
 
 // Projedeki script kaynakları (Scripts/ altında, köke göreli değil mutlak).
 std::vector<std::filesystem::path> findSources(const std::filesystem::path& projectRoot);
+// Modülün bağlı olduğu bütün dosyalar: kaynaklar ve başlıklar (modül eskidi mi denetimi).
+std::vector<std::filesystem::path> findInputs(const std::filesystem::path& projectRoot);
 std::filesystem::path buildDirectory(const std::filesystem::path& projectRoot, Config config);
 std::filesystem::path defaultModulePath(const std::filesystem::path& projectRoot, Config config);
-// Modül dosyasının adı (GameScripts.dylib / .dll / .so).
+// Modül dosyasının adı (GameScripts.dylib / .dll).
 const char* moduleFileName();
 
 struct Request {
@@ -99,7 +101,8 @@ using LineSink = std::function<void(const std::string&)>;
 // proje köküne göreli yollarla gelir: "Scripts/Oyuncu.cpp:12:5: error: ...".
 Result build(const Request& request, const LineSink& sink = {});
 
-// Hiçbir şey derlemeden: modül güncel mi? (Proje açılırken beklemeden yüklemek için.)
+// Hiçbir şey derlemeden: modül güncel mi? (Proje açılırken beklemeden yüklemek
+// için.) Silinen script de modülü eskitir.
 bool upToDate(const Request& request);
 
 // ── Hata konumları (kod editöründe satır işaretleri) ────────────────────────
@@ -142,5 +145,14 @@ std::string moduleEngineVersion(const std::filesystem::path& module);
 void writeModuleEngineVersion(const std::filesystem::path& module);
 // Modül var ve bu motorla derlenmiş mi?
 bool moduleCompatible(const std::filesystem::path& module);
+
+// Modülün hangi script'lerden derlendiği: motor sürümü, sonra Scripts/ altındaki
+// her kaynak ve başlığın özeti ve yolu. Modülün yanında <modül>.inputs olarak
+// durur; projeyle birlikte başka bilgisayara taşınır (dosya zamanları taşınmaz,
+// silinen dosyayı da göstermez). Satır sonu farkı (CRLF/LF) özeti değiştirmez.
+std::filesystem::path moduleInputsFile(const std::filesystem::path& module);
+std::string inputManifest(const std::filesystem::path& projectRoot);   // okunamayan dosya varsa boş
+// Modül tam olarak projenin şimdiki script'lerinden mi derlendi? Liste yoksa hayır.
+bool moduleMatchesInputs(const std::filesystem::path& module, const std::filesystem::path& projectRoot);
 
 } // namespace ScriptBuilder

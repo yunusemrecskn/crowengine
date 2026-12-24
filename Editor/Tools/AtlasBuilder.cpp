@@ -1,10 +1,13 @@
 #include "Editor/Tools/AtlasBuilder.h"
+#include "Editor/UI/EditorLang.h"
 #include "Assets/AssetMeta.h"
 #include "Core/FileUtil.h"
+#include "Renderer3D/ModelLoader.h"
 #include "nlohmann/json.hpp"
 #include "stb/stb_image.h"
 #include "stb/stb_image_write.h"
 #include <algorithm>
+#include <cctype>
 #include <map>
 #include <numeric>
 #include <set>
@@ -32,7 +35,7 @@ struct Uses { int sprite = 0; int other = 0; std::string reason; };
 void scanJson(const json& node, std::unordered_map<std::string, Uses>& uses, const std::string& file) {
     if (node.is_string()) {
         const auto it = uses.find(node.get<std::string>());
-        if (it != uses.end() && ++it->second.other == 1) it->second.reason = file + " içinde sprite dışı kullanım";
+        if (it != uses.end() && ++it->second.other == 1) it->second.reason = file + tr(" içinde sprite dışı kullanım");
         return;
     }
     if (node.is_array()) {
@@ -53,7 +56,7 @@ void scanJson(const json& node, std::unordered_map<std::string, Uses>& uses, con
             const bool plain = !node.contains("ShaderMaterial") && wrap == "clamp" &&
                                (normal == sprite->end() || (normal->is_string() && normal->get<std::string>().empty()));
             if (plain) ++it->second.sprite;
-            else if (++it->second.other == 1) it->second.reason = file + ": shader, normal haritası ya da tekrar eden sarma";
+            else if (++it->second.other == 1) it->second.reason = file + tr(": shader, normal haritası ya da tekrar eden sarma");
         }
     }
     for (auto it = node.begin(); it != node.end(); ++it) {
@@ -66,13 +69,47 @@ void scanJson(const json& node, std::unordered_map<std::string, Uses>& uses, con
     }
 }
 
-// Düz metinde yolun ya da dosya adının geçmesi (script, shader, csv...).
+// Ad metinde ayrı geçiyor mu: iki yanındaki karakter dosya adının parçası
+// olmamalı ("tahta.png" içinde "a.png" geçmez). UTF-8 baytları ad sayılır.
+bool mentions(const std::string& text, const std::string& name) {
+    const auto partOfName = [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '-' || c == '.' || c >= 0x80; };
+    for (size_t at = text.find(name); at != std::string::npos; at = text.find(name, at + 1)) {
+        const size_t end = at + name.size();
+        if ((at == 0 || !partOfName(static_cast<unsigned char>(text[at - 1]))) &&
+            (end >= text.size() || !partOfName(static_cast<unsigned char>(text[end]))))
+            return true;
+    }
+    return false;
+}
+
+// Düz metinde yolun ya da dosya adının geçmesi (script, shader, csv, model...).
 void scanText(const std::string& text, std::unordered_map<std::string, Uses>& uses, const std::string& file) {
     for (auto& [path, u] : uses) {
         const std::string name = fs::u8path(path).filename().u8string();
-        if (text.find(path) != std::string::npos || (!name.empty() && text.find(name) != std::string::npos))
-            if (++u.other == 1) u.reason = file + " içinde adı geçiyor";
+        if (mentions(text, path) || (!name.empty() && mentions(text, name)))
+            if (++u.other == 1) u.reason = file + tr(" içinde adı geçiyor");
     }
+}
+
+// glTF doku adlarını URI olarak yazar: boşluk ve Türkçe harfler yüzdeyle
+// ("ta%C5%9F%20duvar.png"), "/" de "\/" diye kaçırılmış olabilir. Düz metin
+// taramasına ek olarak adların çözülmüş hali de aranır.
+void scanGltf(const std::string& bytes, std::unordered_map<std::string, Uses>& uses, const std::string& file) {
+    std::string text = bytes;
+    if (bytes.size() >= 20 && bytes.compare(0, 4, "glTF") == 0) {   // .glb: ilk parça JSON, gerisi ikili
+        std::uint32_t length = 0;
+        for (int i = 3; i >= 0; --i) length = length << 8 | static_cast<unsigned char>(bytes[12 + static_cast<size_t>(i)]);
+        text = bytes.substr(20, length);
+    }
+    scanText(text, uses, file);
+    const json root = json::parse(text, nullptr, /*allow_exceptions=*/false);
+    if (!root.is_object()) return;
+    const auto images = root.find("images");
+    if (images == root.end() || !images->is_array()) return;
+    for (const json& image : *images)
+        if (const auto uri = image.is_object() ? image.find("uri") : image.end();
+            image.is_object() && uri != image.end() && uri->is_string() && uri->get_ref<const std::string&>().rfind("data:", 0) != 0)
+            scanText(ModelLoader::decodeUri(uri->get<std::string>()), uses, file);
 }
 
 void extrude(std::vector<unsigned char>& page, int pageW, const unsigned char* img, int w, int h, int x0, int y0, int pad) {
@@ -119,14 +156,17 @@ std::vector<std::string> eligible(const fs::path& projectRoot, const Assets& ass
         int w = 0, h = 0, n = 0;
         if (!stbi_info(source.u8string().c_str(), &w, &h, &n)) continue;
         if (w > maxSide || h > maxSide) {
-            if (why) why->push_back(name + ": büyük (" + std::to_string(w) + "×" + std::to_string(h) + ")");
+            if (why) why->push_back(name + tr(": büyük (") + std::to_string(w) + "×" + std::to_string(h) + ")");
             continue;
         }
         uses[name] = Uses{};
     }
     if (uses.empty()) return {};
     // Paketteki metin dosyaları: JSON ağaç olarak, diğerleri düz metin olarak.
-    static const std::set<std::string> kText = { ".json", ".tmj", ".tsj", ".csv", ".txt", ".shader", ".glsl", ".md", ".ini", ".xml" };
+    // 3D modeller (.gltf, .glb, .mtl) dokularını kendi klasörlerine göre adlandırır:
+    // düz metin taraması dosya adını da yakalar, model dokusu atlasa girmez.
+    static const std::set<std::string> kText = { ".json", ".tmj", ".tsj", ".csv", ".txt", ".shader", ".glsl", ".md", ".ini", ".xml",
+                                                 ".gltf", ".glb", ".mtl" };
     for (const auto& [name, source] : assets) {
         const std::string ext = lowerExt(name);
         if (!kText.count(ext)) continue;
@@ -138,7 +178,8 @@ std::vector<std::string> eligible(const fs::path& projectRoot, const Assets& ass
                 continue;
             } catch (...) {}
         }
-        scanText(text, uses, name);
+        if (ext == ".gltf" || ext == ".glb") scanGltf(text, uses, name);
+        else scanText(text, uses, name);
     }
     // Script kaynakları pakete girmez ama yolları çalışma zamanında yükleyebilir.
     std::error_code ec;
@@ -171,7 +212,7 @@ bool build(const fs::path& projectRoot, const Assets& assets, Result& out, std::
     std::map<AssetMeta::TextureImport, std::vector<Image>> groups;
     for (const std::string& path : paths) {
         int w = 0, h = 0, n = 0;
-        stbi_set_flip_vertically_on_load(true);   // motorun global ayarı; satırlar aşağıda çevrilir
+        stbi_set_flip_vertically_on_load_thread(true);   // satırlar aşağıda çevrilir; diğer yükleyicileri etkilemez
         unsigned char* data = stbi_load(sources[path].u8string().c_str(), &w, &h, &n, 4);
         if (!data) continue;
         Image img{ path, w, h, std::vector<unsigned char>(static_cast<size_t>(w) * h * 4) };
@@ -213,7 +254,7 @@ bool build(const fs::path& projectRoot, const Assets& assets, Result& out, std::
             stbi_write_png_to_func([](void* ctx, void* data, int size) {
                 static_cast<std::string*>(ctx)->append(static_cast<const char*>(data), static_cast<size_t>(size));
             }, &png, pw, ph, 4, page.data(), pw * 4);
-            if (png.empty()) { error = "atlas sayfası kodlanamadı"; out = {}; return false; }
+            if (png.empty()) { error = tr("atlas sayfası kodlanamadı"); out = {}; return false; }
             const std::string name = "atlas/atlas" + std::to_string(index) + ".png";
             out.entries.push_back(PakWriter::Entry{ name, {}, std::move(png) });
             pages.push_back({ {"path", name}, {"width", pw}, {"height", ph}, {"import", AssetMeta::importName(import)} });

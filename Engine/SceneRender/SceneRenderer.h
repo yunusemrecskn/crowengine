@@ -1,5 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
+#include "Renderer/RenderMetrics.h"
+#include "Renderer3D/Renderer3D.h"
 
 class Scene;
 
@@ -10,7 +12,7 @@ class Scene;
 //  katmanda tilemap, sprite ve parçacıklar → dünya içi metin → (F1) debug.
 //
 //  Eskiden Application::renderSceneTo'nun gövdesiydi. Ayrı bir birim olması
-//  pencere/uygulama olmadan (ör. MyEngineRenderBench) aynı yolun ölçülmesini
+//  pencere/uygulama olmadan (ör. CrowEngineRenderBench) aynı yolun ölçülmesini
 //  sağlar; Application::renderSceneTo artık buna ince bir sarmalayıcıdır.
 //
 //  Renderer2D başlatılmış ve bir render hedefi bağlı olmalıdır. Fonksiyon kendi
@@ -47,9 +49,22 @@ public:
         // Sahnenin alt görüntüleri önce kendi dokularına çizilsin mi (alt
         // görüntünün kendi çiziminde kapalı: iç içe çizim olmaz).
         bool subViewports = true;
+        RenderMetrics* metrics = nullptr;
+        // ── 3D ──────────────────────────────────────────────────────────
+        // 3D dünya çizilsin mi (editörün 2D görünümünde kapalı). Yeri sahnenin
+        // 3D ortamındaki katmandır (Environment3DSettings::layer).
+        bool draw3D = true;
+        // 2D dünya, tuval katmanları, HUD ve arayüz çizilsin mi (editörün 3D
+        // görünümünde kapalı).
+        bool draw2D = true;
+        // 3D çizim ayarları (editör kamerası, ızgara ve gizmo çizgileri);
+        // nullptr: sahnenin birincil 3D kamerası.
+        const Renderer3D::Options* world3D = nullptr;
     };
 
-    // Çizim yapıldıysa true (kamera bulunamadıysa false). Ekrana sabit
+    // Çizim yapıldıysa true (2D ya da 3D kamera yoksa false). Sahnede yalnız
+    // 3D kamera varsa 2D katmanı kameranın (0,0)'da durduğu varsayılan
+    // görüntüyle çizilir. Ekrana sabit
     // metinler (TextComponent::screenSpace) width × height hedefine göre
     // sahnenin üstüne çizilir.
     static bool render(Scene& scene, int width, int height, const Options& options);

@@ -23,15 +23,19 @@
 //      dizin: sayı(u32) + her girdi için
 //             yol uzunluğu(u16) yol(bayt) konum(u64) boyut(u64)
 //      dizin konumu(u64) "MEPAKEND"       16 bayt, dosyanın SONUNDA
-//  Konumlar paketin başına göredir; paket başka bir dosyanın (ör. .exe)
-//  sonuna eklenebilir — sondaki dizin konumu ile başlangıç bulunur.
+//  Konumlar dosyanın başına göredir. İlk sürümde paket başka bir dosyanın
+//  (ör. .exe) sonuna eklenebilir. MEPAK002 ayrı dosyadır. Her dizin
+//  kaydının sonunda 32 bayt SHA-256 bulunur. Dizin özetini uygulama taşır.
 // ══════════════════════════════════════════════════════════════════════════════
-#include <vector>
-
 namespace VirtualFS {
 
 // Paketi bağlar (dosyanın kendisi ya da sonuna paket eklenmiş bir dosya).
 bool mount(const std::filesystem::path& file, std::string& error);
+// Dizin özetini doğrular. Her girdinin özeti, kullanıldığı anda okunan
+// baytlar üzerinden yeniden hesaplanır. Eksik varlık diskte aranmaz.
+bool mountSealed(const std::filesystem::path& file, const std::string& expectedRoot, std::string& error);
+bool sealed();
+bool verifyAll(std::string& error);
 void unmount();
 bool mounted();
 // Bağlı paketteki girdi sayısı.
@@ -63,5 +67,7 @@ struct Entry {
 // (Windows'ta tek dosya .exe). Başarısızsa false + error.
 bool write(const std::filesystem::path& target, const std::vector<Entry>& entries,
            std::string& error, bool append = false, std::uint64_t* bytesWritten = nullptr);
+bool writeSealed(const std::filesystem::path& target, const std::vector<Entry>& entries,
+                 std::string& root, std::string& error, std::uint64_t* bytesWritten = nullptr);
 
 } // namespace PakWriter

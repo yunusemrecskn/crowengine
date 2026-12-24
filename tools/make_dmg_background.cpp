@@ -183,17 +183,17 @@ int main(int argc, char** argv) {
         }
     }
 
-    font.drawCentered(cv, "MyEngine 2D", kWidth * 0.5f * s, 64.f * s, 34.f * s, white, 1.f);
+    font.drawCentered(cv, "CrowEngine", kWidth * 0.5f * s, 64.f * s, 34.f * s, white, 1.f);
     font.drawCentered(cv, "Sürüm " + version, kWidth * 0.5f * s, 88.f * s, 14.f * s, white, 0.75f);
-    font.drawCentered(cv, "Kurmak için MyEngine'i Uygulamalar klasörüne sürükleyin",
+    font.drawCentered(cv, "Kurmak için CrowEngine'i Uygulamalar klasörüne sürükleyin",
                       kWidth * 0.5f * s, 122.f * s, 15.5f * s, white, 0.95f);
     if (gatekeeper) {
         font.drawCentered(cv, "İlk açılışta macOS uyarırsa: Sistem Ayarları › Gizlilik ve Güvenlik › Yine de Aç",
                           kWidth * 0.5f * s, 372.f * s, 12.f * s, white, 0.9f);
-        font.drawCentered(cv, "Projeleriniz Belgeler › MyEngine Projeleri klasöründedir; güncelleme onlara dokunmaz.",
+        font.drawCentered(cv, "Projeleriniz Belgeler › CrowEngine Projeleri klasöründedir; güncelleme onlara dokunmaz.",
                           kWidth * 0.5f * s, 392.f * s, 12.f * s, white, 0.75f);
     } else {
-        font.drawCentered(cv, "Projeleriniz Belgeler › MyEngine Projeleri klasöründedir; güncelleme onlara dokunmaz.",
+        font.drawCentered(cv, "Projeleriniz Belgeler › CrowEngine Projeleri klasöründedir; güncelleme onlara dokunmaz.",
                           kWidth * 0.5f * s, 384.f * s, 12.f * s, white, 0.8f);
     }
 

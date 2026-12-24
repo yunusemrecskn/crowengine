@@ -1,5 +1,6 @@
 #pragma once
 #include <imgui.h>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -38,9 +39,17 @@ enum class Icon {
     // Arayüz (UI)
     UIButton, UIPanel, UISlider, UICheck, UILayout, UIImage, UIProgress,
     // Ayarlar
-    Keyboard, Layers, Info, Chip,
+    Keyboard, Layers, Info, Chip, Gpu,
     // Görünürlük (C1.1)
     Eye, EyeOff,
+    // Yerleşim: bölgeleri göster/gizle, çalışma alanları, odak kipi
+    PanelLeft, PanelRight, PanelBottom, Film, Focus,
+    // Panel başlıkları ve listeler
+    Search, More, ChevronRight, ChevronDown, ListView, GridView, Warning, Error, Close,
+    // Karo boyama araçları
+    Brush, Eraser, LineTool, RectTool, Bucket,
+    // 3D
+    Cube,
 };
 
 // Araç çubuğu düğmesi. Dönen değer: bu frame tıklandı mı.
@@ -100,6 +109,13 @@ float   CodeFontSize();
 // bir yüz seçse de günlük okunaklı, eşit genişlikli bir yüzle çizilir.
 void    SetConsoleFont(ImFont* font);
 ImFont* ConsoleFont();
+// Arayüzün vurgu yüzü (Plex Sans Medium); yoksa arayüz fontu.
+void    SetStrongFont(ImFont* font);
+ImFont* StrongFont();
+// Bölüm başlığı yazısı: Türkçe kurallarla BÜYÜK HARF, küçük punto, harf
+// aralıklı (harita lejantı gibi). Çizilen genişliği döndürür; dl boşsa
+// yalnız ölçer.
+float Caption(ImDrawList* dl, ImVec2 pos, const char* text, ImU32 color, float size = 11.f);
 
 // ── Kod fontu kataloğu ──────────────────────────────────────────────────────
 //  Kullanıcı kod fontunu editörden seçer. Katalog iki kaynaktan doldurulur:
@@ -119,6 +135,32 @@ struct CodeFontEntry {
 void BuildCodeFontCatalog();
 const std::vector<CodeFontEntry>& CodeFontCatalog();
 
+// Editörün işareti: yuvarlak kare zemin üstünde dalda tünemiş karga
+// (Editor/UI/CrowMark.h). Şekil her yerde aynıdır: CrowMark::rasterize ile
+// fiziksel piksel boyunda bir kez dökülür, piksel ızgarasına oturtulup
+// çizilir; aynı boyuttaki her çizim piksel piksel aynıdır ve uygulama simgesi
+// (tools/make_icon.cpp) aynı kodla dökülür. Yalnız renkler çizene göre
+// değişebilir; varsayılanı simgenin kemik zemini ve mürekkep kargasıdır.
+inline constexpr ImU32 kBrandPaper = IM_COL32(236, 232, 222, 255);
+inline constexpr ImU32 kBrandInk = IM_COL32(17, 17, 19, 255);
+// Başlık çubuğu dışındaki bütün işaretlerin boyu (Proje Yöneticisi, Hakkında).
+inline constexpr float kBrandMarkSize = 48.f;
+void DrawBrandMark(ImDrawList* dl, ImVec2 min, float size, ImU32 paper = kBrandPaper, ImU32 ink = kBrandInk);
+// İşaret dokularını bırakır (editör kapanırken, grafik cihazı kapanmadan).
+void ReleaseBrandMarks();
+// Parçalı seçim düğmesi (çalışma alanları): simge + isteğe bağlı yazı.
+// Dönen değer: tıklanan parçanın indeksi ya da -1.
+int IconSegmented(const char* id, const Icon* icons, const char* const* labels, int count,
+                  int selected, float height, bool showLabels, const char* const* tooltips = nullptr);
+// Boş panel durumu: ortada yuvarlak simge, başlık ve bir-iki açıklama satırı;
+// panel açılınca hafifçe yukarı kayarak belirir. İmleci metnin altına
+// bırakır (ardından bir düğme gelebilir).
+void EmptyState(Icon icon, const char* title, const char* line, const char* line2 = nullptr);
+// Araç şeridi: simgeli düğmeler tek bir hap içinde; seçili aracın zemini
+// araçtan araca kayar (sahne araç rayı ve karo araçları aynı dili konuşur).
+// Dönen değer: tıklanan aracın indeksi ya da -1.
+int ToolStrip(const char* id, const Icon* icons, const char* const* tooltips, int count,
+              int selected, float button = 30.f);
 // Araç çubuğu grupları arasına ince dikey ayraç.
 void VSep(float height = 18.f);
 
@@ -134,9 +176,11 @@ void Badge(const char* text, ImU32 bg, ImU32 fg, bool pulsing = false);
 //      if (EditorUI::RowSelectable("##e0", "Player", isSelected)) select(e);
 //
 //  Dönen değer: bu kare tıklandı mı. `icon` verilirse metnin soluna çizilir.
+// selectionBg=false: seçili satırın zeminini çağıran çizer (Hiyerarşi'nin
+// satırdan satıra kayan seçim vurgusu); yazı yine seçili renginde olur.
 bool RowSelectable(const char* id, const char* label, bool selected,
                    const Icon* icon = nullptr, ImU32 iconColor = 0,
-                   float indent = 0.f);
+                   float indent = 0.f, bool selectionBg = true);
 
 // Sağa yaslı soluk yardımcı metin (tür etiketi, kısayol, sayaç).
 // Satırın sağına soluk bilgi yazısı. minX verilirse yazı ondan önce başlayacaksa
@@ -169,6 +213,9 @@ void EndProperties();
 // İki eksenli sayı alanı: eksen harfi alanın içinde ("X  12.0", "Y  40.0").
 bool DragVec2(const char* id, float* v, float speed = 1.f,
               float vMin = 0.f, float vMax = 0.f, const char* fmt = "%.1f");
+// Üç eksenli (X Y Z) sayı alanı: 3D konum, açı, ölçek.
+bool DragVec3(const char* id, float* v, float speed = 0.05f,
+              float vMin = 0.f, float vMax = 0.f, const char* fmt = "%.2f");
 
 // Bileşen kartı başlığı: ikon + ad (+ sağda çöp kutusu). Kart açık/kapalı
 // durumunu kendisi saklar. Dönen değer: kart açık mı. removeRequested !=
@@ -185,10 +232,21 @@ bool ColorField(const char* id, float* col, float width = 0.f);   // width 0 →
 // width <= 0 → kalan genişlik. Dönen değer: değişti mi.
 bool ToggleChip(const char* label, bool* value, float width = 0.f);
 
+// Aç/kapa anahtarı: topuz kayarak yer değiştirir, açıkken aksan renginde.
+// Dönen değer: değişti mi.
+bool Switch(const char* id, bool* value, const char* tooltip = nullptr);
+
 // Açılır liste: ImGui::BeginCombo gibi kullanılır (EndCombo ile kapanır) ama
 // sağda editörün geri kalanıyla aynı ince ok çizilir; önizleme yazısı oka
 // taşmaz. Dönen değer: liste açık mı.
 bool BeginCombo(const char* id, const char* preview);
+
+// Kategori alt menüsü: soldaki simge + ad + ›; üzerine gelince sağında kendi
+// penceresini açar (ImGui::BeginMenu gibi; açıksa ImGui::EndMenu ile kapanır).
+bool BeginIconMenu(const char* label, Icon icon, bool enabled = true);
+// Menünün üstündeki arama kutusu: menü açılınca boşalır ve odaklanır.
+// Dönen değer: arama metni var mı (sonuçlar düz liste olarak gösterilsin).
+bool MenuSearchBox(const char* id, char* buffer, std::size_t size, const char* hint, float width);
 
 // Parçalı seçim (ör. Platform · Ay · Yok): alan genişliği yazı uzunluklarıyla
 // orantılı paylaşılır, böylece hiçbir yazı kırpılmaz; seçili parça vurgulanır.
@@ -201,18 +259,66 @@ int Segmented(const char* id, const char* const* labels, int count, int selected
 bool SliderFloat(const char* id, float* v, float vMin, float vMax, const char* fmt = "%.2f", int flags = 0);
 bool SliderInt(const char* id, int* v, int vMin, int vMax, const char* fmt = "%d");
 
-// Panel penceresi (ImGui::Begin gibi; End çağıran tarafta). Sekmede çarpı
-// çizilmez: ImGui kapatılabilir sekmelere görünmeyen çarpı için yer ayırıyor,
-// sekmeler arasında düzensiz boşluk kalıyordu. open verilirse sekmeye sağ
-// tıklayınca "Paneli kapat" çıkar; paneller Görünüm menüsünden de açılıp kapanır.
-bool BeginPanel(const char* name, bool* open, ImGuiWindowFlags flags = 0);
+// ── Panel ve panel başlığı ──────────────────────────────────────────────────
+//  Her panelin üstünde içerikle kaymayan tek bir başlık satırı vardır
+//  (ImGui'nin pencere menü çubuğu alanı): solda bölgenin panelleri (sekmeler,
+//  etkin olanın altında kayan vurgu çizgisi), sağda yalnız o panelin birkaç
+//  eylemi. Eylemler her panelde aynı dili konuşur:
+//      ara (büyüteç → başlıkta açılan alan) · + (oluştur) · ⋯ (diğer her şey)
+//  Panel içeriği kendi araç çubuğunu çizmez; bir şeye nereden ulaşılacağı
+//  her panelde aynıdır.
+class HeaderActions;
+using HeaderActionsFn = std::function<void(HeaderActions&)>;
+
+// Panel penceresi (ImGui::Begin gibi; End çağıran tarafta). actions verilirse
+// başlığın sağına çizilir. Paneller sekmeye sağ tıklayınca ya da Görünüm
+// menüsünden kapanır (ana paneller kapanmaz).
+bool BeginPanel(const char* name, bool* open = nullptr, ImGuiWindowFlags flags = 0,
+                const HeaderActionsFn& actions = {});
+// Bu karede öne gelen panellerin içeriği zeminden belirerek gelir: panel
+// çizimleri bittikten sonra bir kez çağrılır.
+void FlushPanelFades();
+// Başlığın sol tarafını (sekmeler) editör çizer; kancayı EditorApp kurar.
+using PanelHeaderFn = std::function<void(const char* window, const HeaderActions& actions)>;
+void SetPanelHeader(PanelHeaderFn fn);
+inline constexpr float kPanelHeaderPadY = 8.f;
+
+// Başlığın sağındaki eylemler sağdan sola dizilir; left() sekmelerin
+// bitebileceği yerdir. Panelin başlık alanında (BeginPanel içinde) çalışır.
+class HeaderActions {
+public:
+    HeaderActions();
+    // Zeminsiz simge düğmesi: üzerine gelince yumuşak zemin, etkinken vurgu rengi.
+    bool icon(const char* id, Icon icon, const char* tooltip, bool active = false);
+    // Sayaçlı süzgeç: renkli nokta + sayı; kapalıyken soluk.
+    bool counter(const char* id, int count, ImU32 color, bool on, const char* tooltip);
+    // Büyüteç: tıklayınca (ya da panel odaktayken Ctrl/⌘+F) başlıkta sola doğru
+    // açılan arama alanı; Esc temizler ve kapatır. Dönen değer: metin değişti mi.
+    bool search(const char* id, char* buffer, std::size_t size, const char* hint);
+    // Simgeye tıklayınca altında, sağa yaslı açılan liste (kayarak belirir).
+    // true dönerse içerik çizilir ve endMenu() çağrılır. text verilirse simge
+    // yerine yazılı bir çip çizilir (ör. yakınlaştırma "%100 ▾").
+    bool menu(const char* id, Icon icon, const char* tooltip, const char* text = nullptr);
+    void endMenu();
+    // Başlıkta sabit metin (ör. seçili nesnenin türü); sağdan sola dizilir.
+    void label(const char* text, ImU32 color = 0);
+    float left() const { return m_x; }
+    ImVec2 min() const { return m_min; }
+    ImVec2 max() const { return m_max; }
+    // Son düğmenin sağ alt köşesi: açılan liste oraya yerleşir.
+    ImVec2 lastAnchor() const { return m_anchor; }
+private:
+    ImVec2 m_min, m_max, m_anchor;
+    float  m_x = 0.f;
+};
 
 // ── Proje dosyası seçici ─────────────────────────────────────────────────────
 //  Yol yazmak yerine: alan dosyanın küçük önizlemesini ve adını gösterir,
 //  tıklayınca projedeki uygun dosyalar aranabilir bir listede açılır.
 //  Proje panelinden sürükle-bırak da kabul eder. Yollar proje köküne
 //  (çalışma dizini) görelidir. Dönen değer: yol değişti mi.
-enum class AssetKind { Image, Audio, Font, Shader, Theme };   // Theme: *.theme.json (arayüz teması)
+// Theme: *.theme.json (arayüz teması); Model: glTF/GLB/OBJ (3D).
+enum class AssetKind { Image, Audio, Font, Shader, Theme, Model };
 bool AssetField(const char* id, std::string& path, AssetKind kind,
                 const char* emptyLabel = "Yok");
 

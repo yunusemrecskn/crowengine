@@ -1,0 +1,18 @@
+{
+  "name": "Kristal Vadisi",
+  "formatVersion": 1,
+  "engineVersion": "",
+  "game": {
+    "title": "Kristal Vadisi",
+    "width": 1280,
+    "height": 720,
+    "fullscreen": false,
+    "version": "1.0.0",
+    "bundleId": "",
+    "icon": ""
+  },
+  "physics": {
+    "scriptUnits": "pixels"
+  },
+  "startScene": "Vadi.json"
+}

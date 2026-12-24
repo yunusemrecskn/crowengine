@@ -31,7 +31,6 @@
 #endif
 
 #include "Core/VirtualFS.h"
-#include "Audio/Reverb.h"
 #include <string>
 #include <algorithm>
 #include <cmath>
@@ -65,6 +64,9 @@ ma_result vfsOpen(ma_vfs* vfs, const char* path, ma_uint32 mode, ma_vfs_file* ou
     if (!(mode & MA_OPEN_MODE_WRITE) && path && VirtualFS::inPack(path)) {
         if (!VirtualFS::readFile(path, f->data)) { delete f; return MA_DOES_NOT_EXIST; }
         f->memory = true;
+    } else if (VirtualFS::sealed()) {
+        delete f;
+        return MA_DOES_NOT_EXIST;
     } else {
         const ma_result r = ma_vfs_open(&self(vfs)->disk, path, mode, &f->inner);
         if (r != MA_SUCCESS) { delete f; return r; }
@@ -74,6 +76,7 @@ ma_result vfsOpen(ma_vfs* vfs, const char* path, ma_uint32 mode, ma_vfs_file* ou
 }
 
 ma_result vfsOpenW(ma_vfs* vfs, const wchar_t* path, ma_uint32 mode, ma_vfs_file* out) {
+    if (VirtualFS::sealed()) return MA_DOES_NOT_EXIST;
     auto* f = new VfsFile();
     const ma_result r = ma_vfs_open_w(&self(vfs)->disk, path, mode, &f->inner);
     if (r != MA_SUCCESS) { delete f; return r; }
@@ -142,49 +145,13 @@ static ma_sound  s_music;
 static bool      s_musicLoaded = false;
 static bool      s_musicPausedBySystem = false;
 static bool      s_paused = false;           // AudioEngine::setPaused
-static bool      s_muted = false;            // MYENGINE_MUTE (otomasyon)
+static bool      s_muted = false;            // CROWENGINE_MUTE (otomasyon)
 
 // ── Veri yolları ─────────────────────────────────────────────────────────────
 // Her yol bir ses grubudur: grup → [alçak geçiren] → [yankı] → Ana yol; Ana
 // yol aygıta akar. Efekt düğümleri yalnız açıkken kurulur ve zincire girer
 // (kapalı bir süzgeç de işlemci harcar, kapatılan yankının eski kuyruğu da
 // yeniden açılınca duyulmamalı).
-// Oda yankısı (Audio/Reverb.h) özel bir miniaudio düğümü olarak: ma_node_base
-// ilk alan olmalı (miniaudio düğümü ma_node* olarak kullanır).
-struct ReverbNode {
-    ma_node_base            base{};
-    std::unique_ptr<Reverb> fx;
-};
-
-static void reverbProcess(ma_node* node, const float** framesIn, ma_uint32* frameCountIn,
-                          float** framesOut, ma_uint32* frameCountOut) {
-    auto* self = reinterpret_cast<ReverbNode*>(node);
-    const ma_uint32 frames = std::min(*frameCountIn, *frameCountOut);
-    if (self->fx) self->fx->process(framesIn[0], framesOut[0], frames);
-    *frameCountIn = frames;
-    *frameCountOut = frames;
-}
-
-static ma_node_vtable s_reverbVtable = { reverbProcess, nullptr, 1, 1, 0 };
-
-static bool initReverbNode(ma_node_graph* graph, ma_uint32 channels, ma_uint32 rate, ReverbNode& out) {
-    out.fx = std::make_unique<Reverb>(rate, channels);
-    ma_node_config cfg = ma_node_config_init();
-    cfg.vtable = &s_reverbVtable;
-    cfg.pInputChannels = &channels;
-    cfg.pOutputChannels = &channels;
-    if (ma_node_init(graph, &cfg, nullptr, &out.base) != MA_SUCCESS) {
-        out.fx.reset();
-        return false;
-    }
-    return true;
-}
-
-static void uninitReverbNode(ReverbNode& node) {
-    ma_node_uninit(&node.base, nullptr);
-    node.fx.reset();
-}
-
 struct BusNodes {
     ma_sound_group group{};
     ma_lpf_node    lowPass{};
@@ -193,8 +160,6 @@ struct BusNodes {
     ma_delay_node  echo{};
     bool           echoReady = false;
     float          echoDelay = 0.f;          // kurulu yankının gecikmesi (yalnız kurulurken verilir)
-    ReverbNode     reverb{};
-    bool           reverbReady = false;
 };
 static AudioMix s_mix{};                     // istenen ayarlar (aygıt yokken de saklanır)
 static BusNodes s_buses[kAudioBusCount];
@@ -250,18 +215,13 @@ static void applyBusEffects(int i) {
         b.echoDelay = s.echoDelay;
     }
     if (echoOn && b.echoReady) ma_delay_node_set_decay(&b.echo, s.echoAmount);
-    const bool reverbOn = s.reverbAmount > 0.f;
-    if (reverbOn && !b.reverbReady) b.reverbReady = initReverbNode(graph, channels, rate, b.reverb);
-    if (reverbOn && b.reverbReady) b.reverb.fx->setParams(s.reverbRoom, 0.5f, s.reverbAmount);
 
-    // 2) Zincir: grup → açık efektler → üst yol (Ana yol aygıta). Oda yankısı
-    // en sonda: yankının tekrarları da odada yansır.
-    ma_node* chain[4];
+    // 2) Zincir: grup → açık efektler → üst yol (Ana yol aygıta).
+    ma_node* chain[3];
     int count = 0;
     chain[count++] = &b.group;
     if (lowPassOn && b.lowPassReady) chain[count++] = &b.lowPass;
     if (echoOn && b.echoReady) chain[count++] = &b.echo;
-    if (reverbOn && b.reverbReady) chain[count++] = &b.reverb.base;
     ma_node* target = i == 0 ? ma_engine_get_endpoint(&s_engine) : static_cast<ma_node*>(&s_buses[0].group);
     for (int k = 0; k < count; ++k)
         ma_node_attach_output_bus(chain[k], 0, k + 1 < count ? chain[k + 1] : target, 0);
@@ -276,10 +236,6 @@ static void applyBusEffects(int i) {
         ma_delay_node_uninit(&b.echo, nullptr);
         b.echoReady = false;
     }
-    if (!reverbOn && b.reverbReady) {
-        uninitReverbNode(b.reverb);
-        b.reverbReady = false;
-    }
 }
 
 static void shutdownBuses() {
@@ -289,8 +245,7 @@ static void shutdownBuses() {
         ma_sound_group_uninit(&b.group);
         if (b.lowPassReady) ma_lpf_node_uninit(&b.lowPass, nullptr);
         if (b.echoReady) ma_delay_node_uninit(&b.echo, nullptr);
-        if (b.reverbReady) uninitReverbNode(b.reverb);
-        b.lowPassReady = b.echoReady = b.reverbReady = false;
+        b.lowPassReady = b.echoReady = false;
         b.lowPassHz = b.echoDelay = 0.f;
     }
     s_busesReady = false;
@@ -317,18 +272,35 @@ static bool      s_hasListener = false;
 static glm::vec2 s_listener{ 0.f, 0.f };
 static float     s_listenerHalfWidth = 640.f;
 
+static bool      s_hasListener3D = false;
+static glm::vec3 s_listener3D{ 0.f, 0.f, 0.f };
+static glm::vec3 s_listenerRight3D{ 1.f, 0.f, 0.f };
+
 struct Spatial {
     bool      positional = false;
     glm::vec2 position{ 0.f, 0.f };
     float     minDistance = 100.f;
     float     maxDistance = 1000.f;
+    bool      is3D = false;              // position3D ve 3D dinleyici
+    glm::vec3 position3D{ 0.f, 0.f, 0.f };
 };
 
 // Konumsuz ya da dinleyicisiz: tam düzey, ortada.
 static void spatialize(const Spatial& sp, float& gain, float& pan) {
     gain = 1.f;
     pan = 0.f;
-    if (!sp.positional || !s_hasListener) return;
+    if (!sp.positional) return;
+    if (sp.is3D) {
+        if (!s_hasListener3D) return;
+        const glm::vec3 d = sp.position3D - s_listener3D;
+        const float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+        gain = Audio2D::attenuation(dist, sp.minDistance, sp.maxDistance);
+        // Kayma: sesin dinleyicinin sağ eksenindeki payı (yakında yumuşak).
+        const float side = d.x * s_listenerRight3D.x + d.y * s_listenerRight3D.y + d.z * s_listenerRight3D.z;
+        pan = dist > 1e-4f ? std::clamp(side / std::max(dist, sp.minDistance * 0.5f), -1.f, 1.f) * 0.8f : 0.f;
+        return;
+    }
+    if (!s_hasListener) return;
     const glm::vec2 d = sp.position - s_listener;
     gain = Audio2D::attenuation(std::sqrt(d.x * d.x + d.y * d.y), sp.minDistance, sp.maxDistance);
     pan = Audio2D::pan(d.x, s_listenerHalfWidth);
@@ -401,7 +373,7 @@ bool AudioEngine::init() {
     initBuses();
     // Otomasyon (ekran görüntüsü, CI): ses aygıtı açık kalır ama hiçbir şey
     // duyulmaz; oyunun kendi ses ayarı (Ana yol) bunu ezmez.
-    if (const char* mute = std::getenv("MYENGINE_MUTE"); mute && mute[0] && mute[0] != '0') {
+    if (const char* mute = std::getenv("CROWENGINE_MUTE"); mute && mute[0] && mute[0] != '0') {
         s_muted = true;
         ma_engine_set_volume(&s_engine, 0.f);
     }
@@ -471,6 +443,17 @@ void AudioEngine::playSoundAt(const std::string& path, glm::vec2 position, float
     startOneShot(path, volume, bus, spatial);
 }
 
+void AudioEngine::playSoundAt3D(const std::string& path, glm::vec3 position, float volume, AudioBus bus,
+                                float minDistance, float maxDistance) {
+    Spatial spatial{ true, glm::vec2(0.f), minDistance, maxDistance };
+    spatial.is3D = true;
+    spatial.position3D = position;
+    float gain = 1.f, pan = 0.f;
+    spatialize(spatial, gain, pan);
+    if (gain <= 0.f) return;
+    startOneShot(path, volume, bus, spatial);
+}
+
 void AudioEngine::stopAllSounds() {
     if (!s_initialized) return;
     for (auto& shot : s_oneShots) ma_sound_uninit(&shot->sound);
@@ -489,13 +472,17 @@ SessionScope AudioEngine::beginSession() {
     const bool hadListener = s_hasListener;
     const glm::vec2 listener = s_listener;
     const float halfWidth = s_listenerHalfWidth;
+    const bool hadListener3D = s_hasListener3D;
+    const glm::vec3 listener3D = s_listener3D, right3D = s_listenerRight3D;
     setPaused(false);
-    return SessionScope([mixBefore, paused, hadListener, listener, halfWidth] {
+    return SessionScope([mixBefore, paused, hadListener, listener, halfWidth, hadListener3D, listener3D, right3D] {
         stopAllSounds();
         setPaused(false);
         applyMix(mixBefore);
         if (hadListener) setListener(listener, halfWidth);
         else clearListener();
+        if (hadListener3D) setListener3D(listener3D, right3D);
+        else clearListener3D();
         setPaused(paused);
     });
 }
@@ -638,6 +625,13 @@ void setPosition(AudioSourceRuntime& rt, glm::vec2 position, float minDistance, 
     if (rt.initialized) applySpatial(rt.sound, rt.baseVolume, rt.spatial);
 }
 
+void setPosition3D(AudioSourceRuntime& rt, glm::vec3 position, float minDistance, float maxDistance) {
+    rt.spatial = Spatial{ true, glm::vec2(0.f), minDistance, maxDistance };
+    rt.spatial.is3D = true;
+    rt.spatial.position3D = position;
+    if (rt.initialized) applySpatial(rt.sound, rt.baseVolume, rt.spatial);
+}
+
 void clearPosition(AudioSourceRuntime& rt) {
     if (!rt.spatial.positional) return;
     rt.spatial.positional = false;
@@ -760,13 +754,6 @@ void AudioEngine::setBusEcho(AudioBus bus, float delaySeconds, float amount) {
     setBusSettings(bus, s);
 }
 
-void AudioEngine::setBusReverb(AudioBus bus, float room, float amount) {
-    AudioBusSettings s = busSettings(bus);
-    s.reverbRoom = room;
-    s.reverbAmount = amount;
-    setBusSettings(bus, s);
-}
-
 // ── 2D dinleyici ─────────────────────────────────────────────────────────────
 void AudioEngine::setListener(glm::vec2 position, float halfWidth) {
     if (!std::isfinite(position.x) || !std::isfinite(position.y)) return;
@@ -791,3 +778,30 @@ void AudioEngine::clearListener() {
 }
 
 bool AudioEngine::hasListener() { return s_hasListener; }
+
+// ── 3D dinleyici ─────────────────────────────────────────────────────────────
+static void respatialize3D() {
+    if (!s_initialized) return;
+    for (auto& shot : s_oneShots)
+        if (shot->spatial.positional && shot->spatial.is3D) applySpatial(shot->sound, shot->baseVolume, shot->spatial);
+    for (AudioSourceRuntime* source : s_sources)
+        if (source->spatial.positional && source->spatial.is3D)
+            applySpatial(source->sound, source->baseVolume, source->spatial);
+}
+
+void AudioEngine::setListener3D(glm::vec3 position, glm::vec3 right) {
+    if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return;
+    const float len = std::sqrt(right.x * right.x + right.y * right.y + right.z * right.z);
+    s_hasListener3D = true;
+    s_listener3D = position;
+    s_listenerRight3D = len > 1e-6f && std::isfinite(len) ? right / len : glm::vec3(1.f, 0.f, 0.f);
+    respatialize3D();
+}
+
+void AudioEngine::clearListener3D() {
+    if (!s_hasListener3D) return;
+    s_hasListener3D = false;
+    respatialize3D();
+}
+
+bool AudioEngine::hasListener3D() { return s_hasListener3D; }

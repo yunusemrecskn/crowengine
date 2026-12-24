@@ -27,7 +27,7 @@
     "near": -1.0,
     "far": 1.0,
     "primary": true,
-    "followTag": "Player",
+    "followTag": "Oyuncu",
     "followOffset": [
      0.0,
      20.0
@@ -47,7 +47,7 @@
   },
   {
    "Tag": {
-    "name": "ArkaPlan"
+    "name": "Arka Plan"
    },
    "Transform": {
     "position": [
@@ -69,7 +69,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "ArkaPlanUzak"
+      "name": "Arka Plan (Uzak)"
      },
      "Transform": {
       "position": [
@@ -120,7 +120,7 @@
     },
     {
      "Tag": {
-      "name": "ArkaPlanYakin"
+      "name": "Arka Plan (Yakın)"
      },
      "Transform": {
       "position": [
@@ -9421,7 +9421,7 @@
     },
     {
      "Tag": {
-      "name": "Sus"
+      "name": "Süs"
      },
      "Transform": {
       "position": [
@@ -18671,7 +18671,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Toz1"
+      "name": "Toz 1"
      },
      "Transform": {
       "position": [
@@ -18741,7 +18741,7 @@
     },
     {
      "Tag": {
-      "name": "Toz2"
+      "name": "Toz 2"
      },
      "Transform": {
       "position": [
@@ -18811,7 +18811,7 @@
     },
     {
      "Tag": {
-      "name": "Toz3"
+      "name": "Toz 3"
      },
      "Transform": {
       "position": [
@@ -18881,7 +18881,7 @@
     },
     {
      "Tag": {
-      "name": "Toz4"
+      "name": "Toz 4"
      },
      "Transform": {
       "position": [
@@ -18951,7 +18951,7 @@
     },
     {
      "Tag": {
-      "name": "KristalIsik1"
+      "name": "Kristal Işık 1"
      },
      "Transform": {
       "position": [
@@ -18987,7 +18987,7 @@
     },
     {
      "Tag": {
-      "name": "KristalIsik2"
+      "name": "Kristal Işık 2"
      },
      "Transform": {
       "position": [
@@ -19023,7 +19023,7 @@
     },
     {
      "Tag": {
-      "name": "KristalIsik3"
+      "name": "Kristal Işık 3"
      },
      "Transform": {
       "position": [
@@ -19061,7 +19061,7 @@
   },
   {
    "Tag": {
-    "name": "Mesaleler"
+    "name": "Meşaleler"
    },
    "Transform": {
     "position": [
@@ -19083,7 +19083,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Mesale1"
+      "name": "Meşale 1"
      },
      "Prefab": {
       "source": "prefabs/torch.prefab.json"
@@ -19108,7 +19108,7 @@
     },
     {
      "Tag": {
-      "name": "Mesale2"
+      "name": "Meşale 2"
      },
      "Prefab": {
       "source": "prefabs/torch.prefab.json"
@@ -19133,7 +19133,7 @@
     },
     {
      "Tag": {
-      "name": "Mesale3"
+      "name": "Meşale 3"
      },
      "Prefab": {
       "source": "prefabs/torch.prefab.json"
@@ -19160,7 +19160,7 @@
   },
   {
    "Tag": {
-    "name": "Kivilcimlar"
+    "name": "Kıvılcımlar"
    },
    "Transform": {
     "position": [
@@ -19182,7 +19182,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Kor1"
+      "name": "Kor 1"
      },
      "Prefab": {
       "source": "prefabs/ember.prefab.json"
@@ -19207,7 +19207,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim1"
+      "name": "Kıvılcım 1"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19232,7 +19232,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim2"
+      "name": "Kıvılcım 2"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19257,7 +19257,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim3"
+      "name": "Kıvılcım 3"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19282,7 +19282,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim4"
+      "name": "Kıvılcım 4"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19307,7 +19307,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim5"
+      "name": "Kıvılcım 5"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19332,7 +19332,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim6"
+      "name": "Kıvılcım 6"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19357,7 +19357,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim7"
+      "name": "Kıvılcım 7"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19382,7 +19382,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim8"
+      "name": "Kıvılcım 8"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19407,7 +19407,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim9"
+      "name": "Kıvılcım 9"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19432,7 +19432,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim10"
+      "name": "Kıvılcım 10"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19457,7 +19457,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim11"
+      "name": "Kıvılcım 11"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19482,7 +19482,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim12"
+      "name": "Kıvılcım 12"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19507,7 +19507,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim13"
+      "name": "Kıvılcım 13"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19532,7 +19532,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim14"
+      "name": "Kıvılcım 14"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19557,7 +19557,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim15"
+      "name": "Kıvılcım 15"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19582,7 +19582,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim16"
+      "name": "Kıvılcım 16"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19607,7 +19607,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim17"
+      "name": "Kıvılcım 17"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19632,7 +19632,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim18"
+      "name": "Kıvılcım 18"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19657,7 +19657,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim19"
+      "name": "Kıvılcım 19"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19682,7 +19682,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim20"
+      "name": "Kıvılcım 20"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19707,7 +19707,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim21"
+      "name": "Kıvılcım 21"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19732,7 +19732,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim22"
+      "name": "Kıvılcım 22"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19757,7 +19757,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim23"
+      "name": "Kıvılcım 23"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19782,7 +19782,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim24"
+      "name": "Kıvılcım 24"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19807,7 +19807,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim25"
+      "name": "Kıvılcım 25"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19832,7 +19832,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim26"
+      "name": "Kıvılcım 26"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19857,7 +19857,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim27"
+      "name": "Kıvılcım 27"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19882,7 +19882,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim28"
+      "name": "Kıvılcım 28"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19907,7 +19907,7 @@
     },
     {
      "Tag": {
-      "name": "Kivilcim29"
+      "name": "Kıvılcım 29"
      },
      "Prefab": {
       "source": "prefabs/spark.prefab.json"
@@ -19934,7 +19934,7 @@
   },
   {
    "Tag": {
-    "name": "Dusmanlar"
+    "name": "Düşmanlar"
    },
    "Transform": {
     "position": [
@@ -19956,7 +19956,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Golge1"
+      "name": "Gölge 1"
      },
      "Prefab": {
       "source": "prefabs/shade.prefab.json"
@@ -19981,7 +19981,7 @@
     },
     {
      "Tag": {
-      "name": "Golge2"
+      "name": "Gölge 2"
      },
      "Prefab": {
       "source": "prefabs/shade.prefab.json"
@@ -20006,7 +20006,7 @@
     },
     {
      "Tag": {
-      "name": "Bocek1"
+      "name": "Böcek 1"
      },
      "Prefab": {
       "source": "prefabs/beetle.prefab.json"
@@ -20031,7 +20031,7 @@
     },
     {
      "Tag": {
-      "name": "Golge3"
+      "name": "Gölge 3"
      },
      "Prefab": {
       "source": "prefabs/shade.prefab.json"
@@ -20080,7 +20080,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Lav1"
+      "name": "Lav 1"
      },
      "Transform": {
       "position": [
@@ -20138,7 +20138,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "Isik1"
+        "name": "Işık 1"
        },
        "Transform": {
         "position": [
@@ -20174,7 +20174,7 @@
       },
       {
        "Tag": {
-        "name": "Isik2"
+        "name": "Işık 2"
        },
        "Transform": {
         "position": [
@@ -20282,7 +20282,7 @@
     },
     {
      "Tag": {
-      "name": "Lav2"
+      "name": "Lav 2"
      },
      "Transform": {
       "position": [
@@ -20340,7 +20340,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "Isik1"
+        "name": "Işık 1"
        },
        "Transform": {
         "position": [
@@ -20376,7 +20376,7 @@
       },
       {
        "Tag": {
-        "name": "Isik2"
+        "name": "Işık 2"
        },
        "Transform": {
         "position": [
@@ -20412,7 +20412,7 @@
       },
       {
        "Tag": {
-        "name": "Isik3"
+        "name": "Işık 3"
        },
        "Transform": {
         "position": [
@@ -20448,7 +20448,7 @@
       },
       {
        "Tag": {
-        "name": "Isik4"
+        "name": "Işık 4"
        },
        "Transform": {
         "position": [
@@ -20484,7 +20484,7 @@
       },
       {
        "Tag": {
-        "name": "Isik5"
+        "name": "Işık 5"
        },
        "Transform": {
         "position": [
@@ -20520,7 +20520,7 @@
       },
       {
        "Tag": {
-        "name": "Isik6"
+        "name": "Işık 6"
        },
        "Transform": {
         "position": [
@@ -20556,7 +20556,7 @@
       },
       {
        "Tag": {
-        "name": "Isik7"
+        "name": "Işık 7"
        },
        "Transform": {
         "position": [
@@ -20592,7 +20592,7 @@
       },
       {
        "Tag": {
-        "name": "Isik8"
+        "name": "Işık 8"
        },
        "Transform": {
         "position": [
@@ -20700,7 +20700,7 @@
     },
     {
      "Tag": {
-      "name": "YukselenLav"
+      "name": "Yükselen Lav"
      },
      "Transform": {
       "position": [
@@ -20754,7 +20754,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "Isik1"
+        "name": "Işık 1"
        },
        "Transform": {
         "position": [
@@ -20790,7 +20790,7 @@
       },
       {
        "Tag": {
-        "name": "Isik2"
+        "name": "Işık 2"
        },
        "Transform": {
         "position": [
@@ -20826,7 +20826,7 @@
       },
       {
        "Tag": {
-        "name": "Isik3"
+        "name": "Işık 3"
        },
        "Transform": {
         "position": [
@@ -20862,7 +20862,7 @@
       },
       {
        "Tag": {
-        "name": "Isik4"
+        "name": "Işık 4"
        },
        "Transform": {
         "position": [
@@ -20898,7 +20898,7 @@
       },
       {
        "Tag": {
-        "name": "Isik5"
+        "name": "Işık 5"
        },
        "Transform": {
         "position": [
@@ -20934,7 +20934,7 @@
       },
       {
        "Tag": {
-        "name": "Isik6"
+        "name": "Işık 6"
        },
        "Transform": {
         "position": [
@@ -21148,7 +21148,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Yay1"
+      "name": "Yay 1"
      },
      "Prefab": {
       "source": "prefabs/spring.prefab.json"
@@ -21173,7 +21173,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform1"
+      "name": "Düşen Platform 1"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21198,7 +21198,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform2"
+      "name": "Düşen Platform 2"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21223,7 +21223,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform3"
+      "name": "Düşen Platform 3"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21248,7 +21248,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform4"
+      "name": "Düşen Platform 4"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21273,7 +21273,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform5"
+      "name": "Düşen Platform 5"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21298,7 +21298,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform6"
+      "name": "Düşen Platform 6"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21323,7 +21323,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform7"
+      "name": "Düşen Platform 7"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21348,7 +21348,7 @@
     },
     {
      "Tag": {
-      "name": "Yay2"
+      "name": "Yay 2"
      },
      "Prefab": {
       "source": "prefabs/spring.prefab.json"
@@ -21373,7 +21373,7 @@
     },
     {
      "Tag": {
-      "name": "Yay3"
+      "name": "Yay 3"
      },
      "Prefab": {
       "source": "prefabs/spring.prefab.json"
@@ -21398,7 +21398,7 @@
     },
     {
      "Tag": {
-      "name": "Yay4"
+      "name": "Yay 4"
      },
      "Prefab": {
       "source": "prefabs/spring.prefab.json"
@@ -21423,7 +21423,7 @@
     },
     {
      "Tag": {
-      "name": "Raf1"
+      "name": "Raf 1"
      },
      "Transform": {
       "position": [
@@ -21491,7 +21491,7 @@
     },
     {
      "Tag": {
-      "name": "Raf2"
+      "name": "Raf 2"
      },
      "Transform": {
       "position": [
@@ -21559,7 +21559,7 @@
     },
     {
      "Tag": {
-      "name": "Yay5"
+      "name": "Yay 5"
      },
      "Prefab": {
       "source": "prefabs/spring.prefab.json"
@@ -21584,7 +21584,7 @@
     },
     {
      "Tag": {
-      "name": "Raf3"
+      "name": "Raf 3"
      },
      "Transform": {
       "position": [
@@ -21652,7 +21652,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform8"
+      "name": "Düşen Platform 8"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21677,7 +21677,7 @@
     },
     {
      "Tag": {
-      "name": "DusenPlatform9"
+      "name": "Düşen Platform 9"
      },
      "Prefab": {
       "source": "prefabs/falling.prefab.json"
@@ -21704,7 +21704,7 @@
   },
   {
    "Tag": {
-    "name": "Ipuclari"
+    "name": "İpuçları"
    },
    "Transform": {
     "position": [
@@ -21726,7 +21726,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "Ipucu1"
+      "name": "İpucu 1"
      },
      "Transform": {
       "position": [
@@ -21774,7 +21774,7 @@
     },
     {
      "Tag": {
-      "name": "Ipucu2"
+      "name": "İpucu 2"
      },
      "Transform": {
       "position": [
@@ -21822,7 +21822,7 @@
     },
     {
      "Tag": {
-      "name": "Tetik1"
+      "name": "Tetik 1"
      },
      "Transform": {
       "position": [
@@ -21857,7 +21857,7 @@
   },
   {
    "Tag": {
-    "name": "Player"
+    "name": "Oyuncu"
    },
    "Prefab": {
     "source": "prefabs/player.prefab.json"
@@ -21882,7 +21882,7 @@
   },
   {
    "Tag": {
-    "name": "IsikTasi"
+    "name": "Işık Taşı"
    },
    "Transform": {
     "position": [
@@ -21914,7 +21914,7 @@
       "loop": "none",
       "tracks": [
        {
-        "target": "KristalIsik",
+        "target": "Kristal Işık",
         "property": "sprite.color",
         "keys": [
          {
@@ -21939,7 +21939,7 @@
         ]
        },
        {
-        "target": "Isik",
+        "target": "Işık",
         "property": "light.energy",
         "keys": [
          {
@@ -21984,7 +21984,7 @@
         ]
        },
        {
-        "target": "Isik",
+        "target": "Işık",
         "property": "light.radius",
         "keys": [
          {
@@ -22136,7 +22136,7 @@
     },
     {
      "Tag": {
-      "name": "KristalIsik"
+      "name": "Kristal Işık"
      },
      "Transform": {
       "position": [
@@ -22174,7 +22174,7 @@
     },
     {
      "Tag": {
-      "name": "Isik"
+      "name": "Işık"
      },
      "Transform": {
       "position": [
@@ -22387,7 +22387,7 @@
   },
   {
    "Tag": {
-    "name": "HUD"
+    "name": "Gösterge"
    },
    "Transform": {
     "position": [
@@ -22428,7 +22428,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "AlevKutu"
+      "name": "Alev Kutusu"
      },
      "Transform": {
       "position": [
@@ -22481,7 +22481,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "Alev1"
+        "name": "Alev 1"
        },
        "Transform": {
         "position": [
@@ -22536,7 +22536,7 @@
        "Children": [
         {
          "Tag": {
-          "name": "Alev1Dolu"
+          "name": "Alev 1 Dolu"
          },
          "Transform": {
           "position": [
@@ -22589,7 +22589,7 @@
       },
       {
        "Tag": {
-        "name": "Alev2"
+        "name": "Alev 2"
        },
        "Transform": {
         "position": [
@@ -22644,7 +22644,7 @@
        "Children": [
         {
          "Tag": {
-          "name": "Alev2Dolu"
+          "name": "Alev 2 Dolu"
          },
          "Transform": {
           "position": [
@@ -22697,7 +22697,7 @@
       },
       {
        "Tag": {
-        "name": "Alev3"
+        "name": "Alev 3"
        },
        "Transform": {
         "position": [
@@ -22752,7 +22752,7 @@
        "Children": [
         {
          "Tag": {
-          "name": "Alev3Dolu"
+          "name": "Alev 3 Dolu"
          },
          "Transform": {
           "position": [
@@ -22807,7 +22807,7 @@
     },
     {
      "Tag": {
-      "name": "KivilcimKutu"
+      "name": "Kıvılcım Kutusu"
      },
      "Transform": {
       "position": [
@@ -22860,7 +22860,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "KivilcimSimge"
+        "name": "Kıvılcım Simgesi"
        },
        "Transform": {
         "position": [
@@ -22915,7 +22915,7 @@
       },
       {
        "Tag": {
-        "name": "KivilcimSayi"
+        "name": "Kıvılcım Sayısı"
        },
        "Transform": {
         "position": [
@@ -22976,7 +22976,7 @@
     },
     {
      "Tag": {
-      "name": "BolumAdi"
+      "name": "Bölüm Adı"
      },
      "Transform": {
       "position": [
@@ -23031,7 +23031,7 @@
     },
     {
      "Tag": {
-      "name": "BolumAlt"
+      "name": "Bölüm Alt Yazısı"
      },
      "Transform": {
       "position": [
@@ -23202,7 +23202,7 @@
   },
   {
    "Tag": {
-    "name": "SonucPanel"
+    "name": "Sonuç Paneli"
    },
    "Transform": {
     "position": [
@@ -23261,7 +23261,7 @@
    "Children": [
     {
      "Tag": {
-      "name": "SonucKutu"
+      "name": "Sonuç Kutusu"
      },
      "Transform": {
       "position": [
@@ -23313,7 +23313,7 @@
      "Children": [
       {
        "Tag": {
-        "name": "SonucBaslik"
+        "name": "Sonuç Başlığı"
        },
        "Transform": {
         "position": [
@@ -23371,7 +23371,7 @@
       },
       {
        "Tag": {
-        "name": "SonucSure"
+        "name": "Sonuç Süresi"
        },
        "Transform": {
         "position": [
@@ -23429,7 +23429,7 @@
       },
       {
        "Tag": {
-        "name": "SonucKivilcim"
+        "name": "Sonuç Kıvılcımı"
        },
        "Transform": {
         "position": [
@@ -23487,7 +23487,7 @@
       },
       {
        "Tag": {
-        "name": "SonucOlum"
+        "name": "Sonuç Ölümü"
        },
        "Transform": {
         "position": [
@@ -23545,7 +23545,7 @@
       },
       {
        "Tag": {
-        "name": "SonucDevam"
+        "name": "Devam Düğmesi"
        },
        "Transform": {
         "position": [

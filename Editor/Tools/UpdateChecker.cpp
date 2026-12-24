@@ -4,15 +4,15 @@
 #include "Scene/ProjectSettings.h"
 #include "nlohmann/json.hpp"
 
-#ifndef MYENGINE_UPDATE_URL
-  #define MYENGINE_UPDATE_URL ""
+#ifndef CROWENGINE_UPDATE_URL
+  #define CROWENGINE_UPDATE_URL ""
 #endif
 
 UpdateChecker::~UpdateChecker() {
     if (m_thread.joinable()) m_thread.join();
 }
 
-const char* UpdateChecker::url() { return MYENGINE_UPDATE_URL; }
+const char* UpdateChecker::url() { return CROWENGINE_UPDATE_URL; }
 
 void UpdateChecker::setKnown(const std::string& version, const std::string& page) {
     if (version.empty() ||
@@ -56,7 +56,7 @@ void UpdateChecker::start() {
         std::string out;
         const int code = Process::capture({ curl, "-fsSL", "--max-time", "8",
                                             "-H", "Accept: application/vnd.github+json",
-                                            "-H", "User-Agent: MyEngine2D", url() }, out);
+                                            "-H", "User-Agent: CrowEngine", url() }, out);
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             m_response = std::move(out);
@@ -83,6 +83,6 @@ void UpdateChecker::poll() {
         m_latest = latest;
         m_page = page;
         m_notes = notes;
-        LOG_INFO("Yeni MyEngine sürümü var: " << latest << " — " << page);
+        LOG_INFO("Yeni CrowEngine sürümü var: " << latest << " — " << page);
     }
 }

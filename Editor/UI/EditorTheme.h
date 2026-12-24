@@ -1,39 +1,107 @@
 #pragma once
 #include <imgui.h>
+#include "Editor/UI/EditorLang.h"
+#include <cstring>
 
 // ══════════════════════════════════════════════════════════════════════════════
-//  EditorTheme — Canlı, birbirinden ayırt edilebilen temalar
+//  EditorTheme — CrowEngine arayüz dili
 //
-//  Her tema KENDİ renk ailesindedir: yalnız vurgu rengi değil, zemin tonları da
-//  temanın rengine çalar (Okyanus mavi-yeşil, Orman yeşil, Gün Batımı sıcak...).
-//  Böylece temalar tek bakışta birbirinden ayrılır.
+//  Editörün kimliği CrowEngine'in karga işaretidir: mürekkep yüzeyler, kemik
+//  rengi ışık (işaretin karosundaki #ece8de), bakır pası ikinci renk. Renkler
+//  doğal pigmentlerden seçilir (doygun "ekran" renkleri yok); yüzeyler düzdür:
+//  degrade, parıltı ve gölge kullanılmaz.
+//
+//  Şekil dili:
+//    • Köşeler hafif kırık (kRadius = 3 px); hap ya da tam yuvarlak düğme yok.
+//    • Paneller kartlar gibi yüzmez; ince bir derzle yan yana durur.
+//    • Etkin olan her şey aynı işaretle gösterilir: 2 px'lik kemik "huzme"
+//      (seçili sekmenin altı, seçili satırın solu, seçili aracın kenarı).
+//    • Bölümler kutuyla değil, büyük harfli aralıklı başlık ve ince çizgiyle
+//      ayrılır (harita lejantı gibi).
 //
 //  Katmanlar (koyudan açığa):
-//    canvas — uygulamanın zemini: menü, durum ve etkinlik çubukları, paneller
-//             arasındaki boşluklar
-//    bg0    — panel gövdesi ("kart")
-//    bg1    — kabartılmış yüzey: giriş alanları, başlıklar, seçili sekme
+//    canvas — uygulamanın zemini: menü, durum çubuğu, paneller arası derz
+//    bg0    — panel gövdesi
+//    bg1    — kabarık yüzey: düğmeler, başlıklar
 //    bg2    — üzerine gelinen yüzey
 //    bg3    — basılı / aktif yüzey
-//  accent  — temanın imza rengi (seçim, aktif araç, odak)
-//  accent2 — ikinci canlı renk (Oynat, uyarı rozetleri, grafikler)
+//  accent  — temanın ışığı (seçim, etkin araç, odak): koyu temalarda kemik,
+//            açık temada mürekkep
+//  accent2 — ikinci renk (Oynat dışı canlı durumlar, grafikler)
+//  scene   — sahne görünümünün düz zemini
+//
+//  Temalar tek bir ailedir, işaretin iki renginden türer:
+//    Kemik   — mürekkep zemin, kemik ışık (varsayılan)
+//    Kül     — aynı ışık, bir kat açık kül zemin: uzun oturumlarda daha yumuşak
+//    Fildişi — işaretin karosu gibi: kemik zemin, mürekkep ışık (açık tema)
+//    Özel    — kullanıcının renkleri (bir hazır temadan başlar)
 // ══════════════════════════════════════════════════════════════════════════════
 namespace EditorTheme {
 
-// Sıra kayıtlı tercihlerle uyum için korunur (indeks dosyaya yazılır).
-enum class Id { Grafit, Midnight, Ocean, Forest, Plum, Light, Sunset, Custom, COUNT };
+// Şekil ölçüleri: elle çizilen bileşenler de bunları kullanır.
+inline constexpr float kRadius   = 3.f;   // düğme, alan, çip, satır
+inline constexpr float kRadiusLg = 4.f;   // açılır pencere, önizleme kartı
+inline constexpr float kBeam     = 2.f;   // etkinlik işareti (huzme) kalınlığı
+
+// Tercih dosyasına temanın ANAHTARI yazılır (key()); sıra serbestçe
+// değişebilir. Galeri bu sırayı izler.
+enum class Id { Kemik, Kul, Fildisi, Custom, COUNT };
+
+inline constexpr Id kDefault = Id::Kemik;
+
+inline const Id* galleryOrder(int& count) {
+    static constexpr Id order[] = { Id::Kemik, Id::Kul, Id::Fildisi, Id::Custom };
+    static_assert(sizeof(order) / sizeof(order[0]) == static_cast<std::size_t>(Id::COUNT));
+    count = static_cast<int>(sizeof(order) / sizeof(order[0]));
+    return order;
+}
 
 inline const char* name(Id t) {
     switch (t) {
-        case Id::Grafit:   return "Grafit";
-        case Id::Midnight: return "Gece Yarısı";
-        case Id::Ocean:    return "Okyanus";
-        case Id::Forest:   return "Orman";
-        case Id::Plum:     return "Neon";
-        case Id::Light:    return "Aydınlık";
-        case Id::Sunset:   return "Gün Batımı";
-        case Id::Custom:   return "Özel";
-        default:           return "?";
+        case Id::Kemik:   return tr("Kemik");
+        case Id::Kul:     return tr("Kül");
+        case Id::Fildisi: return tr("Fildişi");
+        case Id::Custom:  return tr("Özel");
+        default:          return "?";
+    }
+}
+
+// Tercih dosyasındaki kalıcı ad (ASCII, değişmez).
+inline const char* key(Id t) {
+    switch (t) {
+        case Id::Kemik:   return "kemik";
+        case Id::Kul:     return "kul";
+        case Id::Fildisi: return "fildisi";
+        case Id::Custom:  return "custom";
+        default:          return "kemik";
+    }
+}
+
+// Anahtardan ya da görünen addan temayı bulur. 5.2 öncesi temaların adları
+// ailenin en yakın üyesine düşer: açıklar Fildişi'ne, koyular Kemik'e.
+inline Id fromKey(const char* k, Id fallback = kDefault) {
+    if (!k || !k[0]) return fallback;
+    for (int i = 0; i < static_cast<int>(Id::COUNT); ++i) {
+        const Id id = static_cast<Id>(i);
+        if (std::strcmp(k, key(id)) == 0 || std::strcmp(k, name(id)) == 0) return id;
+    }
+    static const char* const lightLegacy[] = { "gunduz", "light", "Gündüz", "Kireç" };
+    for (const char* l : lightLegacy) if (std::strcmp(k, l) == 0) return Id::Fildisi;
+    static const char* const darkLegacy[] = { "fener", "grafit", "midnight", "ocean", "forest",
+                                              "neon", "sunset", "Fener", "Grafit", "Çivit",
+                                              "Deniz Camı", "Yosun", "Mürdüm", "Kiremit" };
+    for (const char* d : darkLegacy) if (std::strcmp(k, d) == 0) return Id::Kemik;
+    return fallback;
+}
+
+// Eski tercih dosyalarında tema sıra numarasıyla yazılırdı:
+// 0 Grafit, 1 Çivit, 2 Deniz Camı, 3 Yosun, 4 Mürdüm, 5 Kireç, 6 Kiremit,
+// 7 Özel, 8 Fener, 9 Gündüz.
+inline Id fromLegacyIndex(int index) {
+    switch (index) {
+        case 5: case 9: return Id::Fildisi;
+        case 7:         return Id::Custom;
+        default:        return Id::Kemik;
     }
 }
 
@@ -46,86 +114,53 @@ struct Palette {
     ImVec4 bg0, bg1, bg2, bg3, border;
     // Türetilenler (palette() hesaplar; temalar elle vermez):
     ImVec4 well;   // metin/sayı alanlarının içe gömük zemini (panelden koyu)
-    ImVec4 edge;   // kontrollerin ve panellerin görünür kenarı
+    ImVec4 edge;   // kontrollerin görünür kenarı
     ImVec4 text, textDim;
     ImVec4 accent, accentHi, accentLo;
     ImVec4 accent2;
     bool   light = false;
-    float  gradTop[3];     // sahne görünümü degrade üst renk
-    float  gradBot[3];     // sahne görünümü degrade alt renk
+    float  scene[3];       // sahne görünümünün düz zemini
 };
 
 // Özel temanın elle seçilen renkleri (C2.10c; Tema Renkleri penceresi düzenler,
 // editör ayar klasöründeki custom_theme.json'da durur). Türetilen alanlar boş.
 inline Palette g_customBase{};
-inline bool    g_customBaseSet = false;   // false: özel tema henüz düzenlenmedi (Grafit'ten başlar)
+inline bool    g_customBaseSet = false;   // false: özel tema henüz düzenlenmedi (varsayılan temadan başlar)
 
-// Temanın elle verilen renkleri (türetme kurallarından önce).
+// Temanın elle verilen renkleri (türetme kurallarından önce). Her tema bir
+// pigment ailesidir: zemin tonları da o aileye çalar, doygunluk düşük tutulur.
 inline Palette basePalette(Id t) {
-    if (t == Id::Custom) return g_customBaseSet ? g_customBase : basePalette(Id::Grafit);
+    if (t == Id::Custom) return g_customBaseSet ? g_customBase : basePalette(kDefault);
     Palette p{};
-    auto grad = [&p](float r0, float g0, float b0, float r1, float g1, float b1) {
-        p.gradTop[0] = r0; p.gradTop[1] = g0; p.gradTop[2] = b0;
-        p.gradBot[0] = r1; p.gradBot[1] = g1; p.gradBot[2] = b1;
+    auto scene = [&p](int r, int g, int b) {
+        p.scene[0] = r / 255.f; p.scene[1] = g / 255.f; p.scene[2] = b / 255.f;
     };
     switch (t) {
-        case Id::Grafit:     // nötr grafit + turkuaz, sıcak sarı ikinci renk
-            p.canvas = rgba(14, 15, 18);
-            p.bg0 = rgba(24, 25, 30); p.bg1 = rgba(34, 36, 43); p.bg2 = rgba(44, 47, 56);
-            p.bg3 = rgba(56, 60, 71); p.border = rgba(40, 43, 51);
-            p.text = rgba(230, 233, 239); p.textDim = rgba(140, 147, 160);
-            p.accent = rgba(45, 212, 191); p.accentHi = rgba(110, 231, 214); p.accentLo = rgba(20, 150, 136);
-            p.accent2 = rgba(251, 191, 36);
-            grad(0.13f, 0.14f, 0.16f, 0.05f, 0.055f, 0.065f); break;
-        case Id::Midnight:   // derin lacivert + çivit, pembe ikinci renk
-            p.canvas = rgba(9, 11, 26);
-            p.bg0 = rgba(17, 21, 44); p.bg1 = rgba(27, 33, 66); p.bg2 = rgba(37, 45, 88);
-            p.bg3 = rgba(49, 59, 112); p.border = rgba(35, 42, 80);
-            p.text = rgba(229, 233, 255); p.textDim = rgba(140, 149, 200);
-            p.accent = rgba(129, 140, 248); p.accentHi = rgba(165, 180, 252); p.accentLo = rgba(99, 102, 241);
-            p.accent2 = rgba(244, 114, 182);
-            grad(0.12f, 0.14f, 0.30f, 0.04f, 0.05f, 0.12f); break;
-        case Id::Ocean:      // koyu deniz mavisi + camgöbeği, yeşil ikinci renk
-            p.canvas = rgba(4, 18, 26);
-            p.bg0 = rgba(8, 30, 42); p.bg1 = rgba(13, 45, 61); p.bg2 = rgba(18, 61, 80);
-            p.bg3 = rgba(25, 80, 103); p.border = rgba(17, 55, 72);
-            p.text = rgba(224, 246, 252); p.textDim = rgba(122, 170, 186);
-            p.accent = rgba(34, 211, 238); p.accentHi = rgba(103, 232, 249); p.accentLo = rgba(8, 145, 178);
-            p.accent2 = rgba(52, 211, 153);
-            grad(0.06f, 0.24f, 0.33f, 0.02f, 0.08f, 0.12f); break;
-        case Id::Forest:     // koyu çam yeşili + canlı yeşil, sarı ikinci renk
-            p.canvas = rgba(8, 18, 12);
-            p.bg0 = rgba(13, 29, 20); p.bg1 = rgba(20, 44, 30); p.bg2 = rgba(28, 60, 41);
-            p.bg3 = rgba(37, 78, 53); p.border = rgba(24, 52, 35);
-            p.text = rgba(226, 247, 233); p.textDim = rgba(128, 170, 142);
-            p.accent = rgba(74, 222, 128); p.accentHi = rgba(134, 239, 172); p.accentLo = rgba(22, 163, 74);
-            p.accent2 = rgba(250, 204, 21);
-            grad(0.08f, 0.22f, 0.13f, 0.03f, 0.08f, 0.05f); break;
-        case Id::Plum:       // mor-siyah + neon eflatun, camgöbeği ikinci renk
-            p.canvas = rgba(11, 7, 18);
-            p.bg0 = rgba(20, 13, 32); p.bg1 = rgba(32, 21, 51); p.bg2 = rgba(45, 30, 71);
-            p.bg3 = rgba(60, 40, 94); p.border = rgba(42, 28, 64);
-            p.text = rgba(247, 232, 255); p.textDim = rgba(170, 142, 196);
-            p.accent = rgba(232, 121, 249); p.accentHi = rgba(240, 171, 252); p.accentLo = rgba(192, 38, 211);
-            p.accent2 = rgba(34, 228, 255);
-            grad(0.20f, 0.10f, 0.30f, 0.07f, 0.04f, 0.12f); break;
-        case Id::Light:      // açık gri-beyaz + canlı mavi, pembe ikinci renk
+        case Id::Kemik:      // mürekkep zemin + kemik ışık (işaretin iki rengi), bakır pası
+            p.canvas = rgba(15, 15, 14);
+            p.bg0 = rgba(22, 22, 21); p.bg1 = rgba(30, 30, 28); p.bg2 = rgba(40, 39, 37);
+            p.bg3 = rgba(53, 52, 49); p.border = rgba(35, 35, 33);
+            p.text = rgba(214, 212, 205); p.textDim = rgba(134, 132, 126);
+            p.accent = rgba(236, 232, 222); p.accentHi = rgba(250, 248, 242); p.accentLo = rgba(196, 190, 176);
+            p.accent2 = rgba(112, 164, 146);
+            scene(19, 19, 18); break;
+        case Id::Kul:        // kül zemin + kemik ışık: Kemik'in bir kat açık, daha yumuşak eşi
+            p.canvas = rgba(31, 31, 30);
+            p.bg0 = rgba(40, 40, 38); p.bg1 = rgba(49, 49, 47); p.bg2 = rgba(60, 59, 57);
+            p.bg3 = rgba(74, 73, 70); p.border = rgba(54, 54, 51);
+            p.text = rgba(208, 206, 199); p.textDim = rgba(142, 140, 134);
+            p.accent = rgba(232, 228, 218); p.accentHi = rgba(248, 246, 240); p.accentLo = rgba(192, 186, 172);
+            p.accent2 = rgba(120, 170, 152);
+            scene(35, 35, 33); break;
+        case Id::Fildisi:    // kemik zemin + mürekkep ışık: işaretin karosu, koyu bakır pası
             p.light = true;
-            p.canvas = rgba(226, 230, 238);
-            p.bg0 = rgba(247, 248, 251); p.bg1 = rgba(255, 255, 255); p.bg2 = rgba(236, 239, 245);
-            p.bg3 = rgba(220, 226, 238); p.border = rgba(208, 214, 225);
-            p.text = rgba(28, 33, 45); p.textDim = rgba(104, 113, 132);
-            p.accent = rgba(59, 108, 255); p.accentHi = rgba(99, 140, 255); p.accentLo = rgba(37, 84, 220);
-            p.accent2 = rgba(219, 39, 119);
-            grad(0.86f, 0.89f, 0.95f, 0.72f, 0.78f, 0.88f); break;
-        case Id::Sunset:     // sıcak kahve-bordo + turuncu, altın ikinci renk
-            p.canvas = rgba(20, 11, 10);
-            p.bg0 = rgba(33, 19, 17); p.bg1 = rgba(50, 29, 25); p.bg2 = rgba(67, 39, 33);
-            p.bg3 = rgba(88, 50, 42); p.border = rgba(58, 34, 29);
-            p.text = rgba(255, 238, 230); p.textDim = rgba(196, 150, 136);
-            p.accent = rgba(255, 122, 69); p.accentHi = rgba(255, 160, 122); p.accentLo = rgba(234, 88, 12);
-            p.accent2 = rgba(255, 200, 87);
-            grad(0.30f, 0.15f, 0.12f, 0.10f, 0.05f, 0.05f); break;
+            p.canvas = rgba(220, 215, 203);
+            p.bg0 = rgba(236, 232, 222); p.bg1 = rgba(245, 242, 235); p.bg2 = rgba(226, 221, 210);
+            p.bg3 = rgba(212, 206, 193); p.border = rgba(206, 200, 187);
+            p.text = rgba(46, 45, 42); p.textDim = rgba(110, 107, 100);
+            p.accent = rgba(17, 17, 19); p.accentHi = rgba(62, 61, 58); p.accentLo = rgba(6, 6, 7);
+            p.accent2 = rgba(44, 110, 94);
+            scene(212, 207, 196); break;
         default: break;
     }
     return p;
@@ -140,7 +175,7 @@ inline Palette derive(Palette p) {
     auto blend = [](const ImVec4& a, const ImVec4& b, float t) {
         return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
     };
-    p.well = p.light ? rgba(255, 255, 255) : blend(p.canvas, p.bg0, 0.30f);
+    p.well = p.light ? blend(p.bg1, rgba(255, 255, 255), 0.45f) : blend(p.canvas, p.bg0, 0.30f);
     p.edge = blend(p.bg0, p.text, p.light ? 0.24f : 0.17f);
     p.textDim = blend(p.textDim, p.text, 0.14f);
     if (!p.light) {   // kabarık yüzeyler panelden bir kat daha ayrışsın
@@ -152,8 +187,8 @@ inline Palette derive(Palette p) {
 
 inline Palette palette(Id t) { return derive(basePalette(t)); }
 
-inline Id      g_currentId = Id::Grafit;
-inline Palette g_current   = palette(Id::Grafit);
+inline Id      g_currentId = kDefault;
+inline Palette g_current   = palette(kDefault);
 inline const Palette& pal()     { return g_current; }
 inline Id             current() { return g_currentId; }
 // ImGui'nin genel saydamlığı (BeginDisabled içinde DisabledAlpha) uygulanır:
@@ -186,8 +221,8 @@ inline void Apply(Id t) {
     // Listeler ve pencereler: koyu temalarda kart rengi (alanlar bg1 ile
     // üstünde seçilir), açık temada beyaz.
     // Açılır pencereler panelin bir kat üstündedir (kabarık zemin + kenar).
-    c[ImGuiCol_PopupBg]      = p.light ? rgba(255, 255, 255) : mix(p.bg0, p.bg1, 0.55f);
-    c[ImGuiCol_Border]       = p.edge;
+    c[ImGuiCol_PopupBg]      = p.light ? p.bg1 : mix(p.bg0, p.bg1, 0.6f);
+    c[ImGuiCol_Border]       = p.light ? p.border : mix(p.border, p.edge, 0.5f);
     c[ImGuiCol_BorderShadow] = ImVec4(0, 0, 0, 0);
 
     // Metin ve sayı alanları İÇE GÖMÜK: panelden koyu zemin + görünür kenar
@@ -209,6 +244,13 @@ inline void Apply(Id t) {
     c[ImGuiCol_ScrollbarGrabActive]  = p.accent;
 
     c[ImGuiCol_CheckMark]        = p.accent;
+    c[ImGuiCol_CheckboxSelectedBg] = p.light ? p.bg1 : p.bg2;   // işaretli kutu: kabarık, vurgu renginde tik
+    // ImGui 1.92'nin yeni renk anahtarları: atanmazsa varsayılan mavi kalır.
+    c[ImGuiCol_InputTextCursor]  = p.text;
+    c[ImGuiCol_TreeLines]        = p.border;
+    c[ImGuiCol_TextLink]         = p.light ? p.accentLo : p.accent;
+    c[ImGuiCol_DragDropTargetBg] = alpha(p.accent, 0.10f);
+    c[ImGuiCol_UnsavedMarker]    = p.accent2;
     c[ImGuiCol_SliderGrab]       = p.accent;
     c[ImGuiCol_SliderGrabActive] = p.accentHi;
 
@@ -220,11 +262,12 @@ inline void Apply(Id t) {
     c[ImGuiCol_ButtonActive]  = mix(p.bg1, p.well, 0.6f);
 
     // Seçim: temanın vurgusu, metni okunur bırakacak yumuşaklıkta.
-    c[ImGuiCol_Header]        = alpha(p.accent, p.light ? 0.18f : 0.24f);
-    c[ImGuiCol_HeaderHovered] = alpha(p.accent, p.light ? 0.12f : 0.16f);
-    c[ImGuiCol_HeaderActive]  = alpha(p.accent, p.light ? 0.26f : 0.34f);
+    // Seçim: nötr bir yıkama; vurgu yalnız huzmede ve yazıda (yüzey boyanmaz).
+    c[ImGuiCol_Header]        = alpha(p.text, p.light ? 0.10f : 0.09f);
+    c[ImGuiCol_HeaderHovered] = alpha(p.text, p.light ? 0.06f : 0.05f);
+    c[ImGuiCol_HeaderActive]  = alpha(p.text, p.light ? 0.14f : 0.13f);
 
-    c[ImGuiCol_Separator]        = p.border;
+    c[ImGuiCol_Separator]        = p.light ? p.border : mix(p.border, p.edge, 0.35f);
     c[ImGuiCol_SeparatorHovered] = p.accent;
     c[ImGuiCol_SeparatorActive]  = p.accentHi;
     c[ImGuiCol_ResizeGrip]        = alpha(p.accent, 0.f);
@@ -259,37 +302,38 @@ inline void Apply(Id t) {
     c[ImGuiCol_TableRowBgAlt]     = alpha(p.bg1, 0.35f);
     c[ImGuiCol_TextSelectedBg] = alpha(p.accent, 0.35f);
     c[ImGuiCol_NavHighlight]   = p.accent;
-    c[ImGuiCol_ModalWindowDimBg] = p.light ? rgba(30, 36, 50, 90) : rgba(0, 0, 0, 150);
+    c[ImGuiCol_ModalWindowDimBg] = p.light ? rgba(17, 17, 19, 90) : rgba(0, 0, 0, 150);
 
     // ── Geometri ve boşluk ───────────────────────────────────────────────
-    //  Kart düzeni: paneller arasında zeminin göründüğü geniş ayraçlar,
-    //  kenarlıksız düz alanlar, yumuşak köşeler, nefes alan iç boşluklar.
+    //  Paneller yan yana, ince bir derzle ayrılır (kart gibi yüzmez); düz,
+    //  kenarlıksız yüzeyler, hafif kırık köşeler. Alanlar zeminden tonla
+    //  ayrılır (gömük), çizgiyle değil.
     s.WindowPadding     = ImVec2(12, 10);
-    s.FramePadding      = ImVec2(9, 6);
+    s.FramePadding      = ImVec2(8, 5);
     s.CellPadding       = ImVec2(8, 4);
-    s.ItemSpacing       = ImVec2(8, 7);
+    s.ItemSpacing       = ImVec2(8, 6);
     s.ItemInnerSpacing  = ImVec2(6, 5);
     s.TouchExtraPadding = ImVec2(0, 0);
-    s.IndentSpacing     = 18.f;
-    s.ScrollbarSize     = 9.f;
+    s.IndentSpacing     = 16.f;
+    s.ScrollbarSize     = 7.f;
     s.GrabMinSize       = 10.f;
 
-    s.WindowRounding    = 10.f;
-    s.ChildRounding     = 8.f;
-    s.FrameRounding     = 7.f;
-    s.PopupRounding     = 10.f;
-    s.ScrollbarRounding = 8.f;
-    s.GrabRounding      = 6.f;
-    s.TabRounding       = 7.f;
+    s.WindowRounding    = 0.f;
+    s.ChildRounding     = kRadius;
+    s.FrameRounding     = kRadius;
+    s.PopupRounding     = kRadiusLg;
+    s.ScrollbarRounding = kRadius;
+    s.GrabRounding      = 2.f;
+    s.TabRounding       = 0.f;
 
-    s.WindowBorderSize  = 1.f;   // paneller kenarlarıyla ayrılır
+    s.WindowBorderSize  = 0.f;   // paneller derzle ayrılır
     s.ChildBorderSize   = 0.f;
     s.PopupBorderSize   = 1.f;
-    s.FrameBorderSize   = 1.f;   // alanlar ve düğmeler birer kontrol olarak görünür
+    s.FrameBorderSize   = 0.f;   // alanlar tonla ayrılır
     s.TabBorderSize     = 0.f;
     s.TabBarBorderSize  = 0.f;
     s.SeparatorTextBorderSize = 1.f;
-    s.DockingSeparatorSize    = 6.f;   // kartlar arası boşluk
+    s.DockingSeparatorSize    = 2.f;   // paneller arası derz
 
     s.WindowTitleAlign    = ImVec2(0.f, 0.5f);
     s.ButtonTextAlign     = ImVec2(0.5f, 0.5f);
@@ -304,7 +348,7 @@ inline void Apply(Id t) {
     s.HoverDelayShort      = 0.15f;
     s.HoverDelayNormal     = 0.40f;
 #if IMGUI_VERSION_NUM >= 19100
-    s.TabBarOverlineSize = 2.f;
+    s.TabBarOverlineSize = kBeam;
     // Kapatma çarpısı aktif sekmede görünür, diğerlerinde yalnız fare
     // üzerindeyken. Ana paneller zaten kapatılamaz.
     s.TabCloseButtonMinWidthSelected   = -1.f;

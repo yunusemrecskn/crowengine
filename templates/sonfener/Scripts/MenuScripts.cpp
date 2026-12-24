@@ -24,11 +24,11 @@ struct MenuScript : Script {
         sf::applyAudio(world());
 
         const bool canContinue = hasSave() && !GameData::getString(sf::key::level).empty();
-        setDisabled(*this, "BtnDevam", !canContinue);
-        hideUI("AyarPanel");
-        focusUI(canContinue ? "BtnDevam" : "BtnYeni");
+        setDisabled(*this, "Devam Düğmesi", !canContinue);
+        hideUI("Ayar Paneli");
+        focusUI(canContinue ? "Devam Düğmesi" : "Yeni Oyun Düğmesi");
 
-        onClick("BtnYeni", [this] {
+        onClick("Yeni Oyun Düğmesi", [this] {
             accept();
             sf::resetLevelProgress("Level1.json");
             for (const char* k : { sf::key::runSparks, sf::key::runDeaths }) GameData::setInt(k, 0);
@@ -37,15 +37,15 @@ struct MenuScript : Script {
             saveGame();
             loadScene("Level1.json", 1.0f);
         });
-        onClick("BtnDevam", [this] {
+        onClick("Devam Düğmesi", [this] {
             accept();
             loadScene(GameData::getString(sf::key::level, "Level1.json"), 1.0f);
         });
-        onClick("BtnAyarlar", [this] { accept(); openSettings(); });
+        onClick("Ayarlar Düğmesi", [this] { accept(); openSettings(); });
         // Dışa aktarılan oyunda uygulamayı kapatır, editörde yalnız oynatmayı durdurur.
-        onClick("BtnCikis", [this] { quitGame(); });
-        onClick("BtnGeri", [this] { accept(); closeSettings(); });
-        onClick("BtnDil", [this] {
+        onClick("Çıkış Düğmesi", [this] { quitGame(); });
+        onClick("Geri Düğmesi", [this] { accept(); closeSettings(); });
+        onClick("Dil Düğmesi", [this] {
             accept();
             const std::string next = language() == "tr" ? "en" : "tr";
             setLanguage(next);
@@ -53,12 +53,12 @@ struct MenuScript : Script {
         });
         on<UIValueChanged>([this](const UIValueChanged& e) {
             const std::string n = nameOf(Entity{ e.control, &world() });
-            if (n == "SliderSes") Settings::setFloat(sf::key::master, e.value / 100.f);
-            if (n == "SliderMuzik") Settings::setFloat(sf::key::music, e.value / 100.f);
+            if (n == "Ses Kaydırıcısı") Settings::setFloat(sf::key::master, e.value / 100.f);
+            if (n == "Müzik Kaydırıcısı") Settings::setFloat(sf::key::music, e.value / 100.f);
             sf::applyAudio(world());
         });
         on<UIToggled>([this](const UIToggled& e) {
-            if (nameOf(Entity{ e.control, &world() }) == "CheckSarsinti") {
+            if (nameOf(Entity{ e.control, &world() }) == "Sarsıntı Kutusu") {
                 Settings::setBool(sf::key::shake, e.on);
                 if (e.on) shakeCamera(4.f, 0.25f);
             }
@@ -67,9 +67,9 @@ struct MenuScript : Script {
 
     void onUpdate(float dt) override {
         t += dt;
-        if (action("ui_cancel").pressed() && find("AyarPanel") && uiShown("AyarPanel")) closeSettings();
+        if (action("ui_cancel").pressed() && find("Ayar Paneli") && uiShown("Ayar Paneli")) closeSettings();
         // Başlık hafifçe nefes alır (dünya yazısı: parlama efekti onu da parlatır).
-        if (Entity title = find("Baslik"))
+        if (Entity title = find("Başlık"))
             if (auto* txt = reg().try_get<TextComponent>(title.getHandle())) {
                 const float k = 1.f + 0.12f * std::sin(t * 1.4f);
                 txt->color = { 1.35f * k, 0.9f * k, 0.42f * k, 1.f };
@@ -77,17 +77,17 @@ struct MenuScript : Script {
     }
 
     void openSettings() {
-        hideUI("MenuPanel");
-        showUI("AyarPanel");
-        setUIValue("SliderSes", sf::masterVolume() * 100.f);
-        setUIValue("SliderMuzik", sf::musicVolume() * 100.f);
-        setUIValue("CheckSarsinti", sf::shakeEnabled() ? 1.f : 0.f);
-        focusUI("SliderSes");
+        hideUI("Menü Paneli");
+        showUI("Ayar Paneli");
+        setUIValue("Ses Kaydırıcısı", sf::masterVolume() * 100.f);
+        setUIValue("Müzik Kaydırıcısı", sf::musicVolume() * 100.f);
+        setUIValue("Sarsıntı Kutusu", sf::shakeEnabled() ? 1.f : 0.f);
+        focusUI("Ses Kaydırıcısı");
     }
     void closeSettings() {   // ayarlar kendiliğinden kalıcı (Settings): kayıt gerekmez
-        hideUI("AyarPanel");
-        showUI("MenuPanel");
-        focusUI("BtnAyarlar");
+        hideUI("Ayar Paneli");
+        showUI("Menü Paneli");
+        focusUI("Ayarlar Düğmesi");
     }
     bool uiShown(const std::string& n) {
         const Entity e = find(n);
@@ -96,18 +96,18 @@ struct MenuScript : Script {
     }
     void accept() { playSound("sfx/ui_accept.wav", 0.6f); }
 };
-MYENGINE_REGISTER_SCRIPT(MenuScript, "Menu");
+CROWENGINE_REGISTER_SCRIPT(MenuScript, "Menu");
 
 struct PauseScript : Script {
     void onCreate() override {
         AudioEngine::setMusicVolume(world().settings().musicVolume * sf::musicVolume() * 0.4f);
-        focusUI("BtnDevam");
-        onClick("BtnDevam", [this] { resume(); });
-        onClick("BtnBastan", [this] {
+        focusUI("Devam Düğmesi");
+        onClick("Devam Düğmesi", [this] { resume(); });
+        onClick("Baştan Başla Düğmesi", [this] {
             playSound("sfx/ui_accept.wav", 0.6f);
             loadScene(GameData::getString(sf::key::level, "Level1.json"), 0.5f);
         });
-        onClick("BtnMenu", [this] {
+        onClick("Menü Düğmesi", [this] {
             playSound("sfx/ui_accept.wav", 0.6f);
             saveGame();
             loadScene("Menu.json", 0.6f);
@@ -122,28 +122,28 @@ struct PauseScript : Script {
         popScene();
     }
 };
-MYENGINE_REGISTER_SCRIPT(PauseScript, "Pause");
+CROWENGINE_REGISTER_SCRIPT(PauseScript, "Pause");
 
 struct EndingScript : Script {
     float t = 0.f;
     void onCreate() override {
         sf::applyAudio(world());
         const float time = GameData::getFloat(sf::key::runTime);
-        setUIText("SonSure", tr("SONUC_SURE", { sf::formatTime(time) }));
-        setUIText("SonKivilcim", tr("SONUC_KIVILCIM", { std::to_string(GameData::getInt(sf::key::runSparks)),
+        setUIText("Son Süresi", tr("SONUC_SURE", { sf::formatTime(time) }));
+        setUIText("Son Kıvılcımı", tr("SONUC_KIVILCIM", { std::to_string(GameData::getInt(sf::key::runSparks)),
                                                         std::to_string(GameData::getInt("sf.run.sparkTotal")) }));
-        setUIText("SonOlum", tr("SONUC_OLUM", { std::to_string(GameData::getInt(sf::key::runDeaths)) }));
+        setUIText("Son Ölümü", tr("SONUC_OLUM", { std::to_string(GameData::getInt(sf::key::runDeaths)) }));
         GameData::setString(sf::key::level, "");   // oyun bitti: "Devam et" kapanır
         saveGame();
-        hideUI("SonPanel");
-        onClick("BtnSonMenu", [this] {
+        hideUI("Son Paneli");
+        onClick("Menüye Dön Düğmesi", [this] {
             playSound("sfx/ui_accept.wav", 0.6f);
             loadScene("Menu.json", 1.0f);
         });
     }
     void onUpdate(float dt) override {
         t += dt;
-        if (t > 3.5f && t - dt <= 3.5f) { showUI("SonPanel"); focusUI("BtnSonMenu"); }
+        if (t > 3.5f && t - dt <= 3.5f) { showUI("Son Paneli"); focusUI("Menüye Dön Düğmesi"); }
     }
 };
-MYENGINE_REGISTER_SCRIPT(EndingScript, "Ending");
+CROWENGINE_REGISTER_SCRIPT(EndingScript, "Ending");

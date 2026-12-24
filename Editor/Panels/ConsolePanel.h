@@ -12,7 +12,11 @@
 //
 //  Log::setSink kancasıyla TÜM LOG_INFO/WARN/ERROR çağrılarını yakalar:
 //  texture yükleme, sahne kaydetme, fizik uyarıları... terminale bakmadan
-//  editörden takip edilir. Seviye filtreleri + metin arama + otomatik kaydırma.
+//  editörden takip edilir.
+//  Başlık: seviye sayaçları (tıkla: göster/gizle) · ara · ⋯ (temizle, ayarlar).
+//  Satırlar: uyarı/hata solda renkli şerit, art arda aynı satır tek satırda
+//  "×N" olur, yeni satır bir an parlar. Liste en alttaysa yeni satırları
+//  izler; yukarı kaydırılmışsa altta "yeni satır" hapı çıkar.
 // ══════════════════════════════════════════════════════════════════════════════
 class ConsolePanel {
 public:
@@ -33,7 +37,8 @@ private:
     struct Entry {
         Log::Level  lvl;
         std::string msg;
-        unsigned    timeMs;             // SDL_GetTicks anı
+        unsigned    timeMs;             // SDL_GetTicks anı (son tekrarın)
+        int         repeat = 1;         // art arda aynı satır kaç kez geldi
     };
 
     void add(Log::Level lvl, const std::string& msg);
@@ -47,6 +52,10 @@ private:
     int  m_counts[3] = { 0, 0, 0 };     // Info / Warn / Error
     bool m_show[3]   = { true, true, true };
     bool m_autoScroll = true;
+    bool m_collapse = true;             // art arda aynı satırları birleştir
+    bool m_atBottom = true;             // liste en altta mı (geçen kare)
+    bool m_jumpToBottom = false;
+    int  m_unseen = 0;                  // yukarıdayken gelen satırlar
     char m_filter[128] = "";
 
     static constexpr size_t MAX_ITEMS = 2000;

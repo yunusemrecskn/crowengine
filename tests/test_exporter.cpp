@@ -5,9 +5,12 @@
 #include "Assets/AssetManager.h"
 #include "Renderer/Renderer2D.h"
 #include "Core/VirtualFS.h"
+#include "Core/FileUtil.h"
 #include "stb/stb_image.h"
 #include "stb/stb_image_write.h"
 #include "Platform/Process.h"
+#include "Scene/ProjectSettings.h"
+#include "Renderer/ShaderCompiler.h"
 #include <iterator>
 #include <string>
 #include <vector>
@@ -17,9 +20,12 @@
 #include <fstream>
 #include <cstdio>
 #include <cstdlib>
+#include <cstdlib>
 #if defined(_WIN32)
 #include <windows.h>
 #pragma comment(lib, "version.lib")
+#else
+#include <unistd.h>
 #endif
 namespace fs = std::filesystem;
 
@@ -42,7 +48,7 @@ int main(){
     const auto stamp = std::chrono::high_resolution_clock::now()
                            .time_since_epoch().count();
     const fs::path sandbox = fs::temp_directory_path() /
-                             ("myengine_export_test_" + std::to_string(stamp));
+                             ("crowengine_export_test_" + std::to_string(stamp));
     const fs::path project = sandbox/"selected_project";
     const fs::path foreignCwd = sandbox/"unrelated_working_directory";
     const fs::path outsideScene = sandbox/"outside.json";
@@ -54,7 +60,7 @@ int main(){
     writeFile(project/"Muzik.mp3");
     writeFile(project/"build/should_not_ship.json");
     writeFile(project/"kod.cpp");
-    writeFile(project/".myengine/yedek/x.json", "{}");
+    writeFile(project/".crowengine/yedek/x.json", "{}");
     writeFile(foreignCwd/"Scenes/Main.json", "{\"wrong_project\":true}");
     writeFile(foreignCwd/"decoy.png");
     writeFile(outsideScene, "{\"outside\":true}");
@@ -77,7 +83,7 @@ int main(){
     CHECK(ok, "disari aktarma basarili");
     fs::path out=project/"export/Denemem";
     fs::path runtime = out/"Denemem";
-    fs::path pak = runtime;          // Windows/Linux: paket exe'nin sonunda
+    fs::path pak = runtime;          // Windows: paket exe'nin sonunda
 #if defined(_WIN32)
     runtime = out/"Denemem"/"Denemem.exe";
     pak = runtime;
@@ -102,10 +108,7 @@ int main(){
         CHECK(description == L"Deneme Oyunu" && version == L"2.1.0",
            "oyun exe'sinin surum bilgisi oyunun adi ve surumu");
     }
-#elif !defined(__APPLE__)
-    runtime = out/"Denemem"/"Denemem";
-    pak = runtime;
-#elif defined(__APPLE__)
+#else
     runtime += ".app";
     pak = runtime/"Contents/Resources/game.pak";
     CHECK(fs::exists(runtime/"Contents/MacOS/Denemem"), "calistirici uygulama adiyla");
@@ -122,6 +125,11 @@ int main(){
     }
     CHECK(!fs::exists(runtime/"Contents/Frameworks/GameScripts.dylib"),
        "script'i olmayan projede modul eklenmez");
+    {
+        // Motorun kendi imzalayıcısı: Apple'ın aracı da geçerli saymalı.
+        const std::string cmd = "/usr/bin/codesign --verify --deep --strict '" + runtime.string() + "'";
+        CHECK(std::system(cmd.c_str()) == 0, "codesign --verify --deep --strict (yerlesik imza)");
+    }
 #endif
     CHECK(fs::exists(runtime), "uygulama uretildi");
     if (runtime.extension() != ".app") {
@@ -137,7 +145,7 @@ int main(){
     CHECK(!VirtualFS::inPack("decoy.png"), "process CWD varlik kaynagi olarak kullanilmaz");
     CHECK(!VirtualFS::inPack("build/should_not_ship.json"), "build/ ATLANIR");
     CHECK(!VirtualFS::inPack("kod.cpp"), "kaynak kod ATLANIR");
-    CHECK(!VirtualFS::inPack(".myengine/yedek/x.json"), ".myengine ATLANIR");
+    CHECK(!VirtualFS::inPack(".crowengine/yedek/x.json"), ".crowengine ATLANIR");
     CHECK(!fs::exists(out/"export/Denemem"), "kendi ciktisina OZYINELEMEZ");
     CHECK(!fs::exists(foreignCwd/"export/Denemem"),
        "goreli hedef secili proje kokune gore cozulur");
@@ -155,8 +163,159 @@ int main(){
     CHECK(j["width"]==800 && j["height"]==600, "boot: cozunurluk");
     CHECK(j["fullscreen"]==true && !j.contains("skipMenu"), "boot: bayraklar (oyuna özgü alan yok)");
     VirtualFS::unmount();
-    // ikinci calistirma (uzerine yazma) sorunsuz mu
+
+    {
+        TestHarness::section("Yayın paketi, güven sınırı ve yeniden üretilebilirlik");
+        writeFile(project / "steam_appid.txt", "1234");
+        writeFile(project / "secrets.json", "{}");
+        writeFile(project / "template.json", "{}");
+        writeFile(project / "nested" / "bos.txt", "");
+        writeFile(project / "nested" / "metin.txt", "gizli olmayan varlik");
+        const auto cooked = sandbox / "Cooked";
+        const auto sealed = cooked / "game.pak";
+        std::string root, other;
+        writeFile(project / "Shaders" / "post.frag", "void main() {}");
+        if (!ShaderCompiler::available()) {
+            CHECK(!GameExporter::cook(o, cooked, root, err) && !err.empty(),
+                  "shader derleyicisi olmayan editör mühürlü paket üretmez");
+        } else {
+            CHECK(GameExporter::cook(o, cooked, root, err) && root.size() == 64, "paket ve kök özeti üretildi");
+            CHECK(!GameExporter::cook(o, cooked, other, err), "mevcut hedefe yazılmaz");
+            CHECK(GameExporter::cook(o, sandbox / "Repeated", other, err) && other == root, "iki derlemede tek özet");
+            CHECK(!VirtualFS::mount(sealed, err) && !VirtualFS::mountSealed(pak, root, err), "sürüm düşürme reddedildi");
+            CHECK(!VirtualFS::mountSealed(sealed, "", err) &&
+                  !VirtualFS::mountSealed(sealed, std::string(64, '0'), err), "boş veya yanlış güven kökü reddedildi");
+            CHECK(VirtualFS::mountSealed(sealed, root, err) && VirtualFS::sealed() && VirtualFS::verifyAll(err),
+                  "yayın paketi doğrulandı");
+            CHECK(!VirtualFS::exists("steam_appid.txt") && !VirtualFS::exists("secrets.json") &&
+                  !VirtualFS::exists("template.json") && !VirtualFS::exists("kod.cpp"), "geliştirme dosyaları atlandı");
+            CHECK(VirtualFS::readFile("Shaders/post.frag", text) && text == "void main() {}",
+                  "ham shader kaynağı diğer varlıklar gibi pakette kalır");
+            CHECK(VirtualFS::readFile("./Scenes\\Main.json", text) && text == "{\"scene\":true}" &&
+                  VirtualFS::readFile("nested/bos.txt", text) && text.empty(), "göreli isimler ve boş varlık");
+            CHECK(!VirtualFS::exists("decoy.png") && !VirtualFS::readFile("decoy.png", text) &&
+                  !VirtualFS::readFile(outsideScene.u8string(), text) && !VirtualFS::readFile("../outside.json", text),
+                  "çalışma dizinine, üst dizine veya mutlak yola düşülmez");
+            const auto names = VirtualFS::list("");
+            CHECK(names.size() == VirtualFS::entryCount() && std::find(names.begin(), names.end(), "decoy.png") == names.end(),
+                  "listeye disk içeriği karışmaz");
+            std::string bytes;
+            CHECK(FileUtil::readFile(sealed, bytes), "test paketi okundu");
+            const auto payload = bytes.find("gizli olmayan varlik");
+            if (payload != std::string::npos) {
+                bytes[payload] ^= 1;
+                CHECK(FileUtil::writeFileAtomically(sealed, bytes) && !VirtualFS::verifyAll(err) &&
+                      !VirtualFS::readFile("nested/metin.txt", text) && text.empty(),
+                      "bağlandıktan sonra değiştirilen içerik kullanılamaz");
+                bytes[payload] ^= 1;
+            } else CHECK(false, "test varlığı eksik");
+            VirtualFS::unmount();
+            CHECK(!VirtualFS::sealed() && VirtualFS::exists("decoy.png"), "geliştirme diski yeniden etkin");
+            if (bytes.size() > 20) {
+                bytes[bytes.size() - 17] ^= 1;
+                CHECK(FileUtil::writeFileAtomically(sealed, bytes) && !VirtualFS::mountSealed(sealed, root, err),
+                      "özet tablosunda değişiklik reddedilir");
+            }
+            for (const std::string& name : { "../x", "a/../x", "/abs", "C:/abs", "x:alt", "a//x", "a\\x", "" }) {
+                CHECK(!PakWriter::writeSealed(sealed, {{name, {}, "x"}}, other, err), "yol kuralını aşan ad reddedildi");
+            }
+            const auto bad = sandbox / "Bad";
+            ExportOptions unsafe = o;
+            unsafe.scene = outsideScene.u8string();
+            CHECK(!GameExporter::cook(unsafe, bad, other, err) && !fs::exists(bad), "proje dışı sahne reddedildi");
+            std::error_code linkError;
+            fs::create_symlink(outsideScene, project / "alias.json", linkError);
+            if (!linkError) {
+                CHECK(!GameExporter::cook(o, bad, other, err) && !fs::exists(bad), "sembolik bağlantı paketlenemez");
+                fs::remove(project / "alias.json");
+            }
+        }
+    }
+    {
+        TestHarness::section("Normal dışa aktarma: bağlantılı dosya, okunamayan klasör, MEPAK001 adları");
+        std::error_code fsError;
+        std::string collectError;
+        fs::create_symlink(project / "nested" / "metin.txt", project / "nested" / "kopya.txt", fsError);
+        if (!fsError) {
+            const auto normal = GameExporter::collectAssets(project, {}, &collectError);
+            CHECK(collectError.empty() && std::any_of(normal.begin(), normal.end(), [](const auto& a) {
+                      return a.first == "nested/kopya.txt"; }), "normal dışa aktarma bağlantılı dosyayı izler");
+            CHECK(GameExporter::collectAssets(project, {}, &collectError, true).empty() && !collectError.empty(),
+                  "mühürlü paket bağlantılı dosyayı reddeder");
+            fs::remove(project / "nested" / "kopya.txt", fsError);
+        }
+#if !defined(_WIN32)
+        if (geteuid() != 0) {
+            writeFile(project / "kilitli" / "x.txt", "x");
+            fs::permissions(project / "kilitli", fs::perms::none, fsError);
+            const auto normal = GameExporter::collectAssets(project, {}, &collectError);
+            CHECK(collectError.empty() && std::any_of(normal.begin(), normal.end(), [](const auto& a) {
+                      return a.first == "nested/metin.txt"; }) &&
+                  std::none_of(normal.begin(), normal.end(), [](const auto& a) {
+                      return a.first.rfind("kilitli/", 0) == 0; }), "okunamayan klasör atlanır, tarama sürer");
+            CHECK(GameExporter::collectAssets(project, {}, &collectError, true).empty() && !collectError.empty(),
+                  "mühürlü pakette okunamayan klasör hatadır");
+            fs::permissions(project / "kilitli", fs::perms::owner_all, fsError);
+            fs::remove_all(project / "kilitli", fsError);
+        }
+#endif
+        const auto legacy = sandbox / "legacy.pak";
+        std::string text, root;
+        CHECK(PakWriter::write(legacy, {{"Ses/a:b.txt", {}, "eski"}}, err) && VirtualFS::mount(legacy, err) &&
+              VirtualFS::readFile("Ses/a:b.txt", text) && text == "eski", "MEPAK001 ':' içeren adı yazar ve okur");
+        VirtualFS::unmount();
+        CHECK(!PakWriter::writeSealed(legacy, {{"Ses/a:b.txt", {}, "x"}}, root, err), "MEPAK002 aynı adı reddeder");
+    }
+    // ikinci calistirma (uzerine yazma) sorunsuz mu; atlanan gizli dosyalar günlükte
+    std::vector<std::string> exportLines;
+    o.onLine = [&](const std::string& line) { exportLines.push_back(line); };
     CHECK(GameExporter::run(o,sum,err), "ikinci aktarim (overwrite) sorunsuz");
+    o.onLine = nullptr;
+    CHECK(std::any_of(exportLines.begin(), exportLines.end(), [](const std::string& line) {
+              return line.find("secrets.json") != std::string::npos; }), "atlanan gizli dosya günlüğe yazılır");
+    {
+        std::string mountErr;
+        CHECK(VirtualFS::mount(pak, mountErr) && !VirtualFS::exists("secrets.json") &&
+              !VirtualFS::exists("steam_appid.txt") && VirtualFS::exists("nested/metin.txt"),
+              "normal dışa aktarma da gizli dosyayı paketlemez");
+        VirtualFS::unmount();
+    }
+
+    // An asset can disappear while the export is running. The last working
+    // application and shareable zip must survive a failure after runtime copy.
+    std::string previousPack;
+    FileUtil::readFile(pak, previousPack);
+    ExportOptions interrupted = o;
+    interrupted.onLine = [&](const std::string& line) {
+        if (line.find("Varlıklar paketleniyor") != std::string::npos)
+            fs::remove(project / "ornekler/harita.tmj");
+    };
+    CHECK(!GameExporter::run(interrupted, sum, err), "disappearing asset fails the export");
+    std::string retainedPack;
+    CHECK(FileUtil::readFile(pak, retainedPack) && retainedPack == previousPack,
+          "failed export preserves the previous working application's package");
+    writeFile(project / "ornekler/harita.tmj", "{}");
+
+    ExportOptions projectRootOutput = o;
+    projectRootOutput.outDir = project.u8string();
+    CHECK(!GameExporter::run(projectRootOutput, sum, err), "project root cannot be used as an export destination");
+#if defined(__APPLE__) || defined(_WIN32)
+    const fs::path zipFile = out / (o.exeName +
+#if defined(__APPLE__)
+        "-macOS.zip"
+#else
+        "-Windows.zip"
+#endif
+    );
+    const fs::path zipBackup = sandbox / "original.zip";
+    fs::rename(zipFile, zipBackup);
+    writeFile(zipFile / "keep.txt", "unrelated directory");
+    CHECK(!GameExporter::run(o, sum, err), "an incompatible zip destination fails publication");
+    CHECK(FileUtil::readFile(pak, retainedPack) && retainedPack == previousPack && fs::exists(zipFile / "keep.txt"),
+          "failed publication rolls back the application and preserves unrelated destination data");
+    fs::remove_all(zipFile);
+    fs::rename(zipBackup, zipFile);
+#endif
 
     // Proje dışındaki mevcut bir sahnenin paketlenmesine izin verilmemeli.
     // Doğrulama runtime/çıktı oluşturmadan önce yapılır.
@@ -182,11 +341,15 @@ int main(){
         const bool wrote = GameExporter::writeZip(zip, zdir, zerr);
         CHECK(wrote && fs::file_size(zip) > 100, "zip yazilir (Turkce karakterli yol)");
         // Sistem aracı ASCII yolla çağrılır (Windows tar.exe Unicode yolu açamaz).
-        const fs::path ascii = fs::temp_directory_path() / "myengine_zip_check.zip";
+        const fs::path ascii = fs::temp_directory_path() / "crowengine_zip_check.zip";
         std::error_code cec;
         fs::copy_file(zip, ascii, fs::copy_options::overwrite_existing, cec);
 #if defined(_WIN32)
-        const std::string cmd = "tar.exe -tf \"" + ascii.string() + "\" > NUL 2>&1";
+        // Windows'un kendi tar'ı (libarchive) zip okur; PATH'te önde olabilecek
+        // GNU tar (ör. Git Bash) okuyamaz, bu yüzden tam yol kullanılır.
+        const char* sysRoot = std::getenv("SystemRoot");
+        const std::string tarExe = std::string(sysRoot ? sysRoot : "C:\\Windows") + "\\System32\\tar.exe";
+        const std::string cmd = "\"\"" + tarExe + "\" -tf \"" + ascii.string() + "\" > NUL 2>&1\"";
 #else
         const std::string cmd = "unzip -tqq '" + ascii.string() + "' > /dev/null 2>&1";
 #endif
@@ -257,7 +420,30 @@ int main(){
         writePng(ap/"img/kod.png", 8, 8, 0xffffffffu, 0xffffffffu);
         writePng(ap/"img/buyuk.png", 600, 4, 0xffffffffu, 0xffffffffu);
         writePng(ap/"img/kullanilmayan.png", 8, 8, 0xffffffffu, 0xffffffffu);
+        writePng(ap/"img/mesh.png", 8, 8, 0xffffffffu, 0xffffffffu);
+        writePng(ap/"img/tahta.png", 8, 8, 0xffffffffu, 0xffffffffu);
+        writePng(ap/"img/agac.png", 8, 8, 0xffffffffu, 0xffffffffu);
+        // glTF'te kaçırılmış adlar: yüzdeyle (.gltf) ve JSON \\u ile (.glb).
+        writePng(ap/"img"/fs::u8path(u8"taş duvar.png"), 8, 8, 0xffffffffu, 0xffffffffu);
+        writePng(ap/"img"/fs::u8path(u8"çatı.png"), 8, 8, 0xffffffffu, 0xffffffffu);
+        writeFile(ap/"models/ev.gltf", R"({"asset":{"version":"2.0"},"images":[{"uri":"../img/ta%C5%9F%20duvar.png"}]})");
+        {
+            std::string chunk = R"({"asset":{"version":"2.0"},"images":[{"uri":"../img/\u00e7at\u0131.png"},{"bufferView":0}]})";
+            while (chunk.size() % 4) chunk += ' ';
+            auto u32 = [](std::size_t v) {
+                std::string out;
+                for (int i = 0; i < 4; ++i) out += static_cast<char>((v >> (8 * i)) & 0xff);
+                return out;
+            };
+            const std::string glb = "glTF" + u32(2) + u32(12 + 8 + chunk.size() + 8 + 4) + u32(chunk.size()) + "JSON" + chunk +
+                                    u32(4) + std::string("BIN\0", 4) + std::string("\0\1\2\3", 4);
+            fs::create_directories(ap/"models");
+            std::ofstream(ap/"models/cati.glb", std::ios::binary) << glb;
+        }
         writeFile(ap/"project.json", "{\"name\":\"Atlas\"}");
+        // 3D: mesh dokusu ve modelin (.mtl) kendi klasörüne göre andığı doku atlasa
+        // girmez; 3D sprite (Sprite + Sprite3D) girer, çizici bölgeyi çözer.
+        writeFile(ap/"models/kutu.mtl", "newmtl Tahta\nmap_Kd ../img/tahta.png\n");
         writeFile(ap/"Scenes/Main.json", R"({"Entities":[
             {"Sprite":{"texturePath":"img/a.png"}},
             {"Sprite":{"texturePath":"img/b.png","color":[1,1,1,1]}},
@@ -265,20 +451,24 @@ int main(){
             {"Sprite":{"texturePath":"img/shader.png"},"ShaderMaterial":{"shader":"x"}},
             {"Sprite":{"texturePath":"img/ui.png"}},{"UIImage":{"texture":"img/ui.png"}},
             {"Sprite":{"texturePath":"img/kod.png"}},
-            {"Sprite":{"texturePath":"img/buyuk.png"}}]})");
+            {"Sprite":{"texturePath":"img/buyuk.png"}},
+            {"Sprite":{"texturePath":"img/mesh.png"}},{"MeshRenderer":{"texturePath":"img/mesh.png"}},
+            {"Sprite":{"texturePath":"img/tahta.png"}},
+            {"Sprite":{"texturePath":"img/taş duvar.png"}},{"Sprite":{"texturePath":"img/çatı.png"}},
+            {"Sprite":{"texturePath":"img/agac.png"},"Sprite3D":{"billboard":"axisY"}}]})");
         // Script kaynağı derlenirdi; Scripts/ altındaki her dosya taranır.
         writeFile(ap/"Scripts/notlar.txt", "auto t = loadTexture(\"img/kod.png\");");
         const auto assets = GameExporter::collectAssets(ap, ap/"export");
         std::vector<std::string> why;
         const auto ok = AtlasBuilder::eligible(ap, assets, 512, &why);
-        CHECK(ok == std::vector<std::string>({ "img/a.png", "img/b.png" }),
-           "atlas: yalniz duz Sprite kullanimli kucuk PNG'ler uygun (shader/UI/script/buyuk/kullanilmayan elenir)");
-        CHECK(why.size() >= 4, "atlas: elenenlerin nedeni yazilir");
+        CHECK(ok == std::vector<std::string>({ "img/a.png", "img/agac.png", "img/b.png" }),
+           "atlas: yalniz duz Sprite kullanimli kucuk PNG'ler uygun (shader/UI/script/buyuk/kullanilmayan/mesh/model dokusu elenir)");
+        CHECK(why.size() >= 6, "atlas: elenenlerin nedeni yazilir");
 
         AtlasBuilder::Result built;
         std::string aerr;
         CHECK(AtlasBuilder::build(ap, assets, built, aerr) && built.pages == 1 &&
-           built.packed == std::vector<std::string>({ "img/a.png", "img/b.png" }) && built.entries.size() == 2,
+           built.packed == std::vector<std::string>({ "img/a.png", "img/agac.png", "img/b.png" }) && built.entries.size() == 2,
            "atlas: bir sayfa + manifest kurulur");
         nlohmann::json manifest;
         std::string pagePng;
@@ -291,7 +481,7 @@ int main(){
            "atlas: manifest sayfa ve dikdortgen yazar");
         // Sayfayı çöz: a.png'nin sol üst pikseli (mavi köşe) dikdörtgenin sol üstünde.
         int pw = 0, ph = 0, pn = 0;
-        stbi_set_flip_vertically_on_load(true);   // motorun global ayarı: satırlar alttan
+        stbi_set_flip_vertically_on_load_thread(true);   // motor gibi: satırlar alttan
         unsigned char* page = stbi_load_from_memory(reinterpret_cast<const unsigned char*>(pagePng.data()),
                                                     static_cast<int>(pagePng.size()), &pw, &ph, &pn, 4);
         auto pixel = [&](int x, int yTop) {
@@ -325,20 +515,19 @@ int main(){
         ao.projectRoot = ap.string();
         ao.outDir = "export/Atlas"; ao.exeName = "Atlas"; ao.scene = "Scenes/Main.json"; ao.zip = false;
         ExportReport arep;
-        CHECK(GameExporter::run(ao, sum, err, &arep) && arep.atlasSprites == 2 && arep.atlasPages == 1,
+        CHECK(GameExporter::run(ao, sum, err, &arep) && arep.atlasSprites == 3 && arep.atlasPages == 1,
            "atlas: disa aktarma atlas kurar");
         fs::path apak = ap/"export/Atlas/Atlas";
 #if defined(__APPLE__)
         apak = ap/"export/Atlas/Atlas.app/Contents/Resources/game.pak";
-#elif defined(_WIN32)
-        apak = ap/"export/Atlas/Atlas/Atlas.exe";
 #else
-        apak = ap/"export/Atlas/Atlas/Atlas";
+        apak = ap/"export/Atlas/Atlas/Atlas.exe";
 #endif
         CHECK(VirtualFS::mount(apak, mountErr) && VirtualFS::inPack("atlas/atlas.json") &&
            VirtualFS::inPack("atlas/atlas0.png") && !VirtualFS::inPack("img/a.png") &&
-           VirtualFS::inPack("img/shader.png") && VirtualFS::inPack("img/buyuk.png"),
-           "atlas: pakette sayfa + manifest, paketlenen orijinaller yok, digerleri yerinde");
+           VirtualFS::inPack("img/shader.png") && VirtualFS::inPack("img/buyuk.png") &&
+           VirtualFS::inPack("img/tahta.png") && VirtualFS::inPack("models/kutu.mtl") && VirtualFS::inPack("img/mesh.png"),
+           "atlas: pakette sayfa + manifest, paketlenen orijinaller yok, digerleri (model parcalari dahil) yerinde");
         VirtualFS::unmount();
         CHECK(VirtualFS::mount(apak, mountErr) && VirtualFS::readFile("game_boot.json", bootText) &&
            !nlohmann::json::parse(bootText).contains("icon") && !VirtualFS::inPack("game_icon.png"),
@@ -355,6 +544,34 @@ int main(){
            nlohmann::json::parse(bootText).value("icon", std::string()) == "game_icon.png" &&
            VirtualFS::inPack("game_icon.png"), "simge: pencere simgesi pakette, boot'ta yolu");
         VirtualFS::unmount();
+    }
+
+    {
+        // Komut satırı (--export) ve dışa aktarma penceresi seçenekleri aynı
+        // kaynaktan: proje ayarlarının hepsi (eskiden CLI arka ucu, script hız
+        // birimini, ses yollarını ve ekran ölçeklemeyi aktarmıyordu).
+        const fs::path configured = sandbox/"ayarli";
+        fs::create_directories(configured);
+        ProjectInfo info;
+        info.name = "Ayarli";
+        // Platform başına seçim: paket bu platform içindir, onun seçimi taşınır.
+        info.game.renderers.setAll("opengl");
+        info.game.renderers[RHI::hostPlatform() == RenderPlatform::Windows ? RenderPlatform::MacOS
+                                                                            : RenderPlatform::Windows] = "auto";
+        info.game.stretch = StretchMode::Canvas;
+        info.game.windowWidth = 960;
+        info.game.windowHeight = 540;
+        info.layers.scriptUnits = "meters";
+        info.layers.interpolation = false;
+        info.audio[static_cast<std::size_t>(AudioBus::Music)].volume = 0.25f;
+        ProjectSettings::save(configured.string(), info);
+        ProjectInfo loaded;
+        ProjectSettings::load(configured.string(), loaded);
+        const ExportOptions eo = GameExporter::optionsFromProject(configured.string(), loaded);
+        CHECK(eo.renderer == "opengl" && eo.scriptUnits == "meters" && !eo.interpolation &&
+              eo.screen.mode == StretchMode::Canvas && eo.windowWidth == 960 && eo.windowHeight == 540 &&
+              eo.audio[static_cast<std::size_t>(AudioBus::Music)].volume == 0.25f && eo.exeName == "Ayarli",
+              "disa aktarma secenekleri proje ayarlarinin hepsini tasir (CLI = pencere)");
     }
 
     fs::current_path(originalCwd);

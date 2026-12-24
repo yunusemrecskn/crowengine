@@ -1,4 +1,6 @@
+#include "Scene/RenderChanges.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
 #include <cctype>
 #include <unordered_set>
 #include <algorithm>
@@ -141,7 +143,12 @@ bool setParent(entt::registry& reg, entt::entity child, entt::entity newParent,
         (!reg.valid(newParent) || isAncestorOrSelf(reg, child, newParent)))
         return false;   // kendine ya da kendi torununa bağlanamaz
 
+    RenderChanges::mark(reg,child,RenderDirty::All);
     const World before = world(reg, child);
+    // 3D nesne (ya da 3D ağaç): dünya pozu tam 4×4 matrisle korunur.
+    const bool full3D = keepWorld && (Transform3D::uses3D(reg, child) ||
+                                      (newParent != entt::null && Transform3D::uses3D(reg, newParent, false)));
+    const glm::mat4 before3D = full3D ? Transform3D::world(reg, child) : glm::mat4(1.f);
     const entt::entity oldParent = parent(reg, child);
 
     // Eski ebeveynin listesinden çıkar (aynı ebeveyn içinde sıra değişimi de).
@@ -172,7 +179,9 @@ bool setParent(entt::registry& reg, entt::entity child, entt::entity newParent,
             siblings.insert(siblings.begin() + index, child);
     }
 
-    if (keepWorld) {
+    if (full3D) {
+        Transform3D::setWorldMatrix(reg, child, before3D);
+    } else if (keepWorld) {
         // Sıfır ölçekli ebeveynde dünya pozu korunamaz: yerel değerler kalır
         // (yoksa çocuğa 0 ölçek yazılır, ebeveyn büyüyünce de geri gelmezdi).
         const World pw = parentWorld(reg, child);
@@ -192,6 +201,7 @@ bool setParent(entt::registry& reg, entt::entity child, entt::entity newParent,
 }
 
 void setWorldPosition(entt::registry& reg, entt::entity e, const glm::vec2& position) {
+    RenderChanges::mark(reg,e,RenderDirty::Transform);
     auto* t = reg.try_get<TransformComponent>(e);
     if (!t) return;
     const World pw = parentWorld(reg, e);
@@ -203,6 +213,7 @@ void setWorldPosition(entt::registry& reg, entt::entity e, const glm::vec2& posi
 
 void setWorldPose(entt::registry& reg, entt::entity e, const glm::vec2& position,
                   float rotationDegrees) {
+    RenderChanges::mark(reg,e,RenderDirty::Transform);
     auto* t = reg.try_get<TransformComponent>(e);
     if (!t) return;
     const World pw = parentWorld(reg, e);
@@ -218,6 +229,7 @@ void setWorldPose(entt::registry& reg, entt::entity e, const glm::vec2& position
 
 void setWorldTransform(entt::registry& reg, entt::entity e, const glm::vec2& position,
                        float rotationDegrees, const glm::vec2& scale) {
+    RenderChanges::mark(reg,e,RenderDirty::Transform);
     auto* t = reg.try_get<TransformComponent>(e);
     if (!t) return;
     const World pw = parentWorld(reg, e);

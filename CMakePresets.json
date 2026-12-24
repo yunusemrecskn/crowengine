@@ -17,7 +17,7 @@
       },
       "cacheVariables": {
         "CMAKE_PREFIX_PATH": "/opt/homebrew",
-        "MYENGINE_BUILD_EDITOR": "ON",
+        "CROWENGINE_BUILD_EDITOR": "ON",
         "BUILD_TESTING": "ON"
       }
     },
@@ -47,8 +47,8 @@
       "binaryDir": "${sourceDir}/build/mac-asan",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "MYENGINE_ENABLE_SANITIZERS": "ON",
-        "MYENGINE_BUILD_BENCH": "OFF"
+        "CROWENGINE_ENABLE_SANITIZERS": "ON",
+        "CROWENGINE_BUILD_BENCH": "OFF"
       }
     },
     {
@@ -58,12 +58,12 @@
       "binaryDir": "${sourceDir}/build/mac-dist",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "MYENGINE_DIST": "ON",
+        "CROWENGINE_DIST": "ON",
         "BUILD_TESTING": "OFF",
-        "MYENGINE_BUILD_BENCH": "OFF",
-        "MYENGINE_ENABLE_OPENGL": "ON",
+        "CROWENGINE_BUILD_BENCH": "OFF",
+        "CROWENGINE_ENABLE_OPENGL": "ON",
         "GLEW_USE_STATIC_LIBS": "ON",
-        "MYENGINE_ENABLE_VULKAN": "OFF",
+        "CROWENGINE_ENABLE_VULKAN": "OFF",
         "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
         "CMAKE_OSX_DEPLOYMENT_TARGET": "12.0",
         "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps-mac/prefix",
@@ -82,7 +82,7 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "MYENGINE_BUILD_EDITOR": "ON",
+        "CROWENGINE_BUILD_EDITOR": "ON",
         "BUILD_TESTING": "ON"
       }
     }

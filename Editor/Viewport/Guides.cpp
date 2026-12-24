@@ -1,6 +1,10 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Core/FileUtil.h"
 #include "Editor/UI/EditorTheme.h"
+#include "Editor/UI/EditorAnim.h"
+#include <cfloat>
+#include <cstdio>
 #include "Editor/Viewport/Picking.h"
 #include "Scene/Hierarchy.h"
 #include "nlohmann/json.hpp"
@@ -16,13 +20,13 @@
 //  Sahne görünümünün üst ve sol kenarında dünya koordinatlı cetvel. Cetvelden
 //  sürüklemek kılavuz çizgisi bırakır (soldan dikey, üstten yatay); kılavuz
 //  sürüklenerek taşınır, cetvele geri bırakılınca silinir. Kılavuzlar sahne
-//  başına .myengine/guides.json'da durur (sahne dosyasına girmez). Serbest
+//  başına .crowengine/guides.json'da durur (sahne dosyasına girmez). Serbest
 //  sürüklemede seçim diğer nesnelerin kenar/merkezlerine ve kılavuzlara oturur.
 // ════════════════════════════════════════════════════════════════════════════
 using namespace EditorAppInternal;
 
 namespace {
-constexpr float kRulerSize = 18.f;
+constexpr float kRulerSize = 16.f;
 constexpr int   kNoGuide = -1;
 constexpr int   kNewGuide = -2;
 constexpr float kAlignPixels = 7.f;   // hizaya oturma eşiği (ekran pikseli)
@@ -37,7 +41,7 @@ std::vector<Snapping::Line>& EditorApp::sceneGuides() {
         m_guides.clear();
         std::string text;
         if (!m_projectRoot.empty() &&
-            FileUtil::readFile(std::filesystem::path(m_projectRoot) / ".myengine" / "guides.json", text)) {
+            FileUtil::readFile(std::filesystem::path(m_projectRoot) / ".crowengine" / "guides.json", text)) {
             try {
                 const nlohmann::json data = nlohmann::json::parse(text);
                 for (auto it = data.begin(); it != data.end(); ++it) {
@@ -63,7 +67,7 @@ void EditorApp::saveGuides() {
         for (const Snapping::Line& l : lines) entry[l.vertical ? "vertical" : "horizontal"].push_back(l.at);
         data[scene] = std::move(entry);
     }
-    const std::filesystem::path dir = std::filesystem::path(m_projectRoot) / ".myengine";
+    const std::filesystem::path dir = std::filesystem::path(m_projectRoot) / ".crowengine";
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     FileUtil::writeFileAtomically(dir / "guides.json", data.dump(2) + "\n");
@@ -97,7 +101,7 @@ bool EditorApp::guideInput(const glm::vec2& mouseLocal) {
                 if (remove) guides.erase(guides.begin() + m_guideDrag);
                 else guides[static_cast<std::size_t>(m_guideDrag)].at = at;
             }
-            if (remove && m_guideDrag != kNewGuide) m_status = "Kılavuz silindi";
+            if (remove && m_guideDrag != kNewGuide) m_status = tr("Kılavuz silindi");
             m_guideDrag = kNoGuide;
             saveGuides();
         } else if (m_guideDrag >= 0 && valid) {
@@ -122,7 +126,7 @@ bool EditorApp::guideInput(const glm::vec2& mouseLocal) {
             m_guideVertical = overLeft;
             m_guideAt = overLeft ? world.x : world.y;
         } else if (m_rulerHover > 0.6f) {
-            ImGui::SetTooltip("Sürükle: kılavuz çizgisi\nKılavuzu cetvele geri bırakınca silinir.");
+            ImGui::SetTooltip(tr("Sürükle: kılavuz çizgisi\nKılavuzu cetvele geri bırakınca silinir."));
         }
         return true;
     }
@@ -225,21 +229,22 @@ void EditorApp::drawRulers() {
         else dl->AddLine(ImVec2(o.x + kRulerSize, s.y), ImVec2(end.x, s.y), guideColor, 1.f);
     }
 
-    // Cetvel zemini
-    const ImU32 bg = EditorTheme::U32(EditorTheme::alpha(pal.bg1, 0.94f));
-    const ImU32 border = EditorTheme::U32(pal.border);
-    const ImU32 ink = EditorTheme::U32(pal.textDim);
-    const ImU32 tick = EditorTheme::U32(EditorTheme::alpha(pal.textDim, 0.55f));
+    // Cetvel: sahnenin üstünde ince, yarı saydam şerit. Fare sahnedeyken
+    // belirginleşir; değilse geri çekilir (sahne öne çıkar).
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const bool mouseIn = mouse.x > o.x && mouse.x < end.x && mouse.y > o.y && mouse.y < end.y;
+    const float focus = EditorAnim::approach(ImGui::GetID("##ruler_focus"), mouseIn ? 1.f : 0.f, 8.f);
+    const ImU32 bg = EditorTheme::U32(EditorTheme::alpha(pal.bg0, 0.55f + 0.35f * focus));
+    const ImU32 ink = EditorTheme::U32(EditorTheme::alpha(pal.textDim, 0.55f + 0.45f * focus));
+    const ImU32 tick = EditorTheme::U32(EditorTheme::alpha(pal.textDim, 0.25f + 0.30f * focus));
     dl->AddRectFilled(o, ImVec2(end.x, o.y + kRulerSize), bg);
     dl->AddRectFilled(ImVec2(o.x, o.y + kRulerSize), ImVec2(o.x + kRulerSize, end.y), bg);
-    dl->AddLine(ImVec2(o.x + kRulerSize, o.y + kRulerSize - 0.5f), ImVec2(end.x, o.y + kRulerSize - 0.5f), border);
-    dl->AddLine(ImVec2(o.x + kRulerSize - 0.5f, o.y + kRulerSize), ImVec2(o.x + kRulerSize - 0.5f, end.y), border);
 
     const float ppu = std::max(1e-4f, worldToScreen({ 1.f, 0.f }).x - worldToScreen({ 0.f, 0.f }).x);
-    const float step = Snapping::rulerStep(ppu, 70.f);
+    const float step = Snapping::rulerStep(ppu, 80.f);
     const float minor = step / 5.f;
     ImFont* font = ImGui::GetFont();
-    const float fontSize = ImGui::GetFontSize() * 0.72f;
+    const float fontSize = ImGui::GetFontSize() * 0.70f;
 
     // Üst cetvel: x
     {
@@ -248,14 +253,26 @@ void EditorApp::drawRulers() {
             const float sx = worldToScreen({ x, 0.f }).x;
             if (sx < o.x + kRulerSize) continue;
             const bool major = std::abs(std::remainder(x, step)) < minor * 0.5f;
-            dl->AddLine(ImVec2(sx, o.y + kRulerSize * (major ? 0.35f : 0.72f)), ImVec2(sx, o.y + kRulerSize), tick);
+            dl->AddLine(ImVec2(sx, o.y + kRulerSize * (major ? 0.45f : 0.78f)), ImVec2(sx, o.y + kRulerSize), tick);
             if (major) {
                 const std::string label = Snapping::rulerLabel(x, step);
                 dl->AddText(font, fontSize, ImVec2(sx + 3.f, o.y + 1.f), ink, label.c_str());
             }
         }
     }
-    // Sol cetvel: y (yazı karakter karakter alt alta)
+    // Sol cetvel: y — yazılar 90° döndürülmüş (aşağıdan yukarı okunur).
+    auto rotatedText = [&](ImVec2 pivot, const char* text, ImU32 col) {
+        const int first = dl->VtxBuffer.Size;
+        const ImVec2 ts = font->CalcTextSizeA(fontSize, FLT_MAX, 0.f, text);
+        dl->AddText(font, fontSize, ImVec2(pivot.x, pivot.y), col, text);
+        // (x, y) → pivot etrafında -90°: metin pivottan yukarı doğru akar.
+        for (int i = first; i < dl->VtxBuffer.Size; ++i) {
+            ImDrawVert& v = dl->VtxBuffer[i];
+            const float dx = v.pos.x - pivot.x, dy = v.pos.y - pivot.y;
+            v.pos = ImVec2(pivot.x + dy, pivot.y - dx);
+        }
+        (void)ts;
+    };
     {
         const float yTop = screenToWorld({ 0.f, kRulerSize }).y, yBottom = screenToWorld({ 0.f, m_viewportSize.y }).y;
         const float y0 = std::min(yTop, yBottom), y1 = std::max(yTop, yBottom);
@@ -263,24 +280,31 @@ void EditorApp::drawRulers() {
             const float sy = worldToScreen({ 0.f, y }).y;
             if (sy < o.y + kRulerSize) continue;
             const bool major = std::abs(std::remainder(y, step)) < minor * 0.5f;
-            dl->AddLine(ImVec2(o.x + kRulerSize * (major ? 0.35f : 0.72f), sy), ImVec2(o.x + kRulerSize, sy), tick);
+            dl->AddLine(ImVec2(o.x + kRulerSize * (major ? 0.45f : 0.78f), sy), ImVec2(o.x + kRulerSize, sy), tick);
             if (major) {
                 const std::string label = Snapping::rulerLabel(y, step);
-                float cy = sy + 2.f;
-                for (const char c : label) {
-                    const char glyph[2] = { c, 0 };
-                    dl->AddText(font, fontSize, ImVec2(o.x + 2.f, cy), ink, glyph);
-                    cy += fontSize * 0.86f;
-                }
+                rotatedText(ImVec2(o.x + 1.f, sy - 3.f), label.c_str(), ink);
             }
         }
     }
-    // İmlecin yeri ve kılavuzların işaretleri
-    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    // İmlecin yeri: cetvellerde aksan çizgisi ve dünya koordinatı rozeti.
     const ImU32 accent = EditorTheme::U32(pal.accent);
-    if (mouse.x > o.x + kRulerSize && mouse.x < end.x && mouse.y > o.y && mouse.y < end.y) {
-        dl->AddLine(ImVec2(mouse.x, o.y), ImVec2(mouse.x, o.y + kRulerSize), accent);
-        dl->AddLine(ImVec2(o.x, mouse.y), ImVec2(o.x + kRulerSize, mouse.y), accent);
+    if (mouseIn && mouse.x > o.x + kRulerSize && mouse.y > o.y + kRulerSize) {
+        const glm::vec2 w = screenToWorld({ mouse.x - o.x, mouse.y - o.y });
+        dl->AddLine(ImVec2(mouse.x, o.y), ImVec2(mouse.x, o.y + kRulerSize), accent, 1.5f);
+        dl->AddLine(ImVec2(o.x, mouse.y), ImVec2(o.x + kRulerSize, mouse.y), accent, 1.5f);
+        char xs[24], ys[24];
+        std::snprintf(xs, sizeof(xs), "%.0f", w.x);
+        std::snprintf(ys, sizeof(ys), "%.0f", w.y);
+        const ImVec2 xts = font->CalcTextSizeA(fontSize, FLT_MAX, 0.f, xs);
+        const ImVec2 xa(mouse.x + 4.f, o.y + 2.f);
+        dl->AddRectFilled(ImVec2(xa.x - 3.f, xa.y - 1.f), ImVec2(xa.x + xts.x + 3.f, o.y + kRulerSize - 2.f),
+                          accent, 4.f);
+        dl->AddText(font, fontSize, xa, EditorTheme::U32(pal.canvas), xs);
+        const ImVec2 yts = font->CalcTextSizeA(fontSize, FLT_MAX, 0.f, ys);
+        const ImVec2 ya(o.x + 1.f, mouse.y - 4.f);
+        dl->AddRectFilled(ImVec2(o.x + 2.f, ya.y - yts.x - 3.f), ImVec2(o.x + kRulerSize - 2.f, ya.y + 3.f), accent, EditorTheme::kRadius);
+        rotatedText(ImVec2(o.x + 2.f, ya.y), ys, EditorTheme::U32(pal.canvas));
     }
     for (const Snapping::Line& g : lines) {
         const glm::vec2 s = worldToScreen(g.vertical ? glm::vec2(g.at, 0.f) : glm::vec2(0.f, g.at));

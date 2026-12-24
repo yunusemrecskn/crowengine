@@ -4,10 +4,10 @@
 //  Aynı deterministik sahneyi seçilen backend ile offscreen bir hedefe çizer,
 //  sonucu PNG olarak yazar. Üç backend'in çıktısı piksel piksel aynı olmalıdır:
 //
-//      ./MyEngineRhiParity opengl out_gl.png
-//      ./MyEngineRhiParity metal  out_mtl.png
-//      ./MyEngineRhiParity vulkan out_vk.png
-//      ./MyEngineRhiParity metal  out_mtl_post.png post   (ekran efektleriyle)
+//      ./CrowEngineRhiParity opengl out_gl.png
+//      ./CrowEngineRhiParity metal  out_mtl.png
+//      ./CrowEngineRhiParity vulkan out_vk.png
+//      ./CrowEngineRhiParity metal  out_mtl_post.png post   (ekran efektleriyle)
 //
 //  "post" modunda aynı sahne HDR ara hedefe çizilir ve parlama + renk ayarı +
 //  vinyet zinciriyle (Renderer/PostProcess) çıkışa birleştirilir.
@@ -36,6 +36,7 @@
 #include "SceneRender/SceneRenderer.h"
 #include "Renderer/ShaderLibrary.h"
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include "Scene/Scene.h"
@@ -45,9 +46,15 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include "Core/Log.h"
+#include <atomic>
 
 namespace {
 
+// Direct invocations preserve the original boundary fixture. render_checks.py
+// explicitly selects a stable phase for cross-API acceptance and zero for the
+// boundary experiment. This never changes the production renderer.
+float s_samplingPhase = 0.f;
 constexpr int kSize = 256;
 constexpr int kHeight = 336;   // üstte karışım/örnekleme sırası için +80
 
@@ -158,6 +165,7 @@ void drawShapes() {
     auto& ss = strip.addComponent<SpriteComponent>();
     ss.textureID = texA;
     ss.size = { 24.f, 12.f };
+    ss.uvOffset = { s_samplingPhase, s_samplingPhase };
     auto& px = strip.addComponent<ParallaxComponent>();
     px.scrollScale = { 0.5f, 1.f };
     px.repeatSize = { 40.f, 0.f };
@@ -300,7 +308,7 @@ void drawScene(const Lighting2D::Frame* lighting = nullptr,
     // 11) Aydınlatma: normal map'li iki sprite ve ışıktan etkilenmeyen bir quad
     if (lighting) {
         Renderer2D::setNormalMap(normalMap);
-        Renderer2D::drawSpriteFast({ 40.f, 200.f, 0.f }, { 40.f, 40.f }, 0, { 0.9f, 0.9f, 0.9f, 1.f });
+        Renderer2D::drawSpriteFast({ 40.f, 200.f, 0.f }, { 40.f, 40.f }, 0, { 0.9f, 0.9f, 0.9f, 1.f }, { s_samplingPhase, s_samplingPhase });
         Renderer2D::drawSpriteRotated({ 180.f, 160.f, 0.f }, { 36.f, -36.f }, 0.7f, 0,
                                       { 0.8f, 0.9f, 1.f, 1.f });
         Renderer2D::setNormalMap(0);
@@ -408,7 +416,7 @@ void fragment() {
 
 std::string writeTemp(const std::string& name, const std::string& text) {
     const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / "myengine_rhi_parity";
+        std::filesystem::temp_directory_path() / "crowengine_rhi_parity";
     std::filesystem::create_directories(dir);
     const std::filesystem::path path = dir / name;
     std::ofstream(path, std::ios::binary) << text;
@@ -427,7 +435,7 @@ std::string writeNoisePng() {
         px[i * 4 + 3] = 255;
     }
     const std::string path =
-        (std::filesystem::temp_directory_path() / "myengine_rhi_parity" / "gurultu.png").string();
+        (std::filesystem::temp_directory_path() / "crowengine_rhi_parity" / "gurultu.png").string();
     std::filesystem::create_directories(std::filesystem::path(path).parent_path());
     ScreenCapture::writePNG(path, px, kTex, kTex);
     return path;
@@ -472,6 +480,7 @@ void drawShaders() {
     for (int i = 0; i < 3; ++i) {
         Entity e = sprite("Renk", { 40.f + i * 60.f, 290.f, 0.f }, { 52.f, 52.f },
                           i == 1 ? texB : texA, i == 2 ? 20.f : 0.f);
+        e.getComponent<SpriteComponent>().uvOffset = { s_samplingPhase, s_samplingPhase };
         auto& m = e.addComponent<ShaderMaterialComponent>();
         m.setShader(tintPath);
         m.setParam("renk", glm::vec4(1.f, 0.9f, 0.8f, 1.f));
@@ -676,6 +685,18 @@ bool lifetimeChecks(GraphicsDevice& dev, RenderBackend backend) {
 }
 
 int main(int argc, char** argv) {
+    if (const char* phase = std::getenv("CROWENGINE_PARITY_UV_PHASE")) {
+        char* end = nullptr;
+        s_samplingPhase = std::strtof(phase, &end);
+        if (end == phase || *end || !std::isfinite(s_samplingPhase) || std::abs(s_samplingPhase) > .01f) {
+            std::fprintf(stderr, "Invalid diagnostic UV phase\n");
+            return 2;
+        }
+        std::printf("RHI parity UV phase: %.9g\n", s_samplingPhase);
+    }
+    std::atomic<bool> loggedError{false};
+    struct ResetSink { ~ResetSink() { Log::setSink(nullptr); } } resetSink;
+    Log::setSink([&](Log::Level level, const std::string&) { if (level == Log::Level::Error) loggedError.store(true); });
     Runtime::useDefaultSystems();   // sahneler uygulamadaki sistem sırasıyla çalışır
     AssetManager::init();           // shader materyallerinin dokuları (uygulamadaki gibi)
     const std::string backendName = argc > 1 ? argv[1] : "opengl";
@@ -719,7 +740,7 @@ int main(int argc, char** argv) {
 
     // İki kare çiz: ilk karede sürücü tarafı ısınır, ikincisi ölçülür.
     for (int frame = 0; frame < 2; ++frame) {
-        if (!window.beginFrame()) continue;
+        if (!window.beginFrame()) return 11;
         fbo.bind();
         if (frame == 0 && !lifetimeChecks(*window.getDevice(), backend)) return 10;
         Renderer2D::clear(0.12f, 0.13f, 0.18f, 1.f);
@@ -775,8 +796,10 @@ int main(int argc, char** argv) {
 
     std::printf("%s -> %s (%dx%d)\n", RHI::backendName(backend), outPath.c_str(), w, h);
 
+    const bool failed = loggedError.load() || window.getDevice()->hasDeviceError() || !window.getDevice()->waitIdle();
     fbo.destroy();
     Renderer2D::shutdown();
     window.shutdown();
-    return 0;
+    Log::setSink(nullptr);
+    return failed ? 12 : 0;
 }

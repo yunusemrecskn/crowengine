@@ -1,4 +1,6 @@
 #include "Editor/Tools/ScriptHotReload.h"
+#include "Editor/Content/AssetTypes.h"
+#include "Editor/UI/EditorLang.h"
 #include "Gameplay/ScriptModule.h"
 #include "Core/Log.h"
 #include <system_error>
@@ -7,9 +9,8 @@ namespace fs = std::filesystem;
 
 namespace {
 bool isScriptSource(const fs::path& p) {
-    const std::string ext = p.extension().string();
-    return ext == ".cpp" || ext == ".cc" || ext == ".cxx" || ext == ".h" || ext == ".hpp" ||
-           ext == ".inl";
+    const auto ext = AssetTypes::lowerExtension(p);
+    return AssetTypes::isScriptSource(ext) || AssetTypes::isScriptHeader(ext);
 }
 
 // Derleyici çıktısından okunur satırlar: hata/uyarı ve bağlayıcı hataları.
@@ -90,11 +91,14 @@ bool ScriptHotReload::scanChanged() {
     std::map<std::string, fs::file_time_type> now;
     std::error_code ec;
     const fs::path dir = m_root / "Scripts";
-    if (fs::is_directory(dir, ec)) {
+    if (fs::is_directory(fs::symlink_status(dir, ec))) {
         for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
              !ec && it != end; it.increment(ec)) {
-            if (!it->is_regular_file(ec) || !isScriptSource(it->path())) continue;
-            now[it->path().string()] = it->last_write_time(ec);
+            std::error_code typeEc;
+            if (!fs::is_regular_file(it->symlink_status(typeEc)) || !isScriptSource(it->path()) ||
+                !AssetTypes::inScripts(it->path().lexically_relative(m_root))) continue;
+            const auto stamp = it->last_write_time(typeEc);
+            if (!typeEc) now[it->path().u8string()] = stamp;
         }
     }
     const bool changed = m_scanned && now != m_snapshot;
@@ -202,6 +206,6 @@ void ScriptHotReload::finishBuild() {
         return;
     }
     m_state = State::Failed;
-    m_lastError = result.error.empty() ? "Derleme başarısız" : result.error;
+    m_lastError = result.error.empty() ? tr("Derleme başarısız") : result.error;
     LOG_ERROR("Script derlemesi başarısız; eski kod çalışmaya devam ediyor.");
 }

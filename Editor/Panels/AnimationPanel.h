@@ -59,10 +59,11 @@ private:
 
     entt::entity choosePlayer(const entt::registry& reg, entt::entity selected) const;
     void applyPreview(entt::registry& reg, const AnimationClip& clip);
-    void drawToolbar(entt::registry& reg, AnimationPlayerComponent& ap, AnimationClip& clip);
+    void drawClipMenu(AnimationPlayerComponent& ap);   // başlıktaki animasyon çipi
+    void drawToolbar(AnimationClip& clip);
     void drawTimeline(entt::registry& reg, AnimationClip& clip);
     void drawKeyEditor(entt::registry& reg, AnimationClip& clip);
-    void drawAddTrackPopup(entt::registry& reg, AnimationClip& clip);
+    void drawAddTrackMenu(entt::registry& reg, AnimationClip& clip);   // başlıktaki +
     void addKeyAt(entt::registry& reg, AnimationClip& clip, int track, float time);
     float snapTime(float t) const;
     void changed() { if (onChanged) onChanged(); }

@@ -1,4 +1,5 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
 #include "Editor/Tools/CodeCompletion.h"
 #include "Editor/Content/AssetTypes.h"
@@ -17,6 +18,7 @@
 #include "Scene/Hierarchy.h"
 #include "Scene/Components/Components.h"
 #include "Renderer/Renderer2D.h"
+#include "Renderer3D/MeshLibrary.h"
 #include "SceneRender/DebugDraw.h"
 #include "Renderer/Font.h"
 #include "Platform/Input.h"
@@ -131,8 +133,8 @@ void EditorApp::switchScriptProject(const std::string& root) {
     if (!ScriptBuilder::findToolchain(toolchain, error) &&
         ScriptBuilder::moduleCompatible(m_hotReload.moduleFile())) {
         reloadScripts(/*announce=*/false);
-        m_status = "Script'ler hazır derlenmiş haliyle yüklendi. Değiştirmek için derleyici "
-                   "gerekir (durum çubuğundaki DERLEYİCİ YOK).";
+        m_status = tr("Script'ler hazır derlenmiş haliyle yüklendi. Değiştirmek için derleyici "
+                   "gerekir (durum çubuğundaki DERLEYİCİ YOK).");
     }
 }
 
@@ -141,34 +143,34 @@ void EditorApp::installScriptCompiler() {
 }
 
 void EditorApp::drawInstallCompilerPopup() {
-    const char* kTitle = "Script derleyicisi kurulsun mu?";
+    const char* kTitle = tr("Script derleyicisi kurulsun mu?");
     if (m_openInstallCompilerPopup) { ImGui::OpenPopup(kTitle); m_openInstallCompilerPopup = false; }
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
                             ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal(kTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.f);
-    ImGui::TextUnformatted("Oyun script'leri (C++) bir derleyiciyle derlenir. Bu bilgisayarda henüz yok.");
+    ImGui::TextUnformatted(tr("Oyun script'leri (C++) bir derleyiciyle derlenir. Bu bilgisayarda henüz yok."));
     ImGui::Spacing();
 #if defined(_WIN32)
-    ImGui::TextUnformatted("Kurulacak: Microsoft Visual Studio Build Tools 2022 (yalnız C++ derleyicisi).");
-    ImGui::TextDisabled("İndirme yaklaşık 2-6 GB. Windows yönetici izni ister; kurulum kendi "
-                        "penceresinde ilerler. Bitince editörü yeniden açmanız gerekmez.");
+    ImGui::TextUnformatted(tr("Kurulacak: Microsoft Visual Studio Build Tools 2022 (yalnız C++ derleyicisi)."));
+    ImGui::TextDisabled(tr("İndirme yaklaşık 2-6 GB. Windows yönetici izni ister; kurulum kendi "
+                        "penceresinde ilerler. Bitince editörü yeniden açmanız gerekmez."));
 #elif defined(__APPLE__)
-    ImGui::TextUnformatted("Kurulacak: Apple Xcode Komut Satırı Araçları (Xcode'un tamamı değil).");
-    ImGui::TextDisabled("İndirme yaklaşık 1-2 GB. Apple'ın kurulum penceresi açılır; onay "
-                        "verince kurulum orada ilerler.");
+    ImGui::TextUnformatted(tr("Kurulacak: Apple Xcode Komut Satırı Araçları (Xcode'un tamamı değil)."));
+    ImGui::TextDisabled(tr("İndirme yaklaşık 1-2 GB. Apple'ın kurulum penceresi açılır; onay "
+                        "verince kurulum orada ilerler."));
 #else
-    ImGui::TextUnformatted("Dağıtımınızın paket yöneticisiyle clang ya da g++ kurun.");
+    ImGui::TextUnformatted(tr("Dağıtımınızın paket yöneticisiyle clang ya da g++ kurun."));
 #endif
-    ImGui::TextDisabled("Script'ler kurulum bitince kendiliğinden derlenir.");
+    ImGui::TextDisabled(tr("Script'ler kurulum bitince kendiliğinden derlenir."));
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
-    if (ImGui::Button("Kurulumu başlat", ImVec2(150, 0))) {
+    if (ImGui::Button(tr("Kurulumu başlat"), ImVec2(150, 0))) {
         startScriptCompilerInstall();
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Vazgeç", ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+    if (ImGui::Button(tr("Vazgeç"), ImVec2(100, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
@@ -176,11 +178,11 @@ void EditorApp::drawInstallCompilerPopup() {
 void EditorApp::startScriptCompilerInstall() {
     ScriptBuilder::requestToolchainInstall();
 #if defined(_WIN32)
-    m_status = "Visual Studio Build Tools (C++) kurulumu başlatıldı; indirme birkaç GB "
-               "sürebilir. Kurulum bitince script'ler kendiliğinden derlenir.";
+    m_status = tr("Visual Studio Build Tools (C++) kurulumu başlatıldı; indirme birkaç GB "
+               "sürebilir. Kurulum bitince script'ler kendiliğinden derlenir.");
 #else
-    m_status = "Xcode Komut Satırı Araçları kurulumu açıldı. Kurulum bitince script'ler "
-               "kendiliğinden derlenir.";
+    m_status = tr("Xcode Komut Satırı Araçları kurulumu açıldı. Kurulum bitince script'ler "
+               "kendiliğinden derlenir.");
 #endif
     LOG_INFO(m_status);
 }
@@ -198,7 +200,7 @@ void EditorApp::reloadScripts(bool announce) {
     std::string error;
     ScriptModule::setModulePath(m_hotReload.moduleFile());
     if (!ScriptModule::load(error)) {
-        m_status = "Script modülü yüklenemedi: " + error;
+        m_status = tr("Script modülü yüklenemedi: ") + error;
         LOG_ERROR(m_status);
         return;
     }
@@ -215,13 +217,13 @@ void EditorApp::reloadScripts(bool announce) {
     if (!announce) return;
     char secs[32];
     std::snprintf(secs, sizeof(secs), "%.1f", m_hotReload.lastBuildSeconds());
-    m_status = std::string("Script'ler güncellendi (") + secs + " sn)" +
-               (wasPlaying ? " — oyun yeni kodla yeniden başladı" : "");
+    m_status = std::string(tr("Script'ler güncellendi (")) + secs + " sn)" +
+               (wasPlaying ? tr(" — oyun yeni kodla yeniden başladı") : "");
 }
 
 void EditorApp::startPlay() {
     m_paused = false; m_stepOnce = false;
-    if (m_playing || !m_editScene || refuseRestricted("Oynat")) return;
+    if (m_playing || !m_editScene || refuseRestricted(tr("Oynat"))) return;
     m_animation.endPreview(m_editScene.get());   // oyun önizlemesiz sahneyle başlar
     namespace fs = std::filesystem;
     // Düzenlenen sahne (kaydedilmemiş değişiklikler dahil) gizli bir klasöre
@@ -235,30 +237,32 @@ void EditorApp::startPlay() {
     if (fileName.empty()) fileName = "Sahne.json";
     const fs::path playFile = playDir / fileName;
     if (!SceneSerializer::serialize(*m_editScene, playFile.string())) {
-        m_status = "Oynatılamadı: sahne yazılamadı";
+        m_status = tr("Oynatılamadı: sahne yazılamadı");
         return;
     }
 
     // Dışarıda (çizim programında) değişen resimler oyunda güncel görünsün.
     if (const int changed = AssetManager::reloadChanged())
         LOG_INFO("Değişen " << changed << " doku yeniden yüklendi.");
+    if (const int changed = MeshLibrary::reloadChanged())
+        LOG_INFO("Değişen " << changed << " model yeniden yüklendi.");
     RuntimeScene::setMusicEnabled(m_playMusic);
     // Her Oynat taze bir oyun oturumudur (sahne kurulmadan önce: tohum, girdi,
     // boş GameData). Oyun kayıtları editörde projenin içinde kalır.
     GameSession::Options session;
-    session.saveDirectory = std::filesystem::path(m_projectRoot) / ".myengine" / "saves";
+    session.saveDirectory = std::filesystem::path(m_projectRoot) / ".crowengine" / "saves";
     m_playSession = std::make_unique<GameSession>(session);
     auto scene = std::make_shared<RuntimeScene>(playFile.string());
     if (!scene->isLoaded()) {
         m_playSession.reset();
         fs::remove_all(playDir, ec);
-        m_status = "Oynatılamadı: sahne kurulamadı (Konsol'a bakın)";
+        m_status = tr("Oynatılamadı: sahne kurulamadı (Konsol'a bakın)");
         return;
     }
     SceneManager::pushScene(scene);
     m_playing = true;
     m_selected = entt::null;
-    m_status = "Oynanıyor";
+    m_status = tr("Oynanıyor");
     LOG_INFO("Editor: PLAY");
 }
 
@@ -266,8 +270,18 @@ void EditorApp::onQuitRequested() {
     // Oyunun "Çıkış" düğmesi editörü kapatmaz: oynatma durur, sahne düzenlemeye döner.
     if (m_playing) {
         stopPlay();
-        m_status = "Oyun çıkış istedi: oynatma durduruldu";
+        m_status = tr("Oyun çıkış istedi: oynatma durduruldu");
     }
+}
+
+// Pencere odakta değilken (kullanıcı başka programda) düzenleme ekranı saniyede
+// ~10 kez çizilir (Godot'nun odak dışı düşük işlemci kipi gibi). Fare ya da
+// klavye olayı beklemeyi hemen bitirir. Oynatma, ayrı penceredeki oyunun canlı
+// bağlantısı ve otomasyon (ekran görüntüsü) tam hızda sürer.
+int EditorApp::idleWaitMs() {
+    static const bool automation = std::getenv("CROWENGINE_SCREENSHOT") || std::getenv("CROWENGINE_EDITOR_SWEEP");
+    if (automation || m_playing || m_debugClient.connected() || getWindow().hasInputFocus()) return 0;
+    return 100;
 }
 
 void EditorApp::stopPlay() {
@@ -280,7 +294,7 @@ void EditorApp::stopPlay() {
     std::filesystem::remove_all(std::filesystem::path(m_projectRoot) / kPlayTempDir, ec);
     m_playing = false;
     m_selected = entt::null;
-    m_status = "Düzenleme";
+    m_status = tr("Düzenleme");
     LOG_INFO("Editor: STOP");
 }
 
@@ -290,7 +304,7 @@ void EditorApp::stopPlay() {
 void EditorApp::spawnStressTest(int count) {
     if (!m_editScene) return;
     if (m_playing) {
-        m_status = "Stres testi için önce Play modunu durdurun.";
+        m_status = tr("Stres testi için önce Play modunu durdurun.");
         return;
     }
 
@@ -328,7 +342,7 @@ void EditorApp::spawnStressTest(int count) {
     }
     pushHistory(/*force=*/true);
     m_status = std::to_string(count) +
-        " sprite üretildi — Profiler'a ve Culled sayacına bak, sonra zoom out yap";
+        tr(" sprite üretildi — Profiler'a ve Culled sayacına bak, sonra zoom out yap");
     LOG_INFO("Stres testi: " << count << " sprite. Kamerayı gezdirerek culling'i izleyin.");
 }
 
@@ -342,9 +356,9 @@ void EditorApp::clearStressTest() {
     for (auto e : victims)
         m_editScene->destroyEntity(Entity(e, m_editScene.get()));
     if (victims.empty()) {
-        m_status = "Temizlenecek stres sprite'ı yok.";
+        m_status = tr("Temizlenecek stres sprite'ı yok.");
         return;
     }
     pushHistory(/*force=*/true);
-    m_status = std::to_string(victims.size()) + " stres sprite'ı silindi";
+    m_status = std::to_string(victims.size()) + tr(" stres sprite'ı silindi");
 }

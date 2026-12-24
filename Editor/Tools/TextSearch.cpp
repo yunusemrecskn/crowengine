@@ -1,5 +1,6 @@
 #include "Editor/Tools/TextSearch.h"
-#include "Core/FileUtil.h"
+#include "Editor/Content/AssetTypes.h"
+#include "Editor/Content/EditableText.h"
 #include <algorithm>
 #include <cctype>
 
@@ -34,17 +35,42 @@ bool skippedDirectory(const std::string& name) {
 
 } // namespace
 
-bool isTextFile(const fs::path& p) {
-    std::string ext = p.extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    static const char* kExts[] = { ".cpp", ".h", ".hpp", ".c", ".cc", ".json", ".shader", ".csv", ".md",
-                                   ".txt", ".tmj", ".glsl", ".ini", ".cmake" };
-    return std::any_of(std::begin(kExts), std::end(kExts), [&](const char* e) { return ext == e; });
+std::string searchKey(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        const auto next = i + 1 < text.size() ? static_cast<unsigned char>(text[i + 1]) : 0u;
+        char folded = 0;
+        if (c == 0xC4 && (next == 0xB1 || next == 0xB0)) folded = 'i';        // ı İ
+        else if (c == 0xC5 && (next == 0x9F || next == 0x9E)) folded = 's';   // ş Ş
+        else if (c == 0xC4 && (next == 0x9F || next == 0x9E)) folded = 'g';   // ğ Ğ
+        else if (c == 0xC3 && (next == 0xBC || next == 0x9C)) folded = 'u';   // ü Ü
+        else if (c == 0xC3 && (next == 0xB6 || next == 0x96)) folded = 'o';   // ö Ö
+        else if (c == 0xC3 && (next == 0xA7 || next == 0x87)) folded = 'c';   // ç Ç
+        if (folded) {
+            out += folded;
+            ++i;
+            continue;
+        }
+        out += fold(static_cast<char>(c));
+    }
+    return out;
 }
 
-std::vector<Match> findAll(const std::string& text, const std::string& needle, bool matchCase, bool wholeWord) {
+bool containsQuery(const std::string& text, const std::string& query) {
+    const std::string q = searchKey(query);
+    return q.empty() || searchKey(text).find(q) != std::string::npos;
+}
+
+bool isTextFile(const fs::path& p) {
+    return AssetTypes::isText(AssetTypes::lowerExtension(p));
+}
+
+std::vector<Match> findAll(const std::string& text, const std::string& needle, bool matchCase, bool wholeWord,
+                           std::size_t limit) {
     std::vector<Match> out;
-    if (needle.empty()) return out;
+    if (needle.empty() || limit == 0) return out;
     int line = 1;
     std::size_t lineStart = 0;
     for (std::size_t i = 0; i + needle.size() <= text.size(); ++i) {
@@ -55,6 +81,7 @@ std::vector<Match> findAll(const std::string& text, const std::string& needle, b
         }
         if (!matchesAt(text, i, needle, matchCase) || (wholeWord && !wholeWordAt(text, i, needle.size()))) continue;
         out.push_back({ i, needle.size(), line, static_cast<int>(i - lineStart) + 1 });
+        if (out.size() == limit) break;
         // Eşleşmenin içindeki satır sonları sayılır (çok satırlı aramada satır kaymasın).
         for (std::size_t k = i + 1; k < i + needle.size(); ++k)
             if (text[k] == '\n') { ++line; lineStart = k + 1; }
@@ -79,6 +106,11 @@ std::string replaceAll(const std::string& text, const std::string& needle, const
                        bool matchCase, bool wholeWord, int* count) {
     const std::vector<Match> matches = findAll(text, needle, matchCase, wholeWord);
     if (count) *count = static_cast<int>(matches.size());
+    return replaceMatches(text, matches, replacement);
+}
+
+std::string replaceMatches(const std::string& text, const std::vector<Match>& matches,
+                           const std::string& replacement) {
     if (matches.empty()) return text;
     std::string out;
     out.reserve(text.size());
@@ -137,7 +169,7 @@ int fuzzyScore(const std::string& query, const std::string& candidate) {
 std::vector<std::string> listProjectFiles(const fs::path& root, std::size_t maxFiles) {
     std::vector<std::string> out;
     std::error_code ec;
-    if (!fs::is_directory(root, ec)) return out;
+    if (!maxFiles || !fs::is_directory(root, ec)) return out;
     fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
     for (; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().u8string();
@@ -146,8 +178,12 @@ std::vector<std::string> listProjectFiles(const fs::path& root, std::size_t maxF
             if (skippedDirectory(name)) it.disable_recursion_pending();
             continue;
         }
-        if (name.empty() || name[0] == '.' || !it->is_regular_file(typeEc)) continue;
-        out.push_back(fs::relative(it->path(), root, typeEc).generic_u8string());
+        if (name.empty() || name[0] == '.' || it->is_symlink(typeEc) || !it->is_regular_file(typeEc)) continue;
+        const auto kind = AssetTypes::format(AssetTypes::lowerExtension(it->path())).kind;
+        if (kind == AssetTypes::Kind::Unknown || kind == AssetTypes::Kind::Meta) continue;
+        const auto rel = fs::relative(it->path(), root, typeEc);
+        if (typeEc || rel.empty() || rel.is_absolute() || *rel.begin() == "..") continue;
+        out.push_back(rel.generic_u8string());
         if (out.size() >= maxFiles) break;
     }
     std::sort(out.begin(), out.end());
@@ -156,18 +192,21 @@ std::vector<std::string> listProjectFiles(const fs::path& root, std::size_t maxF
 
 std::vector<FileHit> searchFiles(const fs::path& root, const std::string& needle, bool matchCase, std::size_t maxHits) {
     std::vector<FileHit> out;
-    if (needle.empty()) return out;
+    if (needle.empty() || !maxHits) return out;
     for (const std::string& rel : listProjectFiles(root)) {
         const fs::path path = root / fs::u8path(rel);
         if (!isTextFile(path)) continue;
-        std::string text;
-        if (!FileUtil::readFile(path, text) || text.size() > 4u * 1024u * 1024u) continue;
-        for (const Match& m : findAll(text, needle, matchCase)) {
-            std::size_t ls = text.rfind('\n', m.begin);
-            ls = ls == std::string::npos ? 0 : ls + 1;
-            std::size_t le = text.find('\n', m.begin);
-            if (le == std::string::npos) le = text.size();
-            std::string snippet = text.substr(ls, std::min<std::size_t>(le - ls, 200));
+        std::string text, error;
+        if (!EditableText::read(path, text, error, root)) continue;
+        for (const Match& m : findAll(text, needle, matchCase, false, maxHits - out.size())) {
+            const auto column = static_cast<std::size_t>(m.column - 1);
+            auto start = m.begin - (column >= 160 ? 60 : column);
+            while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xc0) == 0x80) --start;
+            std::size_t end = std::min(start + 200, text.size());
+            while (end < text.size() && (static_cast<unsigned char>(text[end]) & 0xc0) == 0x80) --end;
+            std::string snippet = text.substr(start, end - start);
+            const auto newline = snippet.find('\n');
+            if (newline != std::string::npos) snippet.resize(newline);
             const std::size_t first = snippet.find_first_not_of(" \t");
             snippet = first == std::string::npos ? std::string() : snippet.substr(first);
             // CRLF dosyalar (Windows): satır sonundaki \r ve boşluklar kırpılır.

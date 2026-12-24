@@ -1,11 +1,10 @@
 #include "Scene/SystemPipeline.h"
-#include "Core/JobSystem.h"
 #include <algorithm>
-#include <atomic>
 #include <chrono>
-#include <cstdlib>
+#include "Core/JobSystem.h"
 #include <exception>
-#include <mutex>
+#include <limits>
+#include <stdexcept>
 
 namespace {
 template <typename Stages>
@@ -13,107 +12,43 @@ auto findStage(Stages& stages, const std::string& name) {
     return std::find_if(stages.begin(), stages.end(),
                         [&](const auto& s) { return s.name == name; });
 }
-
-bool intersects(const std::vector<std::string>& a, const std::vector<std::string>& b) {
-    for (const auto& x : a)
-        if (std::find(b.begin(), b.end(), x) != b.end()) return true;
-    return false;
 }
 
-std::atomic<int>& parallelFlag() {
-    // -1: henüz okunmadı. Ortam değişkeni yalnız ilk sorguda okunur.
-    static std::atomic<int> flag{ -1 };
-    return flag;
+void SystemPipeline::insertStage(std::size_t index, std::string name, UpdateFn update) {
+    checkMutable();
+    // Reserve identity storage first so a failed allocation cannot leave the
+    // stage list and its identities out of sync.
+    if(m_stageIds.capacity()<m_stages.size()+1)
+        m_stageIds.reserve(std::max(m_stages.size()+1,m_stageIds.capacity()*2));
+    m_stages.insert(m_stages.begin()+static_cast<std::ptrdiff_t>(index),{std::move(name),std::move(update),0.f,{},{}});
+    m_stageIds.insert(m_stageIds.begin()+static_cast<std::ptrdiff_t>(index),++m_nextStageId);
 }
 
-using Clock = std::chrono::steady_clock;
-
-// Paralel dalgadaki bir sistemin çalışma kaydı.
-struct WaveJob {
-    const SystemPipeline::UpdateFn* update = nullptr;
-    float ms = 0.f;
-};
-
-struct WaveContext {
-    Scene* scene = nullptr;
-    float dt = 0.f;
-    std::vector<WaveJob>* jobs = nullptr;   // yalnız havuzda çalışacaklar
-    std::mutex errorMutex;
-    std::exception_ptr error;
-};
-
-void runJob(WaveJob& job, Scene& scene, float dt) {
-    const Clock::time_point start = Clock::now();
-    if (job.update && *job.update) (*job.update)(scene, dt);
-    job.ms = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
+void SystemPipeline::add(std::string name, UpdateFn update) {
+    insertStage(m_stages.size(),std::move(name),std::move(update));
 }
 
-void runWaveRange(int start, int end, std::uint32_t, void* raw) {
-    auto* ctx = static_cast<WaveContext*>(raw);
-    for (int i = start; i < end; ++i) {
-        try { runJob((*ctx->jobs)[static_cast<std::size_t>(i)], *ctx->scene, ctx->dt); }
-        catch (...) {
-            std::lock_guard<std::mutex> lock(ctx->errorMutex);
-            if (!ctx->error) ctx->error = std::current_exception();
-        }
-    }
-}
-} // namespace
-
-bool SystemPipeline::Access::conflictsWith(const Access& other) const {
-    if (exclusive || other.exclusive) return true;
-    return intersects(writes, other.writes) || intersects(writes, other.reads)
-        || intersects(other.writes, reads);
-}
-
-void SystemPipeline::setParallel(bool enabled) { parallelFlag().store(enabled ? 1 : 0); }
-
-bool SystemPipeline::parallelEnabled() {
-    int v = parallelFlag().load();
-    if (v < 0) {
-        const char* env = std::getenv("MYENGINE_PARALLEL_SYSTEMS");
-        v = (env && env[0] == '0') ? 0 : 1;
-        parallelFlag().store(v);
-    }
-    return v == 1;
-}
-
-std::vector<int> SystemPipeline::planWaves(const std::vector<Access>& segment) {
-    // Her sistem, kendisinden önce gelen ve onunla çakışan sistemlerin en
-    // geç dalgasından bir sonraki dalgaya yerleşir: çakışanların kayıt sırası
-    // korunur, çakışmayanlar öne kayıp birlikte çalışır.
-    std::vector<int> waves(segment.size(), 0);
-    for (std::size_t i = 0; i < segment.size(); ++i) {
-        int wave = 0;
-        for (std::size_t j = 0; j < i; ++j)
-            if (segment[i].conflictsWith(segment[j])) wave = std::max(wave, waves[j] + 1);
-        waves[i] = wave;
-    }
-    return waves;
-}
-
-void SystemPipeline::add(std::string name, UpdateFn update, Access access) {
-    m_stages.push_back({ std::move(name), std::move(update), 0.f, std::move(access) });
-}
-
-bool SystemPipeline::insertBefore(const std::string& anchor, std::string name, UpdateFn update, Access access) {
+bool SystemPipeline::insertBefore(const std::string& anchor, std::string name, UpdateFn update) {
     const auto it = findStage(m_stages, anchor);
     if (it == m_stages.end()) return false;
-    m_stages.insert(it, { std::move(name), std::move(update), 0.f, std::move(access) });
+    insertStage(static_cast<std::size_t>(it-m_stages.begin()),std::move(name),std::move(update));
     return true;
 }
 
-bool SystemPipeline::insertAfter(const std::string& anchor, std::string name, UpdateFn update, Access access) {
+bool SystemPipeline::insertAfter(const std::string& anchor, std::string name, UpdateFn update) {
     const auto it = findStage(m_stages, anchor);
     if (it == m_stages.end()) return false;
-    m_stages.insert(it + 1, { std::move(name), std::move(update), 0.f, std::move(access) });
+    insertStage(static_cast<std::size_t>(it-m_stages.begin())+1,std::move(name),std::move(update));
     return true;
 }
 
 bool SystemPipeline::remove(const std::string& name) {
+    checkMutable();
     const auto it = findStage(m_stages, name);
     if (it == m_stages.end()) return false;
+    const auto index=it-m_stages.begin();
     m_stages.erase(it);
+    m_stageIds.erase(m_stageIds.begin()+index);
     return true;
 }
 
@@ -121,93 +56,118 @@ bool SystemPipeline::contains(const std::string& name) const {
     return findStage(m_stages, name) != m_stages.end();
 }
 
-bool SystemPipeline::setAccess(const std::string& name, Access access) {
-    const auto it = findStage(m_stages, name);
-    if (it == m_stages.end()) return false;
-    it->access = std::move(access);
-    return true;
+void SystemPipeline::checkMutable() const {
+    if (m_preparedActive) throw std::logic_error("Pipeline mutation during prepared work");
+}
+void SystemPipeline::clear() {
+    checkMutable(); m_stages.clear(); m_stageIds.clear();
+}
+void SystemPipeline::addPrepared(std::string name, Access access, PrepareFn prepare) {
+    if (!prepare) throw std::invalid_argument("Prepared stage needs a prepare callback");
+    add(std::move(name), {});
+    m_stages.back().access = std::move(access);
+    m_stages.back().prepare = std::move(prepare);
 }
 
 void SystemPipeline::run(Scene& scene, float dt, std::vector<std::string>* trace) {
-    const bool parallel = parallelEnabled() && JobSystem::get().workerCount() > 1;
-    // İndeksle: sistem listeyi değiştirse de yineleyici geçersizleşmez. Çalışan
-    // sistemin kopyası çağrılır (kendini silen sistem kendi işlevini yok etmesin).
-    for (std::size_t i = 0; i < m_stages.size();) {
-        // Art arda bildirimli (exclusive olmayan) sistemlerden bir parça.
-        std::size_t last = i;
-        if (parallel)
-            while (last < m_stages.size() && !m_stages[last].access.exclusive) ++last;
-        if (last - i >= 2) {
-            runSegment(scene, dt, i, last, trace);
-            i = last;
+    checkMutable();
+    using Clock = std::chrono::steady_clock;
+    const auto order = m_stageIds;
+    m_lastParallelJobs = 0;
+    auto locate = [&](std::uint64_t id) {
+        return std::find(m_stageIds.begin(), m_stageIds.end(), id);
+    };
+    auto record = [&](std::uint64_t id, float ms) {
+        auto it = locate(id);
+        if (it != m_stageIds.end()) m_stages[it-m_stageIds.begin()].lastMs = ms;
+    };
+    auto overlaps = [](const auto& a, const auto& b) {
+        for (const auto& key : a)
+            if (std::find(b.begin(), b.end(), key) != b.end()) return true;
+        return false;
+    };
+    struct Pending {
+        std::uint64_t id;
+        Stage stage;
+        Work work;
+        std::vector<float> times;
+        std::vector<std::exception_ptr> errors;
+        JobSystem::Task* task = nullptr;
+        float ownerMs = 0;
+        Clock::time_point submitted;
+    };
+    for (std::size_t cursor=0; cursor<order.size();) {
+        auto it = locate(order[cursor]);
+        if (it == m_stageIds.end()) { ++cursor; continue; }
+        const Stage stage = m_stages[it-m_stageIds.begin()];
+        if (!stage.prepare) {
+            ++cursor;
+            if (trace) trace->push_back(stage.name);
+            const auto start = Clock::now();
+            if (stage.update) stage.update(scene, dt);
+            record(order[cursor-1], std::chrono::duration<float,std::milli>(Clock::now()-start).count());
             continue;
         }
-        const std::string name = m_stages[i].name;
-        const UpdateFn update = m_stages[i].update;
-        if (trace) trace->push_back(name);
-        const Clock::time_point start = Clock::now();
-        if (update) update(scene, dt);
-        const float ms = std::chrono::duration<float, std::milli>(Clock::now() - start).count();
-        if (i < m_stages.size() && m_stages[i].name == name) {
-            m_stages[i].lastMs = ms;
-            m_stages[i].lastWave = -1;
+        std::vector<Pending> wave;
+        while (cursor<order.size()) {
+            it = locate(order[cursor]);
+            if (it == m_stageIds.end()) { ++cursor; continue; }
+            const Stage candidate = m_stages[it-m_stageIds.begin()];
+            if (!candidate.prepare) break;
+            bool conflict = false;
+            for (const auto& prior : wave) {
+                const auto& a=prior.stage.access; const auto& b=candidate.access;
+                conflict |= overlaps(a.writes,b.reads) || overlaps(a.writes,b.writes) || overlaps(a.reads,b.writes);
+            }
+            if (conflict) break;
+            Pending pending{}; pending.id=order[cursor++]; pending.stage=candidate;
+            wave.push_back(std::move(pending));
         }
-        ++i;
-    }
-}
-
-void SystemPipeline::runSegment(Scene& scene, float dt, std::size_t first, std::size_t last,
-                                std::vector<std::string>* trace) {
-    const std::size_t count = last - first;
-    // Parça çalışırken liste değişmez (bildirimli sistem boru hattına dokunmaz),
-    // yine de işlevler kopyalanır: aynı kurala uyan exclusive yol gibi.
-    std::vector<UpdateFn> updates(count);
-    std::vector<Access> access(count);
-    for (std::size_t k = 0; k < count; ++k) {
-        updates[k] = m_stages[first + k].update;
-        access[k] = m_stages[first + k].access;
-        if (trace) trace->push_back(m_stages[first + k].name);
-    }
-    for (const Access& a : access)
-        if (a.prepare) a.prepare(scene);
-    const std::vector<int> waves = planWaves(access);
-    const int waveCount = waves.empty() ? 0 : *std::max_element(waves.begin(), waves.end()) + 1;
-    std::vector<float> ms(count, 0.f);
-
-    for (int w = 0; w < waveCount; ++w) {
-        std::vector<std::size_t> onMain, onPool;
-        for (std::size_t k = 0; k < count; ++k) {
-            if (waves[k] != w) continue;
-            (access[k].mainThread ? onMain : onPool).push_back(k);
+        m_preparedActive = true;
+        try {
+            // Prepare the whole wave before any worker starts. All pointers and
+            // task contexts remain stable until every submitted task is joined.
+            for (auto& job : wave) {
+                if (trace) trace->push_back(job.stage.name);
+                const auto start=Clock::now();
+                job.work=job.stage.prepare(scene,dt);
+                if (job.work.items > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+                    throw std::length_error("Prepared work exceeds JobSystem range");
+                job.ownerMs=std::chrono::duration<float,std::milli>(Clock::now()-start).count();
+                const auto workers=JobSystem::get().workerCount();
+                job.times.resize(workers); job.errors.resize(workers);
+            }
+            auto execute = +[](int begin,int end,std::uint32_t worker,void* context) {
+                auto& job=*static_cast<Pending*>(context);
+                try { job.work.execute(static_cast<std::size_t>(begin),static_cast<std::size_t>(end)); }
+                catch (...) { job.errors[worker]=std::current_exception(); }
+                job.times[worker]=std::chrono::duration<float,std::milli>(Clock::now()-job.submitted).count();
+            };
+            for (auto& job : wave) {
+                if (!job.work.execute || !job.work.items) continue;
+                job.submitted=Clock::now();
+                const auto grain=std::max<std::size_t>(1,job.work.minGrain);
+                if (m_parallelEnabled && JobSystem::get().workerCount()>1 && job.work.items/grain>=2) {
+                    job.task=JobSystem::get().enqueue(execute,&job,static_cast<int>(job.work.items),
+                        static_cast<int>(std::min<std::size_t>(grain,std::numeric_limits<int>::max())));
+                    ++m_lastParallelJobs;
+                } else execute(0,static_cast<int>(job.work.items),JobSystem::currentWorkerIndex(),&job);
+            }
+            for (auto& job : wave) { JobSystem::get().finish(job.task); job.task=nullptr; }
+            for (auto& job : wave)
+                for (auto& error : job.errors) if (error) std::rethrow_exception(error);
+        } catch (...) {
+            for (auto& job : wave) if (job.task) JobSystem::get().finish(job.task);
+            m_preparedActive=false;
+            throw;
         }
-        // Havuza gidecek tek iş varsa ve ana iş parçacığında iş yoksa ayrıca
-        // kuyruğa koymaya değmez: çağıranda çalışır.
-        if (onMain.empty() && onPool.size() == 1) { onMain.swap(onPool); }
-
-        std::vector<WaveJob> jobs(onPool.size());
-        for (std::size_t j = 0; j < onPool.size(); ++j) jobs[j].update = &updates[onPool[j]];
-        WaveContext ctx;
-        ctx.scene = &scene;
-        ctx.dt = dt;
-        ctx.jobs = &jobs;
-        JobSystem::Task* task = jobs.empty() ? nullptr
-            : JobSystem::get().enqueue(&runWaveRange, &ctx, static_cast<int>(jobs.size()), 1);
-
-        std::exception_ptr mainError;
-        for (const std::size_t k : onMain) {
-            WaveJob job{ &updates[k] };
-            try { runJob(job, scene, dt); }
-            catch (...) { if (!mainError) mainError = std::current_exception(); }
-            ms[k] = job.ms;
+        m_preparedActive=false;
+        // Commit in registration order, after the full wave has joined.
+        for (auto& job : wave) {
+            const auto start=Clock::now();
+            if (job.work.complete) job.work.complete();
+            const float compute=*std::max_element(job.times.begin(),job.times.end());
+            record(job.id, job.ownerMs+compute+std::chrono::duration<float,std::milli>(Clock::now()-start).count());
         }
-        if (task) JobSystem::get().finish(task);
-        for (std::size_t j = 0; j < onPool.size(); ++j) ms[onPool[j]] = jobs[j].ms;
-        if (mainError) std::rethrow_exception(mainError);
-        if (ctx.error) std::rethrow_exception(ctx.error);
-    }
-
-    for (std::size_t k = 0; k < count && first + k < m_stages.size(); ++k) {
-        m_stages[first + k].lastMs = ms[k];
-        m_stages[first + k].lastWave = waves[k];
     }
 }

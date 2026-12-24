@@ -7,7 +7,7 @@
 #include <regex>
 #include <sstream>
 
-#if MYENGINE_HAS_SHADER_COMPILER
+#if CROWENGINE_HAS_SHADER_COMPILER
 // glslang ayrı dosyada (ShaderSpirv.cpp): iki kütüphanenin spirv.hpp başlıkları
 // aynı koruma adını kullanır; aynı çeviri biriminde SPIRV-Cross'un yapıları
 // glslang'ın tanımlarıyla derlenir ve bellek düzeni bozulur.
@@ -26,7 +26,7 @@
 #else
 #include <spirv_cross/spirv_msl.hpp>
 #endif
-#define MYENGINE_SHADER_MSL 1
+#define CROWENGINE_SHADER_MSL 1
 #endif
 #endif
 
@@ -456,9 +456,27 @@ const char* const kLighting = R"(
     }
 )";
 
+// _me_shadowAngle: yerleşik shader'lardaki shadowAngle ile aynı polinom (atan
+// yerine; bkz. batch.metal). Özel ve yerleşik ışıklandırma aynı dilimi seçer.
 const char* const kShadowFunction = R"(
+float _me_shadowAngle(float y, float x) {
+    const float ax = abs(x), ay = abs(y);
+    const float a = min(ax, ay) / max(max(ax, ay), 1e-20);
+    const float s = a * a;
+    float r = -0.013480470;
+    r = r * s + 0.057477314;
+    r = r * s - 0.121239071;
+    r = r * s + 0.195635925;
+    r = r * s - 0.332994597;
+    r = r * s + 0.999995630;
+    r *= a;
+    r = ay > ax ? 1.570796327 - r : r;
+    r = x < 0.0 ? 3.141592654 - r : r;
+    return y < 0.0 ? -r : r;
+}
+
 float _me_shadowFactor(float row, vec2 d, float dist, float soft) {
-    const float u = atan(d.y, d.x) * 0.15915494 + 0.5;
+    const float u = _me_shadowAngle(d.y, d.x) * 0.15915494 + 0.5;
     const float v = (row + 0.5) / max(_me_L.info.z, 1.0);
     float lit = 0.0;
     for (int k = -2; k <= 2; ++k) {
@@ -789,7 +807,7 @@ void fragment() {
 // ═══════════════════════════════════════════════════════════════════════════
 //  Derleme (glslang + SPIRV-Cross)
 // ═══════════════════════════════════════════════════════════════════════════
-#if MYENGINE_HAS_SHADER_COMPILER
+#if CROWENGINE_HAS_SHADER_COMPILER
 
 namespace {
 
@@ -822,7 +840,7 @@ bool crossCompileGL(const std::vector<std::uint32_t>& spirv, std::string& out, s
     }
 }
 
-#if MYENGINE_SHADER_MSL
+#if CROWENGINE_SHADER_MSL
 bool crossCompileMSL(const std::vector<std::uint32_t>& spirv, std::string& out, std::string& error,
                      bool vertex = false) {
     try {
@@ -897,7 +915,7 @@ bool ShaderCompiler::compile(const std::string& source, RenderBackend backend, C
                     return false;
         return true;
     case RenderBackend::Metal:
-#if MYENGINE_SHADER_MSL
+#if CROWENGINE_SHADER_MSL
         if (!crossCompileMSL(out.spirv, out.msl, error)) return false;
         if (out.info.hasVertex)
             for (int mesh = 0; mesh < 2; ++mesh)
@@ -914,7 +932,7 @@ bool ShaderCompiler::compile(const std::string& source, RenderBackend backend, C
     return true;
 }
 
-#else  // !MYENGINE_HAS_SHADER_COMPILER
+#else  // !CROWENGINE_HAS_SHADER_COMPILER
 
 bool ShaderCompiler::available() { return false; }
 

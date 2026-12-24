@@ -31,11 +31,11 @@ struct LevelScript : Script {
             sf::resetLevelProgress(file);
             saveGame();
         }
-        hideUI("SonucPanel");
+        hideUI("Sonuç Paneli");
         sf::setPanelAlpha(*this, "Perde", 1.f);   // açılışta karanlıktan belirir
         fadeT = 0.35f;
-        sf::setLabelAlpha(*this, "BolumAdi", 0.f);
-        sf::setLabelAlpha(*this, "BolumAlt", 0.f);
+        sf::setLabelAlpha(*this, "Bölüm Adı", 0.f);
+        sf::setLabelAlpha(*this, "Bölüm Alt Yazısı", 0.f);
         sf::setLabelAlpha(*this, "Bildirim", 0.f);
 
         on<sf::FlamesChanged>([this](const sf::FlamesChanged& e) { showFlames(e.flames, e.maxFlames); });
@@ -57,7 +57,7 @@ struct LevelScript : Script {
             deathT = 0.f;
         });
         on<sf::BeaconLit>([this](const sf::BeaconLit&) { finish(); });
-        onClick("SonucDevam", [this] {
+        onClick("Devam Düğmesi", [this] {
             playSound("sfx/ui_accept.wav", 0.6f);
             loadScene(next, 0.9f);
         });
@@ -70,8 +70,8 @@ struct LevelScript : Script {
         // Bölüm adı: belirir, durur, kaybolur.
         bannerT += dt;
         const float a = bannerT < 0.8f ? bannerT / 0.8f : (bannerT < 3.2f ? 1.f : std::max(0.f, 1.f - (bannerT - 3.2f) / 1.f));
-        sf::setLabelAlpha(*this, "BolumAdi", a);
-        sf::setLabelAlpha(*this, "BolumAlt", a * 0.8f);
+        sf::setLabelAlpha(*this, "Bölüm Adı", a);
+        sf::setLabelAlpha(*this, "Bölüm Alt Yazısı", a * 0.8f);
 
         if (toastT >= 0.f) {
             toastT += dt;
@@ -120,7 +120,7 @@ struct LevelScript : Script {
         const std::string cp = GameData::getString(sf::key::checkpoint);
         if (!cp.empty()) {
             if (Entity torch = find(cp); torch)
-                if (Entity pl = find("Player"); pl)
+                if (Entity pl = find("Oyuncu"); pl)
                     Hierarchy::setWorldPosition(reg(), pl.getHandle(), sf::worldPos(*this, torch) + glm::vec2(28.f, -18.f));
             bannerT = 2.6f;   // kontrol noktasından dönüşte bölüm adı kısa görünür
         }
@@ -137,26 +137,26 @@ struct LevelScript : Script {
         GameData::setInt("sf.run.sparkTotal", GameData::getInt("sf.run.sparkTotal") + sparkTotal);
         sf::resetLevelProgress(next);   // "Devam et" artık sonraki bölümden açar
         saveGame();
-        setUIText("SonucSure", tr("SONUC_SURE", { sf::formatTime(time) }));
-        setUIText("SonucKivilcim", tr("SONUC_KIVILCIM", { std::to_string(sparks), std::to_string(sparkTotal) }));
-        setUIText("SonucOlum", tr("SONUC_OLUM", { std::to_string(deaths) }));
+        setUIText("Sonuç Süresi", tr("SONUC_SURE", { sf::formatTime(time) }));
+        setUIText("Sonuç Kıvılcımı", tr("SONUC_KIVILCIM", { std::to_string(sparks), std::to_string(sparkTotal) }));
+        setUIText("Sonuç Ölümü", tr("SONUC_OLUM", { std::to_string(deaths) }));
         after(0.6f, [this] {
-            showUI("SonucPanel");
-            focusUI("SonucDevam");
+            showUI("Sonuç Paneli");
+            focusUI("Devam Düğmesi");
             playSound("sfx/ui_accept.wav", 0.5f);
         });
     }
 
     void showFlames(int flames, int maxFlames) {
         for (int i = 1; i <= std::max(3, maxFlames); ++i)
-            showUI("Alev" + std::to_string(i) + "Dolu", i <= flames);
+            showUI("Alev " + std::to_string(i) + " Dolu", i <= flames);
     }
     void updateSparks() {
-        setUIText("KivilcimSayi", std::to_string(GameData::getInt(sf::key::sparks)) + " / " + std::to_string(sparkTotal));
+        setUIText("Kıvılcım Sayısı", std::to_string(GameData::getInt(sf::key::sparks)) + " / " + std::to_string(sparkTotal));
     }
     void toast(const std::string& key) {
         setUIText("Bildirim", key);
         toastT = 0.f;
     }
 };
-MYENGINE_REGISTER_SCRIPT(LevelScript, "Level");
+CROWENGINE_REGISTER_SCRIPT(LevelScript, "Level");

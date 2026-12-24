@@ -1,4 +1,5 @@
 #include "Editor/Tools/NativeFileDialog.h"
+#include "Editor/UI/EditorLang.h"
 
 #import <AppKit/AppKit.h>
 
@@ -15,7 +16,7 @@ std::optional<std::filesystem::path> choose(const std::string& title,
         panel.allowsMultipleSelection = NO;
         panel.resolvesAliases = YES;
         panel.treatsFilePackagesAsDirectories = NO;
-        panel.prompt = foldersOnly ? @"Projeyi Aç" : @"Projeye Ekle";
+        panel.prompt = [NSString stringWithUTF8String:foldersOnly ? tr("Projeyi Aç") : tr("Projeye Ekle")];
 
         if (!initial.empty()) {
             NSString* path = [NSString stringWithUTF8String:initial.string().c_str()];
@@ -46,7 +47,7 @@ bool moveToTrash(const std::filesystem::path& path, std::string* error) {
     @autoreleasepool {
         NSString* text = [NSString stringWithUTF8String:path.u8string().c_str()];
         if (!text) {
-            if (error) *error = "Yol okunamadı";
+            if (error) *error = tr("Yol okunamadı");
             return false;
         }
         NSError* failure = nil;
@@ -55,7 +56,7 @@ bool moveToTrash(const std::filesystem::path& path, std::string* error) {
                                                      error:&failure])
             return true;
         if (error)
-            *error = failure ? std::string(failure.localizedDescription.UTF8String) : "Çöp Sepeti'ne taşınamadı";
+            *error = failure ? std::string(failure.localizedDescription.UTF8String) : tr("Çöp Sepeti'ne taşınamadı");
         return false;
     }
 }

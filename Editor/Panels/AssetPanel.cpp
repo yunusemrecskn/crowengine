@@ -1,11 +1,20 @@
 #include "Editor/Panels/AssetPanel.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Utf8.h"
 #include "Assets/AssetManager.h"
 #include "Assets/AssetMeta.h"
 #include "Editor/Content/AssetTypes.h"
+#include "Editor/Content/FileGuide.h"
+#include "Editor/Content/EntityTemplates.h"
+#include "Scene/SceneSerializer.h"
+#include "Core/FileUtil.h"
+#include "Platform/Process.h"
+#include <atomic>
 #include "Editor/Content/ScriptTemplates.h"
 #include "Renderer/ShaderCompiler.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/UI/EditorWidgets.h"
+#include "Editor/UI/EditorAnim.h"
 #include "Editor/Tools/NativeFileDialog.h"
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
 
@@ -73,24 +82,6 @@ bool isSceneJson(const fs::path& path) {
     return scene;
 }
 
-const char* kindLabel(const AssetPanel::Entry& entry) {
-    if (entry.directory) return "klasör";
-    if (entry.prefab) return "prefab";
-    if (entry.extension == ".tmj" || entry.extension == ".tsj") return "tilemap";
-    if (entry.name == "project.json") return "proje ayarı";
-    if (entry.name == "input.json") return "girdi haritası";
-    if (entry.extension == ".json") return entry.scene ? "sahne" : "veri (JSON)";
-    if (entry.extension == ".csv") return "tablo (CSV)";
-    if (isImage(entry.extension)) return "görsel";
-    if (isAudio(entry.extension)) return "ses";
-    if (AssetTypes::isFont(entry.extension)) return "font";
-    if (isGameScript(entry.extension)) return "script";
-    if (isCppHeader(entry.extension)) return "başlık";
-    if (AssetTypes::isShader(entry.extension)) return "shader";
-    if (isEditableText(entry.extension)) return "metin";
-    return "dosya";
-}
-
 EditorUI::Icon entryIcon(const AssetPanel::Entry& entry) {
     if (entry.directory) return EditorUI::Icon::Folder;
     if (entry.prefab) return EditorUI::Icon::Copy;
@@ -146,8 +137,8 @@ const ImportOption kImportOptions[] = {
 std::string sizeText(std::uintmax_t bytes) {
     char buffer[32];
     if (bytes < 1024) std::snprintf(buffer, sizeof(buffer), "%u B", static_cast<unsigned>(bytes));
-    else if (bytes < 1024u * 1024u) std::snprintf(buffer, sizeof(buffer), "%.1f KB", bytes / 1024.0);
-    else std::snprintf(buffer, sizeof(buffer), "%.1f MB", bytes / (1024.0 * 1024.0));
+    else if (bytes < 1024u * 1024u) std::snprintf(buffer, sizeof(buffer), tr("%.1f KB"), bytes / 1024.0);
+    else std::snprintf(buffer, sizeof(buffer), tr("%.1f MB"), bytes / (1024.0 * 1024.0));
     std::string text = buffer;
     std::replace(text.begin(), text.end(), '.', ',');
     return text;
@@ -158,16 +149,32 @@ void drawReferenceList(const std::vector<AssetRefactor::FileRefs>& refs) {
     const std::size_t shown = std::min<std::size_t>(refs.size(), 5);
     for (std::size_t i = 0; i < shown; ++i)
         ImGui::TextDisabled("    %s  (%d)", refs[i].path.c_str(), refs[i].count);
-    if (refs.size() > shown) ImGui::TextDisabled("    ... ve %d dosya daha", static_cast<int>(refs.size() - shown));
+    if (refs.size() > shown) ImGui::TextDisabled(tr("    ... ve %d dosya daha"), static_cast<int>(refs.size() - shown));
 }
 
 } // namespace
 
-bool AssetPanel::isSceneFile(const std::string& path) { return isSceneJson(fs::u8path(path)); }
+bool AssetPanel::isSceneFile(const std::string& path) {
+    const auto file = fs::u8path(path);
+    return AssetTypes::lowerExtension(file) == ".json" && isSceneJson(file);
+}
+
+const char* AssetPanel::kindLabel(const Entry& entry) const {
+    if (entry.directory) return tr("klasör");
+    if (entry.prefab) return "Prefab";
+    if (entry.scene) return tr("Sahne");
+    const auto rel = entry.path.lexically_relative(m_root);
+    if (rel == "project.json") return tr("proje ayarı");
+    if (rel == "input.json") return tr("girdi haritası");
+    if (AssetTypes::isTranslationTable(rel)) return tr("Çeviri tablosu");
+    if (isGameScript(entry.extension) && AssetTypes::inScripts(rel)) return tr("Oyun script'i");
+    return FileGuide::title(AssetTypes::format(entry.extension).kind);
+}
 
 void AssetPanel::setStatus(std::string message, bool error) {
     m_status = std::move(message);
     m_statusError = error;
+    m_statusTime = ImGui::GetCurrentContext() ? ImGui::GetTime() : 0.0;
 }
 
 void AssetPanel::setRoot(const std::string& root) {
@@ -179,7 +186,7 @@ bool AssetPanel::setRootPath(const fs::path& requested, bool notify) {
     const fs::path absolute = fs::absolute(requested, ec);
     const fs::path resolved = ec ? fs::path{} : fs::weakly_canonical(absolute, ec);
     if (ec || resolved.empty() || !fs::is_directory(resolved, ec)) {
-        setStatus("Proje klasörü bulunamadı: " + requested.string(), true);
+        setStatus(tr("Proje klasörü bulunamadı: ") + requested.string(), true);
         return false;
     }
     if (notify && !m_root.empty() && resolved != m_root &&
@@ -189,12 +196,18 @@ bool AssetPanel::setRootPath(const fs::path& requested, bool notify) {
     }
     if (m_hiddenRootAnchor.empty() && !m_hiddenRoot.empty())
         m_hiddenRootAnchor = resolved;
+    if (resolved != m_root) {
+        m_openOverwrite = false;
+        m_pendingImport.clear();
+        m_importDestination.clear();
+        m_importResult.clear();
+    }
     m_root = resolved;
     m_current = resolved;
     m_selected.clear();
-    m_filter.clear();
+    m_filter[0] = '\0';
     refresh();
-    setStatus("Proje açıldı: " + m_root.filename().string());
+    setStatus(tr("Proje açıldı: ") + m_root.filename().string());
     if (notify && onRootChanged) onRootChanged(m_root.string());
     return true;
 }
@@ -221,7 +234,7 @@ void AssetPanel::goHome() {
 
 void AssetPanel::chooseProjectRoot() {
     if (auto selected = NativeFileDialog::chooseFolder(
-            "Oyun projesini aç", m_root)) {
+            tr("Oyun projesini aç"), m_root)) {
         setRootPath(*selected, true);
     }
 #if !defined(__APPLE__) && !defined(_WIN32)
@@ -234,7 +247,7 @@ void AssetPanel::chooseProjectRoot() {
 
 void AssetPanel::chooseFileToImport() {
     if (auto selected = NativeFileDialog::chooseFile(
-            "Projeye dosya ekle", m_current)) {
+            tr("Projeye dosya ekle"), m_current)) {
         requestImport(*selected);
     }
 #if !defined(__APPLE__) && !defined(_WIN32)
@@ -268,7 +281,7 @@ bool AssetPanel::navigateTo(const fs::path& directory) {
     std::error_code ec;
     const fs::path resolved = fs::weakly_canonical(directory, ec);
     if (ec || !fs::is_directory(resolved, ec) || !isInsideRoot(resolved)) {
-        setStatus("Bu klasör proje kökünün dışında.", true);
+        setStatus(tr("Bu klasör proje kökünün dışında."), true);
         return false;
     }
     m_current = resolved;
@@ -293,9 +306,9 @@ bool AssetPanel::isHidden(const fs::directory_entry& entry) const {
         m_hiddenRoot.count(folded)) return true;
 
     static const std::unordered_set<std::string> blockedExtensions = {
-        ".o", ".obj", ".a", ".lib", ".dll", ".exe", ".dylib", ".so", ".pdb",
-        ".ilk", ".exp", ".sln", ".vcxproj", ".filters", ".user", ".cmake",
-        ".ninja", ".make", ".log", ".tmp", ".bak",
+        ".o", ".a", ".lib", ".dll", ".exe", ".dylib", ".so", ".pdb",
+        ".ilk", ".exp", ".sln", ".vcxproj", ".filters", ".user",
+        ".ninja", ".make", ".tmp", ".bak",
         ".meta",   // varlığın içe aktarma ayarı: dosyanın sağ tık menüsünden değişir
     };
     const std::string extension = lower(entry.path().extension().string());
@@ -312,7 +325,7 @@ void AssetPanel::rebuildCache() {
                                     fs::directory_options::skip_permission_denied,
                                     ec);
     if (ec) {
-        setStatus("Klasör okunamadı: " + ec.message(), true);
+        setStatus(tr("Klasör okunamadı: ") + ec.message(), true);
         return;
     }
 
@@ -325,10 +338,9 @@ void AssetPanel::rebuildCache() {
 
         Entry entry;
         entry.path = item.path();
-        entry.name = item.path().filename().string();
+        entry.name = item.path().filename().u8string();
         entry.directory = directory;
-        entry.extension = directory ? std::string{} :
-                          lower(item.path().extension().string());
+        entry.extension = directory ? std::string{} : AssetTypes::lowerExtension(item.path());
         entry.prefab = !directory && hasSuffix(lower(entry.name), ".prefab.json");
         entry.scene = !directory && !entry.prefab && entry.extension == ".json" &&
                       isSceneJson(entry.path);
@@ -338,87 +350,112 @@ void AssetPanel::rebuildCache() {
     std::sort(m_entries.begin(), m_entries.end(),
         [](const Entry& a, const Entry& b) {
             if (a.directory != b.directory) return a.directory > b.directory;
-            return lower(a.name) < lower(b.name);
+            return Utf8::searchKey(a.name) < Utf8::searchKey(b.name);
         });
 }
 
-// Tek satırlık başlık: [← ⌂ ⟳]  Proje > klasör > ...        [ara...] [+][⇩][📁]
-// Panel darsa arama ve eylemler ikinci satıra iner; hiçbir şey kırpılmaz.
-void AssetPanel::drawToolbar() {
+// Başlığın + listesi ve boş alana sağ tık: yeni dosya/klasör.
+void AssetPanel::drawCreateItems() {
     using EditorUI::Icon;
-    using EditorUI::ToolButton;
-    const ImVec2 BTN(28.f, 26.f);
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float rightEdge = ImGui::GetWindowContentRegionMax().x;
-
-    const bool canGoUp = !m_current.empty() && m_current != m_root;
-    if (ToolButton("project_back", Icon::Back, false, canGoUp, "Üst klasöre dön", BTN))
-        navigateTo(m_current.parent_path());
-    ImGui::SameLine();
-    if (ToolButton("project_home", Icon::Home, false, true, "Proje köküne dön", BTN))
-        goHome();
-    ImGui::SameLine();
-    if (ToolButton("project_refresh", Icon::Refresh, false, true,
-                   "Dosya listesini yenile", BTN))
-        refresh();
-    ImGui::SameLine(0.f, 12.f);
-    ImGui::AlignTextToFramePadding();
-    drawBreadcrumbs();
-
-    // Sağ grup: arama + üç eylem ikonu.
-    const float searchW = 200.f;
-    const float actionsW = BTN.x * 3.f + gap * 2.f;
-    const float groupW = searchW + gap + actionsW;
-    const float afterCrumbs = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
-    if (rightEdge - afterCrumbs >= groupW + 24.f) {
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(rightEdge - groupW);
-        ImGui::SetNextItemWidth(searchW);
-    } else {
-        ImGui::SetNextItemWidth(std::max(60.f, rightEdge - ImGui::GetCursorPosX()
-                                                   - actionsW - gap));
-    }
-    char filterBuffer[256]{};
-    std::strncpy(filterBuffer, m_filter.c_str(), sizeof(filterBuffer) - 1);
-    if (ImGui::InputTextWithHint("##project_filter", "Ara...",
-                                 filterBuffer, sizeof(filterBuffer)))
-        m_filter = filterBuffer;
-
-    ImGui::SameLine();
-    if (ToolButton("project_new", Icon::Plus, false, true,
-                   "Yeni: klasör, metin, C++ dosyası, oyun scripti veya shader", BTN))
-        m_openCreateMenu = true;
-    ImGui::SameLine();
-    if (ToolButton("project_import", Icon::Import, false, true,
-                   "Dosya ekle\nBilgisayardan dosya seçip bu klasöre kopyalar", BTN))
-        chooseFileToImport();
-    ImGui::SameLine();
-    if (ToolButton("project_open", Icon::Folder, false, true,
-                   "Başka bir oyun proje klasörü aç", BTN))
-        chooseProjectRoot();
+    if (ImGui::MenuItem(tr("Klasör"))) beginCreateFolder();
+    if (ImGui::MenuItem(tr("Sahne"))) beginCreateFile(3);
+    if (ImGui::MenuItem(tr("Oyun scripti (C++)"))) beginCreateFile(1);
+    if (ImGui::MenuItem(tr("Shader"))) beginCreateFile(2);
+    if (ImGui::MenuItem(tr("Metin dosyası"))) beginCreateFile(0);
+    ImGui::Separator();
+    if (ImGui::MenuItem(tr("Bilgisayardan dosya ekle..."))) chooseFileToImport();
 }
 
+// Konum: [‹]  Proje › Assets › sprites
+// Her parça tıklanınca oraya gider ve sürüklenen dosyayı kabul eder; dar
+// panelde baştaki parçalar "…" olur.
 void AssetPanel::drawBreadcrumbs() {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(7.f, 4.f));
-    if (ImGui::SmallButton("Proje")) goHome();
-    acceptMoveDrop(m_root);
+    using EditorUI::Icon;
+    const auto& pal = EditorTheme::pal();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float h = ImGui::GetTextLineHeight() + 10.f;
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const float availW = ImGui::GetContentRegionAvail().x;
 
+    struct Crumb { std::string label; fs::path path; };
+    std::vector<Crumb> crumbs{ { m_root.filename().u8string(), m_root } };
+    if (crumbs.front().label.empty()) crumbs.front().label = tr("Proje");
     std::error_code ec;
-    const fs::path relative = fs::relative(m_current, m_root, ec);
-    fs::path accumulated = m_root;
-    if (!ec && relative != ".") {
-        for (const fs::path& part : relative) {
-            accumulated /= part;
-            ImGui::SameLine(0.f, 5.f);
-            ImGui::TextDisabled(">");
-            ImGui::SameLine(0.f, 5.f);
-            ImGui::PushID(accumulated.string().c_str());
-            if (ImGui::SmallButton(part.string().c_str())) navigateTo(accumulated);
-            acceptMoveDrop(accumulated);
-            ImGui::PopID();
+    const fs::path rel = fs::relative(m_current, m_root, ec);
+    if (!ec && rel != ".") {
+        fs::path acc = m_root;
+        for (const fs::path& part : rel) {
+            acc /= part;
+            crumbs.push_back({ part.u8string(), acc });
         }
     }
-    ImGui::PopStyleVar();
+
+    float x = start.x;
+    const bool canUp = m_current != m_root && !m_current.empty();
+    {
+        ImGui::SetCursorScreenPos(ImVec2(x, start.y));
+        ImGui::BeginDisabled(!canUp);
+        if (ImGui::InvisibleButton("##up", ImVec2(h, h))) navigateTo(m_current.parent_path());
+        ImGui::EndDisabled();
+        const float hv = canUp ? EditorAnim::itemHover() : 0.f;
+        if (canUp && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip(tr("Üst klasör"));
+        if (canUp) acceptMoveDrop(m_current.parent_path());
+        if (hv > 0.01f)
+            dl->AddRectFilled(ImVec2(x, start.y), ImVec2(x + h, start.y + h),
+                              EditorTheme::U32(EditorTheme::alpha(pal.bg2, hv)), 7.f);
+        EditorUI::DrawIcon(dl, Icon::Back, ImVec2(x + h * 0.5f, start.y + h * 0.5f), 5.5f,
+                           EditorTheme::U32(canUp ? EditorTheme::mix(pal.textDim, pal.text, hv)
+                                                  : EditorTheme::mix(pal.bg2, pal.textDim, 0.35f)), 1.5f);
+        x += h + 4.f;
+    }
+
+    const float sepW = 14.f;
+    std::vector<float> widths;
+    float total = 0.f;
+    for (const Crumb& c : crumbs) {
+        widths.push_back(ImGui::CalcTextSize(c.label.c_str()).x + 12.f);
+        total += widths.back() + sepW;
+    }
+    // Sığmıyorsa kökten sonraki parçalar "…" altında toplanır.
+    std::size_t skipFrom = 1, skipTo = 1;
+    const float ellipsisW = ImGui::CalcTextSize("…").x + 12.f + sepW;
+    while (total + (skipTo > skipFrom ? ellipsisW : 0.f) > availW - (x - start.x) && skipTo + 1 < crumbs.size()) {
+        total -= widths[skipTo] + sepW;
+        ++skipTo;
+    }
+
+    for (std::size_t i = 0; i < crumbs.size(); ++i) {
+        if (i >= skipFrom && i < skipTo) {
+            if (i == skipFrom) {
+                EditorUI::DrawIcon(dl, Icon::ChevronRight, ImVec2(x + sepW * 0.5f - 2.f, start.y + h * 0.5f), 3.5f,
+                                   EditorTheme::U32(EditorTheme::mix(pal.bg2, pal.textDim, 0.6f)), 1.4f);
+                x += sepW;
+                dl->AddText(ImVec2(x + 6.f, start.y + 5.f), EditorTheme::U32(pal.textDim), "…");
+                x += ImGui::CalcTextSize("…").x + 12.f;
+            }
+            continue;
+        }
+        if (i > 0) {
+            EditorUI::DrawIcon(dl, Icon::ChevronRight, ImVec2(x + sepW * 0.5f - 2.f, start.y + h * 0.5f), 3.5f,
+                               EditorTheme::U32(EditorTheme::mix(pal.bg2, pal.textDim, 0.6f)), 1.4f);
+            x += sepW;
+        }
+        const bool last = i + 1 == crumbs.size();
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::SetCursorScreenPos(ImVec2(x, start.y));
+        if (ImGui::InvisibleButton("##crumb", ImVec2(widths[i], h)) && !last) navigateTo(crumbs[i].path);
+        const float hv = EditorAnim::itemHover();
+        acceptMoveDrop(crumbs[i].path);
+        ImGui::PopID();
+        if (hv > 0.01f && !last)
+            dl->AddRectFilled(ImVec2(x, start.y), ImVec2(x + widths[i], start.y + h),
+                              EditorTheme::U32(EditorTheme::alpha(pal.bg2, hv)), 7.f);
+        const ImVec4 col = last ? pal.text : EditorTheme::mix(pal.textDim, pal.text, hv);
+        dl->AddText(ImVec2(x + 6.f, start.y + 5.f), EditorTheme::U32(col), crumbs[i].label.c_str());
+        x += widths[i];
+    }
+    ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + h + 4.f));
+    ImGui::Dummy(ImVec2(0.f, 0.f));
 }
 
 bool AssetPanel::reveal(const std::filesystem::path& file) {
@@ -429,24 +466,203 @@ bool AssetPanel::reveal(const std::filesystem::path& file) {
     return true;
 }
 
+bool AssetPanel::openProjectFile(const fs::path& file) {
+    std::error_code ec;
+    if (!isInsideRoot(file) || !fs::is_regular_file(file, ec) || fs::is_symlink(file, ec)) return false;
+    const auto rel = file.lexically_relative(m_root);
+    if (rel.empty() || rel.is_absolute() || *rel.begin() == "..") return false;
+    const auto path = file.u8string();
+    const bool scene = hasSuffix(lower(file.filename().u8string()), ".prefab.json") || isSceneFile(path);
+    using Action = AssetTypes::OpenAs;
+    switch (AssetTypes::openAs(rel, scene)) {
+        case Action::Scene: if (onOpenScene) onOpenScene(path); break;
+        case Action::Table: if (onOpenTable) onOpenTable(path); break;
+        case Action::Text: if (onOpenText) onOpenText(path); break;
+        case Action::Tilemap: if (onImportTilemap) onImportTilemap(path); break;
+        case Action::Audio:
+            if (EditorUI::IsAudioPreviewPlaying(path)) EditorUI::StopAudioPreview();
+            else EditorUI::PlayAudioPreview(path);
+            break;
+        case Action::Reveal:
+            if (!reveal(file)) return false;
+            setStatus(FileGuide::context(rel, false));
+            break;
+    }
+    return true;
+}
+
 void AssetPanel::openEntry(const Entry& entry) {
-    if (entry.directory) {
-        navigateTo(entry.path);
-        return;
+    if (entry.directory) navigateTo(entry.path);
+    else if (!openProjectFile(entry.path)) setStatus(tr("Açılamadı: ") + entry.name, true);
+}
+
+void AssetPanel::watchFolder() {
+    // Klasörün değişiklik zamanı saniyede bir okunur: dışarıdan eklenen,
+    // silinen ya da yeniden adlandırılan dosyalar elle yenilemeden görünür.
+    const double now = ImGui::GetTime();
+    if (now - m_watchTime < 1.0 || m_current.empty()) return;
+    m_watchTime = now;
+    std::error_code ec;
+    const auto stamp = fs::last_write_time(m_current, ec);
+    if (ec) return;
+    if (stamp != m_watchStamp) {
+        if (m_watchStamp != fs::file_time_type{}) refresh();
+        m_watchStamp = stamp;
     }
-    const std::string full = entry.path.string();
-    // Prefab çift tıklamayla düzenlemek için açılır (Godot gibi); sahneye
-    // koymak için sürüklenir ya da sağ tık > Sahneye örnekle.
-    if (entry.prefab && onOpenScene) onOpenScene(full);
-    else if (entry.extension == ".tmj" && onImportTilemap) onImportTilemap(full);
-    else if (entry.scene && onOpenScene) onOpenScene(full);
-    else if (isAudio(entry.extension)) {   // dinle / durdur
-        if (EditorUI::IsAudioPreviewPlaying(full)) EditorUI::StopAudioPreview();
-        else EditorUI::PlayAudioPreview(full);
+}
+
+bool AssetPanel::drawTile(const Entry& entry, bool selected) {
+    const auto& pal = EditorTheme::pal();
+    constexpr float kTileW = 88.f, kThumb = 60.f;
+    const float textH = ImGui::GetTextLineHeight();
+    const ImVec2 size(kTileW, kThumb + textH + 20.f);
+    ImGui::InvisibleButton("##tile", size);
+    const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
+    const ImGuiID id = ImGui::GetItemID();
+    const float hov = EditorAnim::approach(id, ImGui::IsItemHovered() ? 1.f : 0.f, 18.f);
+    const float sel = EditorAnim::toggle(id, selected, 16.f);
+    const ImVec2 mn = ImGui::GetItemRectMin(), mx = ImGui::GetItemRectMax();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    if (hov > 0.01f || sel > 0.01f)
+        dl->AddRectFilled(mn, mx, EditorTheme::U32(EditorTheme::mix(EditorTheme::alpha(pal.bg2, hov),
+                                                                    EditorTheme::alpha(pal.accent, 0.20f), sel)), 10.f);
+
+    // Küçük resim alanı: üzerine gelince hafifçe yükselir.
+    const float lift = -2.f * hov;
+    const ImVec2 tmn(mn.x + (kTileW - kThumb) * 0.5f, mn.y + 8.f + lift);
+    const ImVec2 tmx(tmn.x + kThumb, tmn.y + kThumb);
+    bool drewImage = false;
+    if (!entry.directory && isImage(entry.extension)) {
+        const std::string key = relative(entry.path);
+        const unsigned int texture = AssetManager::hasTexture(key) ? AssetManager::getTexture(key)
+                                                                   : AssetManager::loadTexture(key);
+        int w = 0, h = 0;
+        if (texture && AssetManager::getTextureSize(texture, w, h) && w > 0 && h > 0) {
+            dl->AddRectFilled(tmn, tmx, EditorTheme::U32(pal.bg0), EditorTheme::kRadiusLg);
+            const float scale = std::min((kThumb - 8.f) / w, (kThumb - 8.f) / h);
+            const ImVec2 isz(w * scale, h * scale);
+            const ImVec2 imn(tmn.x + (kThumb - isz.x) * 0.5f, tmn.y + (kThumb - isz.y) * 0.5f);
+            dl->AddImage((ImTextureID)ImGuiBackend::textureId(texture), imn, ImVec2(imn.x + isz.x, imn.y + isz.y),
+                         ImVec2(0, 1), ImVec2(1, 0));
+            drewImage = true;
+        }
     }
-    else if (entry.extension == ".csv" && onOpenTable) onOpenTable(full);   // ızgara (C2.10b)
-    else if (isEditableText(entry.extension) && onOpenText) onOpenText(full);
-    else EditorUI::RevealInFileManager(full);   // görsel, font...: sistemde göster
+    if (!drewImage) {
+        const ImVec4 tint = entry.directory ? pal.accent
+                          : entry.scene     ? pal.accent2
+                                            : EditorTheme::mix(pal.textDim, pal.text, 0.4f);
+        dl->AddRectFilled(tmn, tmx, EditorTheme::U32(EditorTheme::mix(pal.bg1, tint, entry.directory ? 0.10f : 0.05f)), EditorTheme::kRadiusLg);
+        EditorUI::DrawIcon(dl, entryIcon(entry), ImVec2((tmn.x + tmx.x) * 0.5f, (tmn.y + tmx.y) * 0.5f), 13.f,
+                           EditorTheme::U32(tint), 1.8f);
+    }
+    // Ad: tek satır, sığmazsa "…" ile kısalır.
+    std::string name = entry.name;
+    const float maxW = kTileW - 8.f;
+    if (ImGui::CalcTextSize(name.c_str()).x > maxW) {
+        while (!name.empty() && ImGui::CalcTextSize((name + "…").c_str()).x > maxW) {
+            name.pop_back();
+            while (!name.empty() && (static_cast<unsigned char>(name.back()) & 0xC0) == 0x80) name.pop_back();
+        }
+        name += "…";
+    }
+    const ImVec2 ts = ImGui::CalcTextSize(name.c_str());
+    dl->AddText(ImVec2(mn.x + (kTileW - ts.x) * 0.5f, tmx.y + 6.f - lift),
+                EditorTheme::U32(EditorTheme::mix(EditorTheme::mix(pal.textDim, pal.text, 0.75f), pal.text,
+                                                  std::max(hov, sel))), name.c_str());
+    if (entry.directory && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) && name != entry.name)
+        ImGui::SetTooltip("%s", entry.name.c_str());
+    return clicked;
+}
+
+void AssetPanel::drawEntryInteractions(const Entry& entry) {
+    const bool hovered = ImGui::IsItemHovered();
+    if (!entry.directory && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(390.f);
+        ImGui::TextUnformatted(entry.name.c_str());
+        ImGui::TextDisabled("%s", FileGuide::context(entry.path.lexically_relative(m_root), entry.scene || entry.prefab));
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+    if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
+        // Klasör ayrı türle sürüklenir: sahne ve Inspector onu dosya sanmasın.
+        const std::string full = entry.path.string();
+        ImGui::SetDragDropPayload(entry.directory ? "ASSET_DIR" : "ASSET_PATH", full.c_str(), full.size() + 1);
+        ImGui::TextUnformatted(entry.name.c_str());
+        ImGui::TextDisabled(entry.directory ? tr("Başka bir klasöre bırak: taşınır")
+                                            : tr("Sahneye, Inspector'a ya da bir klasöre bırak"));
+        ImGui::EndDragDropSource();
+    }
+    if (entry.directory) acceptMoveDrop(entry.path);
+    if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) openEntry(entry);
+
+    if (ImGui::BeginPopupContextItem("##asset_context")) {
+        if (entry.directory) {
+            if (ImGui::MenuItem(tr("Klasörü Aç"))) navigateTo(entry.path);
+        } else {
+            if (entry.prefab && ImGui::MenuItem(tr("Sahneye örnekle")) &&
+                onInstantiatePrefab) onInstantiatePrefab(entry.path.string());
+            if (entry.prefab && ImGui::MenuItem(tr("Prefab'ı düzenle")) && onOpenScene)
+                onOpenScene(entry.path.string());
+            if (entry.scene && ImGui::MenuItem(tr("Sahne Olarak Aç")) && onOpenScene)
+                onOpenScene(entry.path.string());
+            if (isAudio(entry.extension)) {
+                const bool playing = EditorUI::IsAudioPreviewPlaying(entry.path.string());
+                if (ImGui::MenuItem(playing ? tr("Durdur") : tr("Dinle"))) {
+                    if (playing) EditorUI::StopAudioPreview();
+                    else EditorUI::PlayAudioPreview(entry.path.string());
+                }
+            }
+            if (entry.extension == ".tmj" &&
+                ImGui::MenuItem(tr("Tilemap İçe Aktar")) && onImportTilemap)
+                onImportTilemap(entry.path.string());
+            if (isImage(entry.extension) &&
+                ImGui::MenuItem(tr("Sahneye Sprite Ekle")) && onSpawnSprite)
+                onSpawnSprite(entry.path.string());
+            if (isImage(entry.extension) &&
+                ImGui::MenuItem(tr("Sprite sayfası olarak dilimle...")) && onSliceSheet)
+                onSliceSheet(entry.path.string());
+            // İçe aktarma ayarı (C1.3): dokunun kendi filtresi, yan dosyaya (.meta) yazılır.
+            if (isImage(entry.extension) && ImGui::BeginMenu(tr("İçe aktarma"))) {
+                std::error_code relEc;
+                const std::string rel = fs::relative(entry.path, fs::current_path(relEc), relEc).generic_string();
+                const std::string key = relEc || rel.empty() ? entry.path.generic_string() : rel;
+                AssetMeta::Meta meta;
+                AssetMeta::load(key, meta);
+                for (const ImportOption& o : kImportOptions) {
+                    if (ImGui::MenuItem(tr(o.label), nullptr, meta.texture == o.mode) && meta.texture != o.mode) {
+                        meta.texture = o.mode;
+                        AssetMeta::save(key, meta);
+                        AssetManager::reimport(key);
+                    }
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", o.hint);
+                }
+                ImGui::EndMenu();
+            }
+            const bool table = AssetTypes::isTranslationTable(entry.path.lexically_relative(m_root));
+            if (table && ImGui::MenuItem(tr("Tablo olarak düzenle")) && onOpenTable)
+                onOpenTable(entry.path.string());
+            if (isEditableText(entry.extension) &&
+                ImGui::MenuItem(entry.scene || entry.prefab || table || entry.extension == ".tmj" ? tr("Metin olarak aç")
+                                                                                         : tr("Editörde Aç")) &&
+                onOpenText)
+                onOpenText(entry.path.string());
+        }
+        if (ImGui::MenuItem(EditorUI::RevealLabel()))
+            EditorUI::RevealInFileManager(entry.path.string());
+        ImGui::Separator();
+        if (ImGui::MenuItem(tr("Yeniden adlandır..."), "F2")) {
+            m_selected = entry.path.string();
+            beginRename();
+        }
+        if (ImGui::MenuItem(tr("Çöp Sepeti'ne taşı..."), tr("Sil"))) {
+            m_selected = entry.path.string();
+            beginDelete();
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("%s", entry.path.filename().string().c_str());
+        ImGui::EndPopup();
+    }
 }
 
 void AssetPanel::drawEntries() {
@@ -455,208 +671,170 @@ void AssetPanel::drawEntries() {
     std::error_code selectedEc;
     const bool fileSelected = !m_selected.empty() && fs::is_regular_file(fs::path(m_selected), selectedEc);
     const float detailsHeight = fileSelected ? 56.f : 0.f;
-    ImGui::BeginChild("##project_entries", ImVec2(0.f, -24.f - detailsHeight), false);
+    // Durum satırı geçicidir: birkaç saniye görünür, sonra söner ve yerini bırakır.
+    const double statusAge = ImGui::GetTime() - m_statusTime;
+    const double statusLife = m_statusError ? 10.0 : 4.0;
+    const bool statusVisible = !m_status.empty() && statusAge < statusLife;
+    const float statusH = statusVisible ? ImGui::GetTextLineHeight() + 8.f : 0.f;
+    ImGui::BeginChild("##project_entries", ImVec2(0.f, -statusH - detailsHeight), false);
 
-    const std::string needle = lower(m_filter);
-    int shown = 0;
-    for (const Entry& entry : m_entries) {
-        if (!needle.empty() && lower(entry.name).find(needle) == std::string::npos)
-            continue;
-        ++shown;
+    const std::string needle = Utf8::searchKey(m_filter);
+    std::vector<const Entry*> visible;
+    for (const Entry& entry : m_entries)
+        if (needle.empty() || Utf8::searchKey(entry.name).find(needle) != std::string::npos) visible.push_back(&entry);
 
+    const float gap = 6.f;
+    const int columns = m_grid ? std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + gap) / (88.f + gap))) : 1;
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, m_grid ? gap : ImGui::GetStyle().ItemSpacing.y));
+    for (std::size_t i = 0; i < visible.size(); ++i) {
+        const Entry& entry = *visible[i];
+        if (m_grid && i % static_cast<std::size_t>(columns) != 0) ImGui::SameLine();
         ImGui::PushID(entry.path.string().c_str());
-        const EditorUI::Icon icon = entryIcon(entry);
         const bool selected = m_selected == entry.path.string();
-        if (EditorUI::RowSelectable("##asset", entry.name.c_str(), selected, &icon))
-            m_selected = entry.path.string();
-
-        const bool hovered = ImGui::IsItemHovered();
-        if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)) {
-            // Klasör ayrı türle sürüklenir: sahne ve Inspector onu dosya sanmasın.
-            const std::string full = entry.path.string();
-            ImGui::SetDragDropPayload(entry.directory ? "ASSET_DIR" : "ASSET_PATH", full.c_str(), full.size() + 1);
-            ImGui::TextUnformatted(entry.name.c_str());
-            ImGui::TextDisabled(entry.directory ? "Başka bir klasöre bırak: taşınır"
-                                                : "Sahneye, Inspector'a ya da bir klasöre bırak");
-            ImGui::EndDragDropSource();
+        bool clicked;
+        if (m_grid) {
+            clicked = drawTile(entry, selected);
+        } else {
+            const EditorUI::Icon icon = entryIcon(entry);
+            clicked = EditorUI::RowSelectable("##asset", entry.name.c_str(), selected, &icon);
+            EditorUI::RowTrailingText(kindLabel(entry));
         }
-        if (entry.directory) acceptMoveDrop(entry.path);
-
-        if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-            openEntry(entry);
-        EditorUI::RowTrailingText(kindLabel(entry));
-
-        if (ImGui::BeginPopupContextItem("##asset_context")) {
-            if (entry.directory) {
-                if (ImGui::MenuItem("Klasörü Aç")) navigateTo(entry.path);
-            } else {
-                if (entry.prefab && ImGui::MenuItem("Sahneye örnekle") &&
-                    onInstantiatePrefab) onInstantiatePrefab(entry.path.string());
-                if (entry.prefab && ImGui::MenuItem("Prefab'ı düzenle") && onOpenScene)
-                    onOpenScene(entry.path.string());
-                if (entry.scene && ImGui::MenuItem("Sahne Olarak Aç") && onOpenScene)
-                    onOpenScene(entry.path.string());
-                if (isAudio(entry.extension)) {
-                    const bool playing = EditorUI::IsAudioPreviewPlaying(entry.path.string());
-                    if (ImGui::MenuItem(playing ? "Durdur" : "Dinle")) {
-                        if (playing) EditorUI::StopAudioPreview();
-                        else EditorUI::PlayAudioPreview(entry.path.string());
-                    }
-                }
-                if (entry.extension == ".tmj" &&
-                    ImGui::MenuItem("Tilemap İçe Aktar") && onImportTilemap)
-                    onImportTilemap(entry.path.string());
-                if (isImage(entry.extension) &&
-                    ImGui::MenuItem("Sahneye Sprite Ekle") && onSpawnSprite)
-                    onSpawnSprite(entry.path.string());
-                if (isImage(entry.extension) &&
-                    ImGui::MenuItem("Sprite sayfası olarak dilimle...") && onSliceSheet)
-                    onSliceSheet(entry.path.string());
-                // İçe aktarma ayarı (C1.3): dokunun kendi filtresi, yan dosyaya (.meta) yazılır.
-                if (isImage(entry.extension) && ImGui::BeginMenu("İçe aktarma")) {
-                    std::error_code relEc;
-                    const std::string rel = fs::relative(entry.path, fs::current_path(relEc), relEc).generic_string();
-                    const std::string key = relEc || rel.empty() ? entry.path.generic_string() : rel;
-                    AssetMeta::Meta meta;
-                    AssetMeta::load(key, meta);
-                    for (const ImportOption& o : kImportOptions) {
-                        if (ImGui::MenuItem(o.label, nullptr, meta.texture == o.mode) && meta.texture != o.mode) {
-                            meta.texture = o.mode;
-                            AssetMeta::save(key, meta);
-                            AssetManager::reimport(key);
-                        }
-                        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", o.hint);
-                    }
-                    ImGui::EndMenu();
-                }
-                if (entry.extension == ".csv" && ImGui::MenuItem("Tablo olarak düzenle") && onOpenTable)
-                    onOpenTable(entry.path.string());
-                if (isEditableText(entry.extension) &&
-                    ImGui::MenuItem(entry.scene || entry.prefab || entry.extension == ".csv" ? "Metin olarak aç"
-                                                                                             : "Editörde Aç") &&
-                    onOpenText)
-                    onOpenText(entry.path.string());
-            }
-            if (ImGui::MenuItem(EditorUI::RevealLabel()))
-                EditorUI::RevealInFileManager(entry.path.string());
-            ImGui::Separator();
-            if (ImGui::MenuItem("Yeniden adlandır...", "F2")) {
-                m_selected = entry.path.string();
-                beginRename();
-            }
-            if (ImGui::MenuItem("Çöp Sepeti'ne taşı...", "Sil")) {
-                m_selected = entry.path.string();
-                beginDelete();
-            }
-            ImGui::Separator();
-            ImGui::TextDisabled("%s", entry.path.filename().string().c_str());
-            ImGui::EndPopup();
-        }
+        if (clicked) m_selected = entry.path.string();
+        drawEntryInteractions(entry);
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
 
-    if (shown == 0) {
+    if (visible.empty()) {
+        const auto& pal = EditorTheme::pal();
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
         const ImVec2 available = ImGui::GetContentRegionAvail();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(20.f, available.y * 0.25f));
-        const char* title = needle.empty() ? "Bu klasör boş" : "Eşleşen dosya yok";
-        const float width = ImGui::CalcTextSize(title).x;
-        ImGui::SetCursorPosX(std::max(0.f, (available.x - width) * 0.5f));
-        ImGui::TextDisabled("%s", title);
-        if (needle.empty()) {
-            const char* hint = "Yeni klasör oluşturun veya dosya ekleyin.";
-            const float hintWidth = ImGui::CalcTextSize(hint).x;
-            ImGui::SetCursorPosX(std::max(0.f, (available.x - hintWidth) * 0.5f));
-            ImGui::TextDisabled("%s", hint);
-        }
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float top = origin.y + std::max(10.f, (available.y - 80.f) * 0.4f);
+        const ImVec2 c(origin.x + available.x * 0.5f, top + 18.f);
+        EditorUI::DrawIcon(dl, needle.empty() ? EditorUI::Icon::Folder : EditorUI::Icon::Search, c, 11.f,
+                           EditorTheme::U32(EditorTheme::mix(pal.textDim, pal.bg0, 0.25f)), 1.4f);
+        auto centered = [&](const char* text, float y, const ImVec4& col) {
+            const ImVec2 ts = ImGui::CalcTextSize(text);
+            dl->AddText(ImVec2(origin.x + std::max(0.f, (available.x - ts.x) * 0.5f), y), EditorTheme::U32(col), text);
+        };
+        centered(needle.empty() ? tr("Bu klasör boş") : tr("Eşleşen dosya yok"), top + 44.f, pal.text);
+        centered(needle.empty() ? tr("Başlıktaki + ile oluştur ya da dosyaları buraya sürükle.")
+                                : tr("Arama metnini değiştir ya da temizle."), top + 64.f, pal.textDim);
+    }
+    // Boş alana sağ tık: yeni oluştur (başlıktaki + ile aynı liste).
+    if (ImGui::BeginPopupContextWindow("##project_empty_ctx",
+            ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
+        drawCreateItems();
+        ImGui::EndPopup();
     }
     ImGui::EndChild();
     drawDetails(detailsHeight);
 
-    if (!m_status.empty()) {
-        ImGui::PushStyleColor(ImGuiCol_Text,
-            m_statusError ? ImVec4(0.96f, 0.42f, 0.38f, 1.f)
-                          : EditorTheme::pal().textDim);
+    if (statusVisible) {
+        const float fade = static_cast<float>(std::min(1.0, (statusLife - statusAge) / 0.6));
+        ImVec4 col = m_statusError ? ImVec4(0.96f, 0.42f, 0.38f, 1.f) : EditorTheme::pal().textDim;
+        col.w *= fade;
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.f);
+        ImGui::PushStyleColor(ImGuiCol_Text, col);
         ImGui::TextUnformatted(m_status.c_str());
         ImGui::PopStyleColor();
     }
 }
 
-std::string AssetPanel::importExternalFile(const fs::path& source) {
+std::string AssetPanel::importExternalFile(const fs::path& source, const fs::path& directory) {
     std::error_code ec;
     if (fs::is_directory(source, ec)) {
-        setStatus("Klasörler sürüklenemez: içindeki dosyaları seçip sürükleyin.", true);
+        setStatus(tr("Klasörler sürüklenemez: içindeki dosyaları seçip sürükleyin."), true);
         return {};
     }
-    if (!requestImport(source) || !m_pendingImport.empty() || m_openOverwrite) return {};
-    return (m_current / fs::weakly_canonical(source, ec).filename()).string();
+    if (!requestImport(source, directory) || importPending()) return {};
+    return m_importResult;
 }
 
-bool AssetPanel::requestImport(const fs::path& source) {
+bool AssetPanel::requestImport(const fs::path& source, const fs::path& directory) {
     std::error_code ec;
     const fs::path resolved = fs::weakly_canonical(source, ec);
     if (ec || !fs::is_regular_file(resolved, ec)) {
-        setStatus("Seçilen dosya okunamıyor.", true);
+        setStatus(tr("Seçilen dosya okunamıyor."), true);
         return false;
     }
+    const auto ext = AssetTypes::lowerExtension(resolved);
+    const auto& type = AssetTypes::format(ext);
+    if (type.kind == AssetTypes::Kind::Unknown || type.kind == AssetTypes::Kind::Meta) {
+        setStatus(type.kind == AssetTypes::Kind::Unknown ? FileGuide::unsupportedFormat(ext) : FileGuide::usage(type.kind), true);
+        return false;
+    }
+    if (m_openOverwrite || !m_pendingImport.empty()) {
+        setStatus(tr("Önce bekleyen dosya işlemine yanıt verin."), true);
+        return false;
+    }
+    const auto& folder = directory.empty() ? m_current : directory;
+    if (!isInsideRoot(folder)) {
+        setStatus(tr("Hedef klasör artık proje içinde değil."), true);
+        return false;
+    }
+    m_importResult.clear();
     m_pendingImport = resolved;
-    const fs::path destination = m_current / resolved.filename();
+    m_importDestination = folder / resolved.filename();
+    const auto& destination = m_importDestination;
     if (fs::exists(destination, ec)) {
         if (fs::equivalent(resolved, destination, ec) && !ec) {
-            setStatus("Dosya zaten bu proje klasöründe: " +
+            setStatus(tr("Dosya zaten bu proje klasöründe: ") +
                       destination.filename().string());
             m_selected = destination.string();
+            m_importResult = destination.u8string();
             m_pendingImport.clear();
             return true;
         }
         m_openOverwrite = true;
         return true;
     }
-    return finishImport(false);
+    const bool ok = finishImport(false);
+    if (!ok) m_pendingImport.clear();
+    return ok;
 }
 
 bool AssetPanel::finishImport(bool overwrite) {
     if (m_pendingImport.empty()) return false;
-    if (!isInsideRoot(m_current)) {
-        setStatus("Hedef klasör artık proje içinde değil.", true);
-        return false;
-    }
-    const fs::path destination = m_current / m_pendingImport.filename();
+    const auto& destination = m_importDestination;
     std::error_code ec;
     const fs::file_status destinationStatus = fs::symlink_status(destination, ec);
     if (!ec && fs::is_symlink(destinationStatus)) {
-        setStatus("Güvenlik nedeniyle sembolik bağlantının üzerine yazılamaz.",
+        setStatus(tr("Güvenlik nedeniyle sembolik bağlantının üzerine yazılamaz."),
                   true);
         return false;
     }
     ec.clear();
     if (!isInsideRoot(destination.parent_path())) {
-        setStatus("Hedef proje kökünün dışında.", true);
+        setStatus(tr("Hedef proje kökünün dışında."), true);
         return false;
     }
     // Önce aynı hedef dizindeki geçici dosyaya kopyala. Büyük dosyada işlem
     // yarıda kalırsa mevcut proje varlığı yarım içerikle bozulmaz.
-    const fs::path temporary = destination.parent_path() /
-        ("." + destination.filename().string() + ".myengine-importing");
-    fs::remove(temporary, ec);
-    ec.clear();
-    fs::copy_file(m_pendingImport, temporary, fs::copy_options::none, ec);
-    if (ec) {
-        setStatus("Dosya eklenemedi: " + ec.message(), true);
+    if (overwrite && canModify) {
+        std::string reason;
+        if (!canModify(destination, true, reason)) { setStatus(reason, true); return false; }
+    }
+    if (!overwrite && fs::exists(destination, ec)) {
+        setStatus(tr("Hedef dosya zaten var."), true);
         return false;
     }
-    fs::rename(temporary, destination, ec);
-    if (ec && overwrite) {
-        ec.clear();
-        fs::remove(destination, ec); // Windows mevcut hedef üstüne rename yapmaz.
-        if (!ec) fs::rename(temporary, destination, ec);
+    static std::atomic<unsigned> sequence{0};
+    const auto temporary = destination.parent_path() / (".crow-import-" +
+        std::to_string(Process::currentId()) + "-" + std::to_string(++sequence));
+    if (!fs::copy_file(m_pendingImport, temporary, fs::copy_options::none, ec)) {
+        setStatus(tr("Dosya eklenemedi: ") + ec.message(), true);
+        return false;
     }
-    if (ec) {
+    if (!FileUtil::replaceFile(temporary, destination)) {
         fs::remove(temporary, ec);
-        setStatus("Dosya yerleştirilemedi: " + ec.message(), true);
+        setStatus(tr("Dosya yerleştirilemedi: ") + destination.u8string(), true);
         return false;
     }
-    setStatus("Eklendi: " + destination.filename().string());
+    setStatus(tr("Eklendi: ") + destination.filename().u8string());
     m_selected = destination.string();
+    m_importResult = destination.u8string();
     m_pendingImport.clear();
     refresh();
     return true;
@@ -676,7 +854,7 @@ void AssetPanel::beginCreateFile(int kind) {
 bool AssetPanel::createPendingFile() {
     const std::string name = m_newFileName;
     if (!validFolderName(name) || name.front() == '.') {
-        setStatus("Dosya adı geçersiz.", true);
+        setStatus(tr("Dosya adı geçersiz."), true);
         return false;
     }
     std::error_code ec;
@@ -689,11 +867,15 @@ bool AssetPanel::createPendingFile() {
     std::string fileName = name;
     if (m_newFileKind == 1) {
         targetDirectory = m_root / "Scripts";
+        if (fs::is_symlink(targetDirectory, ec)) {
+            setStatus(tr("Scripts klasörü sembolik bağlantı olamaz."), true);
+            return false;
+        }
         if (!fs::is_directory(targetDirectory, ec)) {
             ec.clear();
             fs::create_directory(targetDirectory, ec);
             if (ec) {
-                setStatus("Scripts klasörü oluşturulamadı: " + ec.message(), true);
+                setStatus(tr("Scripts klasörü oluşturulamadı: ") + ec.message(), true);
                 return false;
             }
         }
@@ -705,15 +887,24 @@ bool AssetPanel::createPendingFile() {
         const fs::path given(fileName);
         if (lower(given.extension().string()) != ".shader")
             fileName = given.stem().string() + ".shader";
-    }
-
-    const fs::path destination = targetDirectory / fileName;
-    if (!isInsideRoot(destination.parent_path())) {
-        setStatus("Dosya proje kökünün dışında oluşturulamaz.", true);
+    } else if (m_newFileKind == 3) {
+        fileName = AssetTypes::sceneFilename(name);
+        if (fileName.empty()) {
+            setStatus(tr("Sahne adı geçersiz. Örnek: Orman.json"), true);
+            return false;
+        }
+    } else if (!isEditableText(AssetTypes::lowerExtension(fs::u8path(fileName)))) {
+        setStatus(tr("Desteklenen bir metin uzantısı seçin. Yardım > Dosya türleri listesini kullanabilirsiniz."), true);
         return false;
     }
-    if (fs::exists(destination, ec)) {
-        setStatus("Bu isimde bir dosya zaten var.", true);
+
+    const fs::path destination = targetDirectory / fs::u8path(fileName);
+    if (!isInsideRoot(destination.parent_path())) {
+        setStatus(tr("Dosya proje kökünün dışında oluşturulamaz."), true);
+        return false;
+    }
+    if (fs::symlink_status(destination, ec).type() != fs::file_type::not_found) {
+        setStatus(tr("Bu isimde bir dosya zaten var."), true);
         return false;
     }
 
@@ -723,20 +914,22 @@ bool AssetPanel::createPendingFile() {
         const std::string className = fs::path(fileName).stem().u8string();
         registryName = ScriptTemplates::registryName(className);
         if (!ScriptTemplates::findSource(m_root, registryName).empty()) {
-            setStatus("\"" + registryName + "\" adında bir script zaten var.", true);
+            setStatus("\"" + registryName + tr("\" adında bir script zaten var."), true);
             return false;
         }
         contents = ScriptTemplates::source(className, registryName);
     } else if (m_newFileKind == 2) {
         contents = ShaderCompiler::newShaderTemplate();
-    } else if (m_newFileKind == 3) {
-        contents = "{\n  \"name\": \"YeniSahne\",\n  \"entities\": []\n}\n";
     }
-    std::ofstream stream(destination, std::ios::binary | std::ios::trunc);
-    stream << contents;
-    stream.flush();
-    if (!stream) {
-        setStatus("Dosya oluşturulamadı: " + destination.filename().string(), true);
+    if (m_newFileKind == 3) {
+        Scene scene(destination.stem().u8string());
+        EntityTemplates::buildScene(scene, EntityTemplates::SceneKind::Empty);
+        if (!SceneSerializer::serializeNew(scene, destination.u8string())) {
+            setStatus(tr("Sahne oluşturulamadı: ") + destination.filename().u8string(), true);
+            return false;
+        }
+    } else if (!FileUtil::createFileAtomically(destination, contents)) {
+        setStatus(tr("Dosya oluşturulamadı: ") + destination.filename().string(), true);
         return false;
     }
 
@@ -746,42 +939,32 @@ bool AssetPanel::createPendingFile() {
 
     m_selected = destination.string();
     if (m_newFileKind == 1) {
-        setStatus("Script hazır: " + destination.filename().string() +
-                  " — kaydedince derlenir ve Inspector'da \"" + registryName +
-                  "\" adıyla seçilebilir.");
+        setStatus(tr("Script hazır: ") + destination.filename().string() +
+                  tr(" — kaydedince derlenir ve Inspector'da \"") + registryName +
+                  tr("\" adıyla seçilebilir."));
     } else {
-        setStatus("Oluşturuldu: " + destination.filename().string());
+        setStatus(tr("Oluşturuldu: ") + destination.filename().string());
     }
     refresh();
-    if (onOpenText) onOpenText(destination.string());
+    if (AssetTypes::isTranslationTable(destination.lexically_relative(m_root)) && onOpenTable)
+        onOpenTable(destination.u8string());
+    else if (m_newFileKind == 3 && onOpenScene)
+        onOpenScene(destination.u8string());
+    else if (onOpenText) onOpenText(destination.u8string());
     return true;
 }
 
 void AssetPanel::drawPopups() {
     drawRenamePopup();
     drawDeletePopup();
-    if (m_openCreateMenu) {
-        ImGui::OpenPopup("##project_create");
-        m_openCreateMenu = false;
-    }
-    if (ImGui::BeginPopup("##project_create")) {
-        ImGui::TextDisabled("Yeni oluştur");
-        ImGui::Separator();
-        if (ImGui::MenuItem("Klasör...")) beginCreateFolder();
-        if (ImGui::MenuItem("Metin dosyası...")) beginCreateFile(0);
-        if (ImGui::MenuItem("Oyun scripti...")) beginCreateFile(1);
-        if (ImGui::MenuItem("Shader dosyası...")) beginCreateFile(2);
-        if (ImGui::MenuItem("Sahne dosyası...")) beginCreateFile(3);
-        ImGui::EndPopup();
-    }
 
     if (m_openNewFolder) {
-        ImGui::OpenPopup("Yeni Klasör");
+        ImGui::OpenPopup(tr("Yeni Klasör"));
         m_openNewFolder = false;
     }
-    if (ImGui::BeginPopupModal("Yeni Klasör", nullptr,
+    if (ImGui::BeginPopupModal(tr("Yeni Klasör"), nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Klasör adı");
+        ImGui::TextUnformatted(tr("Klasör adı"));
         ImGui::SetNextItemWidth(320.f);
         const bool submit = ImGui::InputText("##folder_name", m_newFolderName,
             sizeof(m_newFolderName), ImGuiInputTextFlags_EnterReturnsTrue |
@@ -790,35 +973,35 @@ void AssetPanel::drawPopups() {
         const bool valid = validFolderName(name);
         if (!valid && !name.empty())
             ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f),
-                               "Bu klasör adı kullanılamaz.");
+                               tr("Bu klasör adı kullanılamaz."));
 
         ImGui::BeginDisabled(!valid);
-        if (ImGui::Button("Oluştur", ImVec2(100.f, 0.f)) || (submit && valid)) {
+        if (ImGui::Button(tr("Oluştur"), ImVec2(100.f, 0.f)) || (submit && valid)) {
             std::error_code ec;
             const bool created = fs::create_directory(m_current / name, ec);
             if (created && !ec) {
-                setStatus("Klasör oluşturuldu: " + name);
+                setStatus(tr("Klasör oluşturuldu: ") + name);
                 refresh();
                 ImGui::CloseCurrentPopup();
             } else {
-                setStatus(ec ? "Klasör oluşturulamadı: " + ec.message()
-                             : "Bu isimde bir öğe zaten var.", true);
+                setStatus(ec ? tr("Klasör oluşturulamadı: ") + ec.message()
+                             : tr("Bu isimde bir öğe zaten var."), true);
             }
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Button("İptal", ImVec2(90.f, 0.f))) ImGui::CloseCurrentPopup();
+        if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
 
     if (m_openNewFile) {
-        ImGui::OpenPopup("Yeni Dosya");
+        ImGui::OpenPopup(tr("Yeni Dosya"));
         m_openNewFile = false;
     }
-    if (ImGui::BeginPopupModal("Yeni Dosya", nullptr,
+    if (ImGui::BeginPopupModal(tr("Yeni Dosya"), nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
         const bool script = m_newFileKind == 1;
-        ImGui::TextUnformatted(script ? "Script adı" : "Dosya adı ve uzantısı");
+        ImGui::TextUnformatted(script ? tr("Script adı") : tr("Dosya adı ve uzantısı"));
         ImGui::SetNextItemWidth(340.f);
         const bool submit = ImGui::InputText(
             "##new_file_name", m_newFileName, sizeof(m_newFileName),
@@ -829,14 +1012,16 @@ void AssetPanel::drawPopups() {
             // baştan söylüyoruz.
             const std::string className =
                 ScriptTemplates::className(std::filesystem::path(m_newFileName).stem().u8string());
-            ImGui::TextDisabled("Scripts/%s.cpp — script listesinde \"%s\" olarak görünür",
+            ImGui::TextDisabled(tr("Scripts/%s.cpp — script listesinde \"%s\" olarak görünür"),
                                 className.c_str(), ScriptTemplates::registryName(className).c_str());
         }
-        if (ImGui::Button("Oluştur ve Aç", ImVec2(130.f, 0.f)) || submit) {
+        if (m_newFileKind == 3 && AssetTypes::sceneFilename(m_newFileName).empty())
+            ImGui::TextColored(EditorTheme::pal().accent, "%s", tr("Sahne adı geçersiz. Örnek: Orman.json"));
+        if (ImGui::Button(tr("Oluştur ve Aç"), ImVec2(130.f, 0.f)) || submit) {
             if (createPendingFile()) ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("İptal", ImVec2(90.f, 0.f)))
+        if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f)))
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
@@ -846,38 +1031,40 @@ void AssetPanel::drawPopups() {
         if (request) { ImGui::OpenPopup(title); request = false; }
         if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize))
             return;
-        ImGui::TextUnformatted(project ? "Proje klasörünün tam yolu"
-                                       : "Eklenecek dosyanın tam yolu");
+        ImGui::TextUnformatted(project ? tr("Proje klasörünün tam yolu")
+                                       : tr("Eklenecek dosyanın tam yolu"));
         ImGui::SetNextItemWidth(440.f);
         const bool submit = ImGui::InputText("##native_path", m_pathBuffer,
             sizeof(m_pathBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::Button(project ? "Projeyi Aç" : "Dosyayı Ekle",
+        if (ImGui::Button(project ? tr("Projeyi Aç") : tr("Dosyayı Ekle"),
                           ImVec2(120.f, 0.f)) || submit) {
             const bool ok = project ? setRootPath(m_pathBuffer, true)
                                     : requestImport(m_pathBuffer);
             if (ok) ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("İptal", ImVec2(90.f, 0.f))) ImGui::CloseCurrentPopup();
+        if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     };
-    drawPathPopup("Proje Klasörü Aç", true);
-    drawPathPopup("Dosya Ekle", false);
+    drawPathPopup(tr("Proje Klasörü Aç"), true);
+    drawPathPopup(tr("Dosya Ekle"), false);
+}
 
+// Sürükle-bırak sırasında Proje paneli kapalı veya arka sekmede olabilir.
+void AssetPanel::drawOverwritePopup() {
     if (m_openOverwrite) {
-        ImGui::OpenPopup("Dosya Zaten Var");
+        ImGui::OpenPopup(tr("Dosya Zaten Var"));
         m_openOverwrite = false;
     }
-    if (ImGui::BeginPopupModal("Dosya Zaten Var", nullptr,
+    if (ImGui::BeginPopupModal(tr("Dosya Zaten Var"), nullptr,
                                ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::Text("%s zaten bu klasörde.",
-                    m_pendingImport.filename().string().c_str());
-        ImGui::TextDisabled("Mevcut dosyanın üzerine yazmak istiyor musunuz?");
-        if (ImGui::Button("Üzerine Yaz", ImVec2(120.f, 0.f))) {
+        ImGui::Text(tr("%s zaten bu klasörde."), relative(m_importDestination).c_str());
+        ImGui::TextDisabled(tr("Mevcut dosyanın üzerine yazmak istiyor musunuz?"));
+        if (ImGui::Button(tr("Üzerine Yaz"), ImVec2(120.f, 0.f))) {
             if (finishImport(true)) ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("İptal", ImVec2(90.f, 0.f))) {
+        if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f))) {
             m_pendingImport.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -909,11 +1096,11 @@ bool AssetPanel::moveAsset(const fs::path& from, const fs::path& to, bool update
     m_selected = (m_root / fs::u8path(move.to)).string();
     refresh();
     const bool renamed = from.parent_path() == to.parent_path();
-    std::string status = (renamed ? "Yeniden adlandırıldı: " : "Taşındı: ") + move.to;
+    std::string status = (renamed ? tr("Yeniden adlandırıldı: ") : tr("Taşındı: ")) + move.to;
     if (result.references > 0)
         status += " — " + std::to_string(result.rewritten.size()) + " dosyada " +
-                  std::to_string(result.references) + " başvuru güncellendi";
-    if (!result.warnings.empty()) status += " (uyarı: " + result.warnings.front() + ")";
+                  std::to_string(result.references) + tr(" başvuru güncellendi");
+    if (!result.warnings.empty()) status += tr(" (uyarı: ") + result.warnings.front() + ")";
     setStatus(status, !result.warnings.empty());
     return true;
 }
@@ -974,10 +1161,10 @@ void AssetPanel::beginDelete() {
 
 void AssetPanel::drawRenamePopup() {
     if (m_openRename) {
-        ImGui::OpenPopup("Yeniden Adlandır");
+        ImGui::OpenPopup(tr("Yeniden Adlandır"));
         m_openRename = false;
     }
-    if (!ImGui::BeginPopupModal("Yeniden Adlandır", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!ImGui::BeginPopupModal(tr("Yeniden Adlandır"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     ImGui::SetNextItemWidth(360.f);
     const bool submit = ImGui::InputText("##rename", m_renameBuffer, sizeof(m_renameBuffer),
@@ -986,62 +1173,62 @@ void AssetPanel::drawRenamePopup() {
     const bool valid = validFolderName(name);
     const bool changed = name != m_opPath.filename().u8string();
     if (!valid && !name.empty())
-        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), "Bu ad kullanılamaz.");
+        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), tr("Bu ad kullanılamaz."));
     else if (!m_opDirectory && changed &&
              lower(fs::u8path(name).extension().u8string()) != lower(m_opPath.extension().u8string()))
-        ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.35f, 1.f), "Uzantı değişiyor: dosya türü değişebilir.");
+        ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.35f, 1.f), tr("Uzantı değişiyor: dosya türü değişebilir."));
 
     const int total = AssetRefactor::totalReferences(m_opRefs);
     if (total > 0) {
-        ImGui::Checkbox("Başvuruları güncelle", &m_updateReferences);
+        ImGui::Checkbox(tr("Başvuruları güncelle"), &m_updateReferences);
         ImGui::SameLine();
-        ImGui::TextDisabled("%d dosyada %d yer", static_cast<int>(m_opRefs.size()), total);
+        ImGui::TextDisabled(tr("%d dosyada %d yer"), static_cast<int>(m_opRefs.size()), total);
         drawReferenceList(m_opRefs);
     } else {
-        ImGui::TextDisabled("Başka bir dosyada kullanılmıyor.");
+        ImGui::TextDisabled(tr("Başka bir dosyada kullanılmıyor."));
     }
 
     ImGui::BeginDisabled(!valid || !changed);
-    if (ImGui::Button("Yeniden adlandır", ImVec2(140.f, 0.f)) || (submit && valid && changed)) {
+    if (ImGui::Button(tr("Yeniden adlandır"), ImVec2(140.f, 0.f)) || (submit && valid && changed)) {
         if (moveAsset(m_opPath, m_opPath.parent_path() / fs::u8path(name), m_updateReferences))
             ImGui::CloseCurrentPopup();
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("İptal", ImVec2(90.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
 
 void AssetPanel::drawDeletePopup() {
     if (m_openDelete) {
-        ImGui::OpenPopup("Çöp Sepeti'ne Taşı");
+        ImGui::OpenPopup(tr("Çöp Sepeti'ne Taşı"));
         m_openDelete = false;
     }
-    if (!ImGui::BeginPopupModal("Çöp Sepeti'ne Taşı", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    if (!ImGui::BeginPopupModal(tr("Çöp Sepeti'ne Taşı"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
     const std::string rel = relative(m_opPath);
-    ImGui::Text("%s Çöp Sepeti'ne taşınsın mı?", rel.c_str());
-    if (m_opDirectory) ImGui::TextDisabled("Klasör içindekilerle birlikte taşınır.");
-    for (const std::string& side : m_opSidecars) ImGui::TextDisabled("Yan dosyası da gider: %s", side.c_str());
+    ImGui::Text(tr("%s Çöp Sepeti'ne taşınsın mı?"), rel.c_str());
+    if (m_opDirectory) ImGui::TextDisabled(tr("Klasör içindekilerle birlikte taşınır."));
+    for (const std::string& side : m_opSidecars) ImGui::TextDisabled(tr("Yan dosyası da gider: %s"), side.c_str());
     const int total = AssetRefactor::totalReferences(m_opRefs);
     if (total > 0) {
-        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), "Kullanılıyor: %d dosyada %d yer. Bu başvurular kırılır.",
+        ImGui::TextColored(ImVec4(0.96f, 0.42f, 0.38f, 1.f), tr("Kullanılıyor: %d dosyada %d yer. Bu başvurular kırılır."),
                            static_cast<int>(m_opRefs.size()), total);
         drawReferenceList(m_opRefs);
     } else {
-        ImGui::TextDisabled("Başka bir dosyada kullanılmıyor. Çöp Sepeti'nden geri alınabilir.");
+        ImGui::TextDisabled(tr("Başka bir dosyada kullanılmıyor. Çöp Sepeti'nden geri alınabilir."));
     }
-    if (ImGui::Button("Çöp Sepeti'ne taşı", ImVec2(150.f, 0.f))) {
+    if (ImGui::Button(tr("Çöp Sepeti'ne taşı"), ImVec2(150.f, 0.f))) {
         std::string reason, error;
         if (canModify && !canModify(m_opPath, true, reason)) {
             setStatus(reason, true);
         } else if (!NativeFileDialog::moveToTrash(m_opPath, &error)) {
             setStatus("Silinemedi: " + error, true);
         } else {
-            setStatus("Çöp Sepeti'ne taşındı: " + rel);
+            setStatus(tr("Çöp Sepeti'ne taşındı: ") + rel);
             for (const std::string& side : m_opSidecars)
                 if (!NativeFileDialog::moveToTrash(m_root / fs::u8path(side), &error))
-                    setStatus("Taşındı ama yan dosyası kaldı: " + side + " (" + error + ")", true);
+                    setStatus(tr("Taşındı ama yan dosyası kaldı: ") + side + " (" + error + ")", true);
             if (onDeleted) onDeleted(m_opPath, m_opDirectory);
             m_selected.clear();
             refresh();
@@ -1049,7 +1236,7 @@ void AssetPanel::drawDeletePopup() {
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("İptal", ImVec2(90.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    if (ImGui::Button(tr("İptal"), ImVec2(90.f, 0.f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }
@@ -1100,14 +1287,14 @@ void AssetPanel::drawDetails(float height) {
     if (isImage(extension)) {
         AssetMeta::Meta meta;
         AssetMeta::load(key, meta);
-        const char* current = kImportOptions[0].label;
-        for (const ImportOption& o : kImportOptions) if (o.mode == meta.texture) current = o.label;
+        const char* current = tr(kImportOptions[0].label);
+        for (const ImportOption& o : kImportOptions) if (o.mode == meta.texture) current = tr(o.label);
         const float comboWidth = 190.f;
         ImGui::SameLine(std::max(ImGui::GetCursorPosX() + 12.f, ImGui::GetWindowContentRegionMax().x - comboWidth));
         ImGui::SetNextItemWidth(comboWidth);
         if (ImGui::BeginCombo("##import", current)) {
             for (const ImportOption& o : kImportOptions) {
-                if (ImGui::Selectable(o.label, meta.texture == o.mode) && meta.texture != o.mode) {
+                if (ImGui::Selectable(tr(o.label), meta.texture == o.mode) && meta.texture != o.mode) {
                     meta.texture = o.mode;
                     AssetMeta::save(key, meta);
                     AssetManager::reimport(key);
@@ -1117,20 +1304,37 @@ void AssetPanel::drawDetails(float height) {
             ImGui::EndCombo();
         }
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("İçe aktarma: dokunun filtresi (%s yan dosyasına yazılır)", AssetMeta::metaPath(key).c_str());
+            ImGui::SetTooltip(tr("İçe aktarma: dokunun filtresi (%s yan dosyasına yazılır)"), AssetMeta::metaPath(key).c_str());
     }
     ImGui::EndChild();
 }
 
 void AssetPanel::draw(bool* open) {
-    if (!ImGui::Begin("Proje", open)) {
+    using EditorUI::Icon;
+    // Başlık: ara · + (yeni) · ⋯ (görünüm, dosya ekle, başka proje)
+    const bool visible = EditorUI::BeginPanel("Proje", open, 0, [this](EditorUI::HeaderActions& a) {
+        if (a.menu("##proj_more", Icon::More, tr("Proje seçenekleri"))) {
+            if (ImGui::MenuItem(tr("Liste görünümü"), nullptr, !m_grid)) m_grid = false;
+            if (ImGui::MenuItem(tr("Küçük resimler"), nullptr, m_grid)) m_grid = true;
+            ImGui::Separator();
+            if (ImGui::MenuItem(EditorUI::RevealLabel())) EditorUI::RevealInFileManager(m_current.string());
+            if (ImGui::MenuItem(tr("Başka proje aç..."))) chooseProjectRoot();
+            a.endMenu();
+        }
+        if (a.menu("##proj_new", Icon::Plus, tr("Yeni: klasör, sahne, script, shader..."))) {
+            drawCreateItems();
+            a.endMenu();
+        }
+        a.search("##proj_search", m_filter, sizeof(m_filter), tr("Dosya ara"));
+    });
+    if (!visible) {
         ImGui::End();
         return;
     }
     if (m_root.empty()) setRootPath(".", true);
     m_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
-    drawToolbar();   // gezinme + konum + arama + eylemler (tek satır)
-    ImGui::Separator();
+    watchFolder();
+    drawBreadcrumbs();
     drawEntries();
     drawPopups();
     ImGui::End();

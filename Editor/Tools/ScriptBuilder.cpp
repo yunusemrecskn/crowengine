@@ -1,4 +1,7 @@
 #include "Editor/Tools/ScriptBuilder.h"
+#include "Editor/Content/AssetTypes.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Digest.h"
 #include "Core/FileUtil.h"
 #include "Platform/PlatformPaths.h"
 #include "Platform/Process.h"
@@ -25,17 +28,17 @@ namespace ScriptBuilder {
 // ════════════════════════════════════════════════════════════════════════════
 fs::path sdkFile() {
     std::error_code ec;
-    if (const char* overridden = std::getenv("MYENGINE_SCRIPT_SDK"); overridden && overridden[0])
+    if (const char* overridden = std::getenv("CROWENGINE_SCRIPT_SDK"); overridden && overridden[0])
         return fs::u8path(overridden);
     // Paketlenmiş uygulama: <motor verisi>/sdk/script_sdk.txt
     if (const fs::path data = PlatformPaths::engineDataDirectory(); !data.empty()) {
         const fs::path packaged = data / "sdk" / "script_sdk.txt";
         if (fs::is_regular_file(packaged, ec)) return packaged;
     }
-#ifdef MYENGINE_DEV_SCRIPT_SDK
+#ifdef CROWENGINE_DEV_SCRIPT_SDK
     // Geliştirme: CMake'in derleme klasörüne yazdığı dosya (kaynak ağacı başlıkları).
-    if (fs::is_regular_file(fs::u8path(MYENGINE_DEV_SCRIPT_SDK), ec))
-        return fs::u8path(MYENGINE_DEV_SCRIPT_SDK);
+    if (fs::is_regular_file(fs::u8path(CROWENGINE_DEV_SCRIPT_SDK), ec))
+        return fs::u8path(CROWENGINE_DEV_SCRIPT_SDK);
 #endif
     return {};
 }
@@ -68,12 +71,12 @@ bool parseSdk(const std::string& text, const fs::path& baseDir, Sdk& out, std::s
         else if (key == "link") out.linkOptions.push_back(value);
         else if (key == "lib") out.libs.push_back(resolve(value));
         else {
-            error = "script SDK satır " + std::to_string(lineNo) + ": bilinmeyen anahtar '" + key + "'";
+            error = tr("script SDK satır ") + std::to_string(lineNo) + tr(": bilinmeyen anahtar '") + key + "'";
             return false;
         }
     }
     if (out.includeDirs.empty()) {
-        error = "script SDK'sında başlık klasörü yok";
+        error = tr("script SDK'sında başlık klasörü yok");
         return false;
     }
     return true;
@@ -83,7 +86,7 @@ bool loadSdk(Sdk& out, std::string& error) {
     const fs::path file = sdkFile();
     std::string text;
     if (file.empty() || !FileUtil::readFile(file, text)) {
-        error = "Motorun script SDK'sı bulunamadı (kurulum eksik olabilir).";
+        error = tr("Motorun script SDK'sı bulunamadı (kurulum eksik olabilir).");
         return false;
     }
     if (!parseSdk(text, file.parent_path(), out, error)) return false;
@@ -122,8 +125,8 @@ std::string findInPath(const std::vector<std::string>& env, const char* exe) {
 }
 
 bool findMsvc(Toolchain& t, std::string& error) {
-    const char* hint = "Script'leri derlemek için Visual Studio Build Tools (\"C++ ile masaüstü "
-                       "geliştirme\") gerekir. Yardım > Script derleyicisini kur.";
+    const char* hint = tr("Script'leri derlemek için Visual Studio Build Tools (\"C++ ile masaüstü "
+                       "geliştirme\") gerekir. Yardım > Script derleyicisini kur.");
     const char* pf86 = std::getenv("ProgramFiles(x86)");
     const fs::path vswhere = fs::u8path(pf86 ? pf86 : "C:\\Program Files (x86)") /
                              "Microsoft Visual Studio" / "Installer" / "vswhere.exe";
@@ -140,9 +143,9 @@ bool findMsvc(Toolchain& t, std::string& error) {
     const fs::path vcvars = fs::u8path(install) / "VC" / "Auxiliary" / "Build" / "vcvars64.bat";
     if (!fs::is_regular_file(vcvars, ec)) { error = hint; return false; }
     // vcvars64 ortamı: geçici bir .bat çağırıp "set" çıktısını okur.
-    const fs::path bat = fs::temp_directory_path(ec) / "myengine_vcvars.bat";
+    const fs::path bat = fs::temp_directory_path(ec) / "crowengine_vcvars.bat";
     if (!FileUtil::writeFileAtomically(bat, "@call \"" + vcvars.string() + "\" >nul 2>&1\r\n@set\r\n")) {
-        error = "Derleyici ortamı hazırlanamadı.";
+        error = tr("Derleyici ortamı hazırlanamadı.");
         return false;
     }
     std::string envText;
@@ -174,13 +177,13 @@ bool supported() {
 
 const char* toolchainHint() {
 #if defined(_WIN32)
-    return "Visual Studio Build Tools'u kurun: iş yükü \"C++ ile masaüstü geliştirme\". "
-           "Kurulum bitince editör script'leri kendiliğinden derler.";
+    return tr("Visual Studio Build Tools'u kurun: iş yükü \"C++ ile masaüstü geliştirme\". "
+           "Kurulum bitince editör script'leri kendiliğinden derler.");
 #elif defined(__APPLE__)
-    return "Xcode Komut Satırı Araçları'nı kurun (Terminal: xcode-select --install). "
-           "Kurulum bitince editör script'leri kendiliğinden derler.";
+    return tr("Xcode Komut Satırı Araçları'nı kurun (Terminal: xcode-select --install). "
+           "Kurulum bitince editör script'leri kendiliğinden derler.");
 #else
-    return "Bir C++ derleyicisi kurun (g++ ya da clang++).";
+    return tr("Bir C++ derleyicisi kurun (g++ ya da clang++).");
 #endif
 }
 
@@ -194,21 +197,21 @@ bool findToolchain(Toolchain& out, std::string& error) {
 #if defined(_WIN32)
     if (!findMsvc(t, error)) return false;
 #else
-    if (const char* cxx = std::getenv("MYENGINE_CXX"); cxx && cxx[0]) t.compiler = cxx;
+    if (const char* cxx = std::getenv("CROWENGINE_CXX"); cxx && cxx[0]) t.compiler = cxx;
   #if defined(__APPLE__)
     std::string text;
     // xcode-select -p kurulum penceresi açmadan araçların varlığını söyler.
     if (t.compiler.empty() &&
         (Process::capture({ "/usr/bin/xcode-select", "-p" }, text) != 0 || text.empty())) {
-        error = "C++ derleyicisi bulunamadı. Script'leri derlemek için Xcode Komut Satırı "
+        error = tr("C++ derleyicisi bulunamadı. Script'leri derlemek için Xcode Komut Satırı "
                 "Araçları gerekir (bir kez kurulur). Yardım > Script derleyicisini kur "
-                "ya da Terminal'de: xcode-select --install";
+                "ya da Terminal'de: xcode-select --install");
         return false;
     }
     if (t.compiler.empty()) {
         if (Process::capture({ "/usr/bin/xcrun", "--find", "clang++" }, text) != 0 || text.empty()) {
-            error = "clang++ bulunamadı (xcrun --find clang++ başarısız). Xcode Komut Satırı "
-                    "Araçlarını yeniden kurmayı deneyin: xcode-select --install";
+            error = tr("clang++ bulunamadı (xcrun --find clang++ başarısız). Xcode Komut Satırı "
+                    "Araçlarını yeniden kurmayı deneyin: xcode-select --install");
             return false;
         }
         t.compiler = text;
@@ -219,7 +222,7 @@ bool findToolchain(Toolchain& out, std::string& error) {
   #endif
     std::string version;
     if (Process::capture({ t.compiler, "--version" }, version) != 0) {
-        error = "Derleyici çalıştırılamadı: " + t.compiler;
+        error = tr("Derleyici çalıştırılamadı: ") + t.compiler;
         return false;
     }
     t.version = version.substr(0, version.find('\n'));
@@ -241,7 +244,7 @@ void requestToolchainInstall() {
         // Installer açılır (yönetici izni ister). Yoksa indirme sayfası.
         std::string out;
         if (Process::capture({ "winget", "--version" }, out) == 0) {
-            Process::run({ "cmd.exe", "/c", "start", "MyEngine - C++ derleyicisi kurulumu",
+            Process::run({ "cmd.exe", "/c", "start", "CrowEngine - C++ derleyicisi kurulumu",
                            "winget", "install", "--id", "Microsoft.VisualStudio.2022.BuildTools", "-e",
                            "--accept-package-agreements", "--accept-source-agreements", "--override",
                            "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended" });
@@ -257,30 +260,36 @@ void requestToolchainInstall() {
 // ════════════════════════════════════════════════════════════════════════════
 const char* moduleFileName() { return ScriptModule::defaultFileName(); }
 
-std::vector<fs::path> findSources(const fs::path& projectRoot) {
+namespace {
+
+std::vector<fs::path> scriptFiles(const fs::path& projectRoot, bool headers) {
     std::vector<fs::path> out;
     std::error_code ec;
     const fs::path dir = projectRoot / "Scripts";
-    if (!fs::is_directory(dir, ec)) return out;
+    if (!fs::is_directory(fs::symlink_status(dir, ec))) return out;
     for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied, ec);
          !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-        const std::string name = it->path().filename().string();
+        const std::string name = it->path().filename().u8string();
         if (!name.empty() && name[0] == '.') {
-            if (it->is_directory()) it.disable_recursion_pending();
+            it.disable_recursion_pending();
             continue;
         }
-        if (!it->is_regular_file()) continue;
-        std::string ext = it->path().extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        if (ext == ".cpp" || ext == ".cc" || ext == ".cxx") out.push_back(it->path());
+        std::error_code typeEc;
+        if (!fs::is_regular_file(it->symlink_status(typeEc))) continue;
+        const std::string ext = AssetTypes::lowerExtension(it->path());
+        if (AssetTypes::isScriptSource(ext) || (headers && AssetTypes::isScriptHeader(ext))) out.push_back(it->path());
     }
     std::sort(out.begin(), out.end());
     return out;
 }
 
+}  // namespace
+
+std::vector<fs::path> findSources(const fs::path& projectRoot) { return scriptFiles(projectRoot, false); }
+std::vector<fs::path> findInputs(const fs::path& projectRoot) { return scriptFiles(projectRoot, true); }
+
 fs::path buildDirectory(const fs::path& projectRoot, Config config) {
-    return projectRoot / ".myengine" / "build" / (config == Config::Debug ? "debug" : "release");
+    return projectRoot / ".crowengine" / "build" / (config == Config::Debug ? "debug" : "release");
 }
 
 fs::path defaultModulePath(const fs::path& projectRoot, Config config) {
@@ -375,7 +384,7 @@ struct Plan {
 
 // Her modüle eklenen üretilmiş kaynak: motor modülü yüklerken bu kimliği
 // kendi değerleriyle karşılaştırır (Gameplay/ModuleAbi.h, Faz B9d).
-constexpr const char* kModuleAbiFile = "myengine_module_abi.cpp";
+constexpr const char* kModuleAbiFile = "crowengine_module_abi.cpp";
 constexpr const char* kModuleAbiSource = R"(// ScriptBuilder üretti: script modülünün ABI kimliği (Gameplay/ModuleAbi.h).
 #include "Gameplay/ModuleAbi.h"
 
@@ -385,8 +394,8 @@ __declspec(dllexport)
 #else
 __attribute__((visibility("default")))
 #endif
-const MyEngineModuleAbi* myengine_module_abi() {
-    static const MyEngineModuleAbi abi = ModuleAbi::current();
+const CrowEngineModuleAbi* crowengine_module_abi() {
+    static const CrowEngineModuleAbi abi = ModuleAbi::current();
     return &abi;
 }
 )";
@@ -591,7 +600,7 @@ void writeCompileDatabase(const Request& req, const Plan& plan) {
                             { "file", plan.sources[i].string() },
                             { "arguments", argv } });
     }
-    const fs::path db = req.projectRoot / ".myengine" / "compile_commands.json";
+    const fs::path db = req.projectRoot / ".crowengine" / "compile_commands.json";
     const std::string text = entries.dump(2) + "\n";
     std::string existing;
     if (!FileUtil::readFile(db, existing) || existing != text) {
@@ -603,11 +612,11 @@ void writeCompileDatabase(const Request& req, const Plan& plan) {
     std::error_code ec;
     if (!fs::exists(clangd, ec))
         FileUtil::writeFileAtomically(clangd,
-            "# MyEngine: script'lerin derleme komutları .myengine/compile_commands.json'da\n"
+            "# CrowEngine: script'lerin derleme komutları .crowengine/compile_commands.json'da\n"
             "# (editör her derlemede yazar). VS Code'da clangd eklentisiyle tamamlama ve\n"
             "# hata işaretleri editördeki derlemeyle aynı olur.\n"
             "CompileFlags:\n"
-            "  CompilationDatabase: .myengine\n");
+            "  CompilationDatabase: .crowengine\n");
 }
 
 } // namespace
@@ -627,13 +636,65 @@ bool moduleCompatible(const fs::path& module) {
     return fs::is_regular_file(module, ec) && moduleEngineVersion(module) == ProjectSettings::engineVersion();
 }
 
+fs::path moduleInputsFile(const fs::path& module) {
+    fs::path file = module;
+    file += ".inputs";
+    return file;
+}
+
+std::string inputManifest(const fs::path& projectRoot) {
+    std::vector<std::pair<std::string, std::string>> files;   // yol, özet
+    for (const fs::path& file : findInputs(projectRoot)) {
+        std::string text;
+        if (!FileUtil::readFile(file, text)) return {};
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        const Digest::Sha256 digest = Digest::sha256(text);
+        files.emplace_back(file.lexically_relative(projectRoot / "Scripts").generic_u8string(),
+                           Digest::hex(digest.data(), digest.size()));
+    }
+    std::sort(files.begin(), files.end());   // yol sırası işletim sistemine bağlı olmasın
+    std::string out = std::string("CrowEngine ") + ProjectSettings::engineVersion() + "\n";
+    for (const auto& [path, digest] : files) out += digest + "  " + path + "\n";
+    return out;
+}
+
+bool moduleMatchesInputs(const fs::path& module, const fs::path& projectRoot) {
+    std::string built;
+    return FileUtil::readFile(moduleInputsFile(module), built) && !built.empty() &&
+           built == inputManifest(projectRoot);
+}
+
+namespace {
+
+// İçeriği değiştiği hâlde modülden eski görünen dosya var mı (zip'ten ya da
+// yedekten eski zamanıyla gelmiş)? Nesneler zamana bakar, bunu göremez.
+bool changedBehindModule(const std::string& built, const std::string& current, const fs::path& module,
+                         const fs::path& projectRoot) {
+    std::error_code ec;
+    const auto moduleTime = fs::last_write_time(module, ec);
+    if (ec) return false;
+    std::istringstream lines(current);
+    std::string line;
+    std::getline(lines, line);   // motor sürümü
+    while (std::getline(lines, line)) {
+        constexpr std::size_t digestEnd = 64;
+        if (line.size() < digestEnd + 3 || built.find(line + "\n") != std::string::npos ||
+            built.find(line.substr(digestEnd) + "\n") == std::string::npos) continue;   // aynı ya da yeni dosya
+        const auto time = fs::last_write_time(projectRoot / "Scripts" / fs::u8path(line.substr(digestEnd + 2)), ec);
+        if (!ec && time <= moduleTime) return true;
+    }
+    return false;
+}
+
+} // namespace
+
 bool upToDate(const Request& req) {
     Plan plan;
     Result result;
     if (!makePlan(req, plan, result) || result.noScripts) return false;
     if (readStamp(plan) != plan.key) return false;
     std::error_code ec;
-    if (!moduleCompatible(plan.module)) return false;
+    if (!moduleCompatible(plan.module) || !moduleMatchesInputs(plan.module, req.projectRoot)) return false;
     const auto moduleTime = fs::last_write_time(plan.module, ec);
     for (size_t i = 0; i < plan.sources.size(); ++i) {
         if (!objectUpToDate(plan.objects[i], plan.depFiles[i], plan.tool.msvc)) return false;
@@ -665,14 +726,21 @@ Result build(const Request& req, const LineSink& sink) {
     if (readStamp(plan) != plan.key) fs::remove_all(plan.objDir, ec);
     fs::create_directories(plan.objDir, ec);
     if (ec) {
-        result.error = "Derleme klasörü oluşturulamadı: " + plan.objDir.string();
+        result.error = tr("Derleme klasörü oluşturulamadı: ") + plan.objDir.string();
         return result;
     }
+
+    // Girdiler derlemeden önce özetlenir: derleme sürerken kaydedilen dosya
+    // modülü güncel göstermez.
+    const std::string inputs = inputManifest(req.projectRoot);
+    std::string builtInputs;
+    FileUtil::readFile(moduleInputsFile(plan.module), builtInputs);
+    const bool rebuild = changedBehindModule(builtInputs, inputs, plan.module, req.projectRoot);
 
     // Derlenecekler.
     std::vector<size_t> todo;
     for (size_t i = 0; i < plan.sources.size(); ++i)
-        if (!objectUpToDate(plan.objects[i], plan.depFiles[i], plan.tool.msvc)) todo.push_back(i);
+        if (rebuild || !objectUpToDate(plan.objects[i], plan.depFiles[i], plan.tool.msvc)) todo.push_back(i);
 
     // Paralel derleme: her iş kendi çıktısını tutar, sonra kaynak sırasıyla yazılır.
     std::vector<std::vector<std::string>> outputs(todo.size());
@@ -722,7 +790,7 @@ Result build(const Request& req, const LineSink& sink) {
         }
     }
     if (failed) {
-        if (result.error.empty()) result.error = "Derleme başarısız";
+        if (result.error.empty()) result.error = tr("Derleme başarısız");
         return result;
     }
     FileUtil::writeFileAtomically(stampFile(plan), plan.key + "\n");
@@ -755,6 +823,8 @@ Result build(const Request& req, const LineSink& sink) {
     }
     if (relink) {
         fs::create_directories(plan.module.parent_path(), ec);
+        fs::remove(moduleInputsFile(plan.module), ec);   // yarıda kalırsa eski liste yeni modülü anlatmasın
+        builtInputs.clear();
         fs::path temporary = plan.module;
         temporary += ".tmp";
         std::vector<std::string> argv;
@@ -788,19 +858,20 @@ Result build(const Request& req, const LineSink& sink) {
         if (code != 0) {
             fs::remove(temporary, ec);
             if (result.error.empty())
-                result.error = spawnError.empty() ? "Bağlama başarısız" : spawnError;
+                result.error = spawnError.empty() ? tr("Bağlama başarısız") : spawnError;
             return result;
         }
         // Yerine koyma tek adımda: yükleyici yarım dosya görmez. (Windows'ta
         // yüklü modül kilitli değildir: ScriptModule kopyasını açar.)
         if (!FileUtil::replaceFile(temporary, plan.module)) {
-            result.error = "Modül yerine konamadı: " + plan.module.string();
+            result.error = tr("Modül yerine konamadı: ") + plan.module.string();
             return result;
         }
         FileUtil::writeFileAtomically(listFile, objectList);
         writeModuleEngineVersion(plan.module);
         result.linked = true;
     }
+    if (builtInputs != inputs) FileUtil::writeFileAtomically(moduleInputsFile(plan.module), inputs);
     result.module = plan.module;
     result.ok = true;
     return result;
@@ -923,7 +994,7 @@ std::vector<Diagnostic> parseDiagnostics(const std::vector<std::string>& lines, 
         if (d.severity == Diagnostic::Severity::Note) {
             if (out.empty()) continue;
             Diagnostic& prev = out.back();
-            prev.message += "\n  not: " + d.message;
+            prev.message += tr("\n  not: ") + d.message;
             if (prev.originFile.empty() && !inProject(prev.file) && inProject(d.file)) {
                 prev.originFile = d.file;
                 prev.originLine = d.line;
@@ -954,7 +1025,7 @@ CheckResult checkSyntax(const fs::path& projectRoot, const fs::path& source, con
         out.error = planResult.error;
         return out;
     }
-    if (planResult.noScripts) { out.error = "Projede script yok"; return out; }
+    if (planResult.noScripts) { out.error = tr("Projede script yok"); return out; }
 
     // Kaydedilmemiş metin ayrı bir dosyaya; #line ile hatalar asıl dosyanın
     // adı ve satırlarıyla raporlanır. Göreli #include'lar için asıl klasör de
@@ -971,7 +1042,7 @@ CheckResult checkSyntax(const fs::path& projectRoot, const fs::path& source, con
         quoted += c;
     }
     if (!FileUtil::writeFileAtomically(temp, "#line 1 \"" + quoted + "\"\n" + text)) {
-        out.error = "Denetim dosyası yazılamadı: " + temp.string();
+        out.error = tr("Denetim dosyası yazılamadı: ") + temp.string();
         return out;
     }
 
@@ -992,7 +1063,7 @@ CheckResult checkSyntax(const fs::path& projectRoot, const fs::path& source, con
         lines.push_back(plan.tool.msvc ? normalizeDiagnostic(shortLine) : shortLine);
     };
     std::string spawnError;
-    Process::run(argv, options, &spawnError);
+    const int exitCode = Process::run(argv, options, &spawnError);
     fs::remove(temp, ec);
     if (!spawnError.empty()) { out.error = spawnError; return out; }
     out.ran = true;
@@ -1000,6 +1071,24 @@ CheckResult checkSyntax(const fs::path& projectRoot, const fs::path& source, con
     // #line'ı görmeyen bir derleyici geçici dosyanın adını yazabilir.
     for (Diagnostic& d : out.diagnostics)
         if (d.file.filename() == temp.filename()) d.file = source;
+    // MSVC, başlık dosyasındaki hata için her zaman #include zinciri
+    // vermiyor. Tanı konumsuz da gelse başarısız süreç "Hata yok" olamaz.
+    if (exitCode != 0 && std::none_of(out.diagnostics.begin(), out.diagnostics.end(), [&](const auto& d) {
+            return d.severity == Diagnostic::Severity::Error &&
+                ((d.file == source && d.line > 0) || (d.originFile == source && d.originLine > 0));
+        })) {
+        Diagnostic fallback;
+        fallback.file = source;
+        fallback.line = 1;
+        fallback.message = tr("C++ denetimi başarısız oldu.");
+        const auto first = std::find_if(out.diagnostics.begin(), out.diagnostics.end(), [](const auto& d) {
+            return d.severity == Diagnostic::Severity::Error;
+        });
+        if (first != out.diagnostics.end())
+            fallback.message += " " + first->file.filename().u8string() + " " + first->message;
+        else if (!lines.empty()) fallback.message += " " + lines.back();
+        out.diagnostics.push_back(std::move(fallback));
+    }
     return out;
 }
 

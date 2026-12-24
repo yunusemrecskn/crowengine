@@ -1,4 +1,5 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/Content/AssetTypes.h"
 #include "Editor/Panels/AssetPanel.h"
 #include "Editor/UI/EditorTheme.h"
@@ -20,25 +21,16 @@ using namespace AssetTypes;
 namespace fs = std::filesystem;
 
 void EditorApp::openProjectFile(const std::string& rel) {
-    const fs::path full = fs::path(m_projectRoot) / fs::u8path(rel);
-    const std::string path = full.string();
-    const std::string ext = lowerExtension(full);
-    if (AssetPanel::isSceneFile(path)) {
-        requestOpenScene(path);   // sahne ve prefab: sekmede
-    } else if (isText(ext)) {
-        m_code.openFile(path);
-        m_showCode = true;
-        m_focusCodePanel = true;
-    } else if (m_assets.reveal(full)) {
+    const auto path = fs::u8path(m_projectRoot) / fs::u8path(rel);
+    if (!m_assets.openProjectFile(path)) {
+        m_status = tr("Açılamadı: ") + rel;
+    } else if (!isText(lowerExtension(path))) {
         m_focusProjectPanel = true;
-        m_status = "Proje panelinde: " + rel;
-    } else {
-        m_status = "Açılamadı: " + rel;
     }
 }
 
 void EditorApp::drawQuickOpen() {
-    const char* kTitle = "Hızlı Aç";
+    const char* kTitle = tr("Hızlı Aç");
     if (m_openQuickOpen) {
         m_quickFilter[0] = '\0';
         m_quickSelection = 0;
@@ -54,7 +46,7 @@ void EditorApp::drawQuickOpen() {
     if (!ImGui::BeginPopupModal(kTitle, &open, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) return;
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     ImGui::SetNextItemWidth(-1.f);
-    if (ImGui::InputTextWithHint("##quick", "Dosya adı (örn. oyuncu, level1)  •  @ ile sahnedeki nesne",
+    if (ImGui::InputTextWithHint("##quick", tr("Dosya adı (örn. oyuncu, level1)  •  @ ile sahnedeki nesne"),
                                  m_quickFilter, sizeof(m_quickFilter)))
         m_quickSelection = 0;
 
@@ -97,7 +89,7 @@ void EditorApp::drawQuickOpen() {
         const Row& r = rows[static_cast<std::size_t>(i)];
         ImGui::PushID(i);
         const fs::path p = fs::u8path(r.label);
-        const std::string name = r.entity != entt::null ? p.filename().u8string() : p.filename().u8string();
+        const std::string name = p.filename().u8string();
         const EditorUI::Icon icon = r.entity != entt::null ? EditorUI::Icon::Box
                                   : AssetPanel::isSceneFile((fs::path(m_projectRoot) / p).string()) ? EditorUI::Icon::Scene
                                   : isScriptSource(lowerExtension(p)) || isScriptHeader(lowerExtension(p)) ? EditorUI::Icon::Code
@@ -111,11 +103,11 @@ void EditorApp::drawQuickOpen() {
     }
     if (rows.empty()) {
         ImGui::Spacing();
-        ImGui::TextDisabled(m_hasProject ? "Eşleşen yok." : "Önce bir proje aç.");
+        ImGui::TextDisabled(m_hasProject ? tr("Eşleşen yok.") : tr("Önce bir proje aç."));
     }
     ImGui::EndChild();
     if (!rows.empty() && ImGui::IsKeyPressed(ImGuiKey_Enter, false)) chosen = m_quickSelection;
-    ImGui::TextDisabled("↑↓ seç  •  Enter aç  •  @ nesne  •  Esc kapat");
+    ImGui::TextDisabled(tr("↑↓ seç  •  Enter aç  •  @ nesne  •  Esc kapat"));
     if (chosen >= 0 || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 
@@ -135,7 +127,7 @@ void EditorApp::drawFindInFiles() {
     if (!m_showFindInFiles) return;
     ImGui::SetNextWindowSize(ImVec2(620.f, 420.f), ImGuiCond_FirstUseEver);
     if (m_focusFindInFiles) ImGui::SetNextWindowFocus();
-    if (!ImGui::Begin("Dosyalarda Ara", &m_showFindInFiles)) {
+    if (!ImGui::Begin((std::string(tr("Dosyalarda Ara")) + "###Dosyalarda Ara").c_str(), &m_showFindInFiles)) {
         ImGui::End();
         return;
     }
@@ -145,19 +137,19 @@ void EditorApp::drawFindInFiles() {
         m_focusFindInFiles = false;
     }
     ImGui::SetNextItemWidth(-140.f);
-    const bool enter = ImGui::InputTextWithHint("##findfiles", "Projede aranacak metin (Enter)", m_findFilesQuery,
+    const bool enter = ImGui::InputTextWithHint("##findfiles", tr("Projede aranacak metin (Enter)"), m_findFilesQuery,
                                                 sizeof(m_findFilesQuery), ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
     const bool caseChanged = ImGui::Checkbox("Aa", &m_findFilesCase);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Büyük/küçük harf duyarlı");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Büyük/küçük harf duyarlı"));
     ImGui::SameLine();
-    if ((ImGui::Button("Ara", ImVec2(-1.f, 0.f)) || enter || (caseChanged && !m_findFilesDone.empty())) && m_hasProject) {
+    if ((ImGui::Button(tr("Ara"), ImVec2(-1.f, 0.f)) || enter || (caseChanged && !m_findFilesDone.empty())) && m_hasProject) {
         m_findFilesHits = TextSearch::searchFiles(fs::path(m_projectRoot), m_findFilesQuery, m_findFilesCase);
         m_findFilesDone = m_findFilesQuery;
     }
     if (!m_findFilesDone.empty())
-        ImGui::TextColored(pal.textDim, "\"%s\": %zu sonuç%s", m_findFilesDone.c_str(), m_findFilesHits.size(),
-                           m_findFilesHits.size() >= 500 ? " (ilk 500)" : "");
+        ImGui::TextColored(pal.textDim, tr("\"%s\": %zu sonuç%s"), m_findFilesDone.c_str(), m_findFilesHits.size(),
+                           m_findFilesHits.size() >= 500 ? tr(" (ilk 500)") : "");
     ImGui::BeginChild("##findfiles_results");
     std::string lastFile;
     for (std::size_t i = 0; i < m_findFilesHits.size(); ++i) {

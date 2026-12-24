@@ -1,4 +1,6 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
+#include "Core/Utf8.h"
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
 #include "Editor/Tools/CodeCompletion.h"
 #include "Editor/Content/AssetTypes.h"
@@ -77,7 +79,7 @@ void EditorApp::drawCommandPalette() {
     if (m_openCommandPalette) {
         m_commandFilter[0] = '\0';
         m_commandSelection = 0;
-        ImGui::OpenPopup("Hızlı Komut");
+        ImGui::OpenPopup(tr("Hızlı Komut"));
         m_openCommandPalette = false;
     }
 
@@ -90,29 +92,24 @@ void EditorApp::drawCommandPalette() {
                              ImGuiCond_Appearing);
     // Başlıktaki kapatma düğmesi (open=false olunca ImGui pencereyi kapatır).
     bool open = true;
-    if (!ImGui::BeginPopupModal("Hızlı Komut", &open,
+    if (!ImGui::BeginPopupModal(tr("Hızlı Komut"), &open,
             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings))
         return;
 
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     ImGui::SetNextItemWidth(-1.f);
     const bool changed = ImGui::InputTextWithHint(
-        "##command_search", "Bir komut ara... (örn. FPS, proje, kaydet)",
+        "##command_search", tr("Bir komut ara... (örn. FPS, proje, kaydet)"),
         m_commandFilter, sizeof(m_commandFilter));
     if (changed) m_commandSelection = 0;
 
-    auto folded = [](const std::string& value) {
-        std::string result = value;
-        std::transform(result.begin(), result.end(), result.begin(),
-            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return result;
-    };
+    auto folded = [](const std::string& value) { return Utf8::searchKey(value); };
     // Komutlar eylem kaydından (Editor/App/EditorAppActions.cpp).
     const std::string needle = folded(m_commandFilter);
     std::vector<const EditorAction*> matches;
     for (const EditorAction& action : m_actions.all()) {
         if (!action.inPalette) continue;
-        const std::string haystack = folded(action.title) + " " + folded(action.keywords);
+        const std::string haystack = folded(action.searchText());
         if (needle.empty() || haystack.find(needle) != std::string::npos)
             matches.push_back(&action);
     }
@@ -135,7 +132,7 @@ void EditorApp::drawCommandPalette() {
         const bool enabled = m_actions.enabled(action);
         ImGui::PushID(action.id.c_str());
         if (!enabled) ImGui::BeginDisabled();
-        if (EditorUI::RowSelectable("##command", action.title.c_str(),
+        if (EditorUI::RowSelectable("##command", action.displayTitle(),
                                     row == m_commandSelection, &action.iconId))
             execute = action.id;
         if (ImGui::IsItemHovered()) m_commandSelection = row;
@@ -145,7 +142,7 @@ void EditorApp::drawCommandPalette() {
     }
     if (matches.empty()) {
         ImGui::Spacing();
-        ImGui::TextDisabled("Eşleşen komut yok.");
+        ImGui::TextDisabled(tr("Eşleşen komut yok."));
     }
     ImGui::EndChild();
 
@@ -153,7 +150,7 @@ void EditorApp::drawCommandPalette() {
         const EditorAction& action = *matches[static_cast<std::size_t>(m_commandSelection)];
         if (m_actions.enabled(action)) execute = action.id;
     }
-    ImGui::TextDisabled("↑↓ seç  •  Enter çalıştır  •  Esc kapat");
+    ImGui::TextDisabled(tr("↑↓ seç  •  Enter çalıştır  •  Esc kapat"));
 
     // Esc paleti kapatır (altta yazdığı gibi); arama kutusu Esc'yi yutsa da
     // tuşun bu karedeki basılışı okunur.

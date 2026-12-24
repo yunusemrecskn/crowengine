@@ -1,4 +1,6 @@
 #include <Engine.h>
+#include <chrono>
+#include <thread>
 // v5.0 yönlendiricileri: eski yolları include eden kullanıcı script'leri derlenmeli.
 #include "ECS/Script.h"
 #include "ECS/Components.h"
@@ -67,6 +69,8 @@ struct KitchenSink : Script {
         // Zamanlayıcı, tween, olaylar
         after(0.01f, [this] { ++timerFired; });
         every(0.02f, [this] { ++timerFired; });
+        runInBackground([] { return 2 + 3; }, [this](int v) { timerFired += v * 0; });
+        runInBackground([] {});
         tween().ease(Tween::Ease::InOutSine).moveBy({ 0.f, 4.f }, 0.1f);
         tween().propertyTo("sprite.color", glm::vec4(1.f, 1.f, 1.f, 0.9f), 0.1f);
         on<KitchenSinkEvent>([this](const KitchenSinkEvent& e) { eventValue = e.value; });
@@ -89,6 +93,8 @@ struct KitchenSink : Script {
         (void)Input::action("jump").pressed();
         (void)Input::axis("move_left", "move_right");
         (void)mouseWorldPosition();
+        (void)worldToScreen(glm::vec2(0.f, 0.f));
+        (void)isOnScreen(16.f);
         (void)InputMap::hasAction("jump");
         InputMap::Binding binding;
         if (Input::pressedBinding(binding)) InputMap::rebind("kitchen_action", binding);
@@ -121,6 +127,9 @@ struct KitchenSink : Script {
                                    { 1.f, 1.f, 1.f, 0.f });
         shakeCamera(2.f, 0.1f);
         (void)findPath({ 50.f, 0.f });
+        navigateTo({ 50.f, 0.f });
+        stopNavigation();
+        (void)navigationFinished();
 
         // Karo haritası ve otomatik karo (terrain); kendinde harita yok: 0 collider
         TilemapComponent harita;
@@ -191,7 +200,15 @@ struct KitchenSink : Script {
             GameData::setInt("kitchen_sink", 1);
     }
 
-    void onDestroy() override { GameData::setInt("kitchen_sink_destroyed", 1); }
+    void onDestroy() override {
+        GameData::setInt("kitchen_sink_destroyed", 1);
+        // The queued function and its destructor live in this native module.
+        // Module unload must join it before releasing the library.
+        BackgroundTasks::run([] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+            GameData::setBool("kitchen_async_finished", true);
+        }, [] { GameData::setBool("kitchen_async_callback", true); });
+    }
     // C1.1 / C1.2 yaşam döngüsü kancaları ve durum API'si
     void onReady() override { (void)isEnabled(); (void)isVisible(); (void)isGamePaused(); }
     void onFixedUpdate(float) override { applyForce({ 0.f, 0.f }); }
@@ -199,4 +216,4 @@ struct KitchenSink : Script {
     void onEnable() override {}
     void onDisable() override {}
 };
-MYENGINE_REGISTER_SCRIPT(KitchenSink, "KitchenSink");
+CROWENGINE_REGISTER_SCRIPT(KitchenSink, "KitchenSink");

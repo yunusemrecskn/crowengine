@@ -25,10 +25,15 @@
 //      if (GameData::saveExists()) GameData::load();   // "Devam et"
 //
 //  Kayıtlar dışa aktarılan oyunda oyuncunun kullanıcı klasörüne (macOS:
-//  ~/Library/Application Support/MyEngine/<Oyun>/saves, Windows:
-//  %APPDATA%\MyEngine\<Oyun>\saves), editörde oynarken projenin
-//  .myengine/saves klasörüne yazılır. Yazma tek adımdır: kapanma ya da
+//  ~/Library/Application Support/CrowEngine/<Oyun>/saves, Windows:
+//  %APPDATA%\CrowEngine\<Oyun>\saves), editörde oynarken projenin
+//  .crowengine/saves klasörüne yazılır. Yazma tek adımdır: kapanma ya da
 //  elektrik kesintisi yarım kayıt bırakmaz.
+//
+//  İŞ PARÇACIKLARI — değer okuyup yazmak (get/set/addInt/has/erase/keys) her iş
+//  parçacığından güvenlidir: runInBackground işi sonucunu buraya yazabilir.
+//  Kayıt ve yükleme ANA iş parçacığındadır (save canlı sahnelerin kalıcı
+//  nesnelerini toplar).
 // ══════════════════════════════════════════════════════════════════════════════
 class SessionScope;
 
@@ -37,6 +42,7 @@ public:
     static void        setInt(const std::string& key, int value);
     static int         getInt(const std::string& key, int fallback = 0);
     // Tamsayıya delta ekler ve YENİ değeri döndürür (yoksa 0'dan başlar).
+    // Sonuç int aralığını aşarsa en yakın sınıra sabitlenir.
     static int         addInt(const std::string& key, int delta);
 
     static void        setFloat(const std::string& key, float value);

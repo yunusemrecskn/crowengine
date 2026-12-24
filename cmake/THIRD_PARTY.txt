@@ -1,7 +1,7 @@
-MyEngine 2D — üçüncü taraf bileşenler
+CrowEngine — üçüncü taraf bileşenler
 =====================================
 
-MyEngine 2D ve onunla dışa aktarılan oyunlar aşağıdaki açık kaynak
+CrowEngine ve onunla dışa aktarılan oyunlar aşağıdaki açık kaynak
 bileşenleri içerir. Lisans metinlerinin tamamı bu klasördedir ya da
 bileşenin kendi dosyasının başındadır.
 
@@ -9,6 +9,7 @@ Bileşen            Lisans                       Kaynak
 -----------------  ---------------------------  ------------------------------------------
 SDL 2              zlib                         https://libsdl.org
 Box2D v3           MIT                          https://box2d.org
+Jolt Physics 5.7   MIT                          https://github.com/jrouwe/JoltPhysics
 GLM                MIT                          https://github.com/g-truc/glm
 glslang            BSD-3-Clause ve diğerleri    https://github.com/KhronosGroup/glslang
 SPIRV-Cross        Apache-2.0                   https://github.com/KhronosGroup/SPIRV-Cross
@@ -19,17 +20,19 @@ stb_image,
 stb_image_write,
 stb_truetype,
 stb_vorbis (OGG)   Kamu malı / MIT              https://github.com/nothings/stb
+  Yerel stb_image düzeltmesi: 8/16-bit dönüşümünde bellek ayrılamazsa
+  çözülen kaynak tampon da serbest bırakılır (tests/test_image_failure.cpp).
 miniaudio          Kamu malı / MIT-0            https://miniaud.io
 
 Editör fontları (yalnız editörde; oyunlara girmez):
-Inter, JetBrains Mono, Cascadia Code, Fira Code, IBM Plex Mono,
+IBM Plex Sans (arayüz), Inter, JetBrains Mono, Cascadia Code, Fira Code, IBM Plex Mono,
 Source Code Pro, VT323 — SIL Open Font License 1.1
 Lucide simgeleri (Lucide.ttf) — ISC (Lucide-LICENSE.txt), https://lucide.dev
 Fixedsys Excelsior, PxPlus IBM VGA8 — kendi lisans dosyalarına bakın
 (Assets/fonts altındaki *-OFL.txt / *-LICENSE.txt).
 
 Proje şablonlarının fontları (şablondan oluşturulan projeye kopyalanır):
-Inter (Boş proje), Pixelify Sans (Son Fener) — SIL Open Font License 1.1
+Inter (Boş proje), Pixelify Sans (Son Fener, Kristal Vadisi) — SIL Open Font License 1.1
 (templates/<şablon>/fonts altındaki *-OFL.txt).
 Son Fener'in görselleri, sesleri ve müziği motorla birlikte üretilmiştir
 (tools/sonfener); motor lisansıyla dağıtılır.

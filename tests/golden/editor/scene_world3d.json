@@ -1,0 +1,183 @@
+{
+ "entities": [
+  {
+   "Camera3D": {
+    "far": 500.0,
+    "fov": 60.0,
+    "near": 0.10000000149011612,
+    "orthoSize": 10.0,
+    "primary": true,
+    "projection": "perspective"
+   },
+   "Tag": {
+    "name": "Kamera 3D"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     3.0,
+     8.0
+    ],
+    "rotation": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Light3D": {
+    "castShadows": true,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "enabled": true,
+    "intensity": 1.0,
+    "range": 10.0,
+    "spotAngle": 35.0,
+    "spotBlend": 0.20000000298023224,
+    "type": "directional"
+   },
+   "Tag": {
+    "name": "Güneş"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     6.0,
+     0.0
+    ],
+    "rotation": [
+     -50.0,
+     -30.0,
+     0.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "offset": [
+     0.0,
+     -0.05000000074505806,
+     0.0
+    ],
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     0.10000000149011612,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.550000011920929,
+     0.5699999928474426,
+     0.6000000238418579,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "plane",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "Tag": {
+    "name": "Zemin"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "scale": [
+     10.0,
+     1.0,
+     10.0
+    ]
+   }
+  },
+  {
+   "Collider3D": {
+    "friction": 0.5,
+    "height": 2.0,
+    "radius": 0.5,
+    "restitution": 0.0,
+    "shape": "box",
+    "size": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   },
+   "MeshRenderer": {
+    "color": [
+     0.9300000071525574,
+     0.6200000047683716,
+     0.30000001192092896,
+     1.0
+    ],
+    "metallic": 0.0,
+    "primitive": "cube",
+    "roughness": 0.6000000238418579,
+    "source": "primitive"
+   },
+   "RigidBody3D": {
+    "angularDamping": 0.05000000074505806,
+    "gravityScale": 1.0,
+    "linearDamping": 0.05000000074505806,
+    "mass": 1.0,
+    "type": "dynamic"
+   },
+   "Tag": {
+    "name": "Fizik Küpü"
+   },
+   "Transform": {
+    "position": [
+     0.0,
+     2.5,
+     0.0
+    ],
+    "rotation": [
+     20.0,
+     35.0,
+     10.0
+    ],
+    "scale": [
+     1.0,
+     1.0,
+     1.0
+    ]
+   }
+  }
+ ],
+ "name": "Sablon",
+ "settings": {
+  "gravity": [
+   0.0,
+   0.0
+  ],
+  "music": "",
+  "musicVolume": 0.5
+ }
+}

@@ -24,7 +24,7 @@ std::string source(const std::string& className, const std::string& registryName
 std::filesystem::path create(const std::filesystem::path& projectRoot, const std::string& name,
                              std::string& registryNameOut, std::string& error);
 
-// Kayıtlı adın kaynak dosyası (Scripts/ içinde MYENGINE_REGISTER_SCRIPT(…, "ad")).
+// Kayıtlı adın kaynak dosyası (Scripts/ içinde CROWENGINE_REGISTER_SCRIPT(…, "ad")).
 // Bulunamazsa boş.
 std::filesystem::path findSource(const std::filesystem::path& projectRoot,
                                  const std::string& registryName);

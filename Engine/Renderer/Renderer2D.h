@@ -26,7 +26,7 @@ class Font;
 //  GraphicsDevice yapar. Aynı kod OpenGL, Metal ve Vulkan üzerinde çalışır.
 // ══════════════════════════════════════════════════════════════════════════════
 
-class MYENGINE_API Renderer2D {
+class CROWENGINE_API Renderer2D {
 public:
     static constexpr size_t MAX_QUADS = RHI::kMaxQuadsPerBatch;
     static constexpr size_t MAX_TEXTURES = RHI::kMaxBatchTextures;
@@ -143,6 +143,14 @@ public:
                              unsigned int textureID, SamplerCode sampler,
                              const glm::mat4& model);
 
+    static void resolveSpriteTexture(TextureHandle& texture, glm::vec2& offset, glm::vec2& size);
+    static std::uint64_t textureViewRevision();
+    static void drawIndexedPacket(InstanceBufferHandle buffer,size_t count,const TextureHandle* textures,
+                                  const SamplerCode* samplers,BlendMode blend);
+    static void drawPacket(InstanceBufferHandle buffer, size_t count, const TextureHandle* textures,
+                           const SamplerCode* samplers, BlendMode blend, std::uint16_t textureMask, const glm::vec4* cullBounds, bool spriteStream = false,
+                           InstanceBufferHandle drawOrder = 0);
+
     // Üçgen listesi (dünya uzayı): Polygon2D, Line2D. Köşelerin texCode alanı
     // doku + normal map + unshaded durumuna göre doldurulur; indeksler 3'erli.
     // Ardışık mesh'ler aynı batch'te birleşir; quad'a geçişte gönderilir
@@ -229,6 +237,8 @@ public:
     static Stats getStats();
     static void  resetStats();
     static void  addSceneCpuTime(float ms);
+    // 3D çizici kendi çizimlerini de kare sayacına ekler (durum çubuğu, Profiler).
+    static void  addDrawCalls(unsigned int count);
 
     // Editör/araçlar: slot-0 beyaz doku (dokusuz renkli quad çizimi için)
     static unsigned int getWhiteTextureID();

@@ -1,5 +1,7 @@
 #pragma once
 #include "Editor/UI/CodeTheme.h"
+#include "Editor/Content/AssetTypes.h"
+#include "Core/Digest.h"
 #include "Editor/Tools/CodeCompletion.h"
 #include "Editor/Tools/TextSearch.h"
 #include <atomic>
@@ -41,6 +43,8 @@ public:
     ~CodeEditorPanel();
 
     void openFile(const std::string& path);
+    void setProjectRoot(const std::string& root) { m_projectRoot = std::filesystem::u8path(root); }
+    const std::string& lastError() const { return m_error; }
     // Dosyayı açar ve imleci satıra/sütuna götürür (Konsol, hata listesi).
     void openFileAt(const std::string& path, int line, int column = 0);
 
@@ -58,7 +62,8 @@ public:
     // open verilirse pencere başlığında kapatma çarpısı çıkar ve kapatınca
     // *open false olur (Konsol/Profiler panelleriyle aynı davranış).
     void draw(bool* open = nullptr);
-    bool hasFocus() const { return m_focused; }
+    bool hasFocus() const { return m_focused && m_active >= 0 && m_active < static_cast<int>(m_docs.size()); }
+    bool activeDirty() const { return hasFocus() && m_docs[static_cast<std::size_t>(m_active)].dirty; }
     // Bul çubuğunu verilen metinle açar ve ilk eşleşmeye gider (görsel doğrulama).
     void openFind(const char* text) {
         m_findOpen = true;
@@ -71,13 +76,14 @@ public:
 
     bool anyDirty() const;              // kaydedilmemiş dosya var mı?
     std::vector<std::string> dirtyList() const;
+    std::vector<std::pair<std::string, std::string>> unsavedTexts() const;   // (yol, metin)
 
     // Varlık taşındı (C2.5): belgenin yolu yeni yere geçer (remap boşsa
     // değişmez); kaydedilmemiş belgede ya da diskte güncellenmiş belgede
     // eski başvurular rewrite ile düzeltilir.
     void applyAssetMove(const std::function<std::string(const std::string&)>& remap,
                         const std::function<int(std::string&)>& rewrite,
-                        const std::function<bool(const std::string&)>& rewrittenOnDisk);
+                        const std::function<bool(const std::string&, Digest::Sha256&)>& updateDigest);
     // Silinen dosyalar: kaydedilmemiş belgesi olan silinmemeli; closeWhere kapatır.
     bool anyDirtyWhere(const std::function<bool(const std::string&)>& match) const;
     void closeWhere(const std::function<bool(const std::string&)>& match);
@@ -100,13 +106,7 @@ public:
     std::function<void(float size)> onFontSizeSelected;
 
 private:
-    enum class Language {
-        PlainText,
-        Cpp,
-        Glsl,
-        Metal,
-        Json,
-    };
+    using Language = AssetTypes::Syntax;
 
     enum class TokenKind {
         Keyword,
@@ -135,6 +135,7 @@ private:
         std::uint64_t uid = 0;       // vector sırası değişse de ImGui kimliği sabit
         std::string path;
         std::string title;
+        Digest::Sha256 diskDigest{};
         std::string text;       // std::string: ImGui resize callback ile büyür (duraksama yok)
         bool dirty = false;
         Language language = Language::PlainText;
@@ -187,7 +188,7 @@ private:
 
     int findDoc(const std::string& path) const;
     int findDocNormalized(const std::string& path) const;
-    static bool checkable(const Doc& d);
+    bool checkable(const Doc& d) const;
     void pumpChecks();
     void jumpToDiagnostic(Doc& d, int direction);
     int findDocByUid(std::uint64_t uid) const;
@@ -199,7 +200,7 @@ private:
     void reportError(const std::string& message);
 
     static Language languageForPath(const std::string& path);
-    static const char* languageName(Language language);
+    const char* languageName(const Doc& d) const;
     static bool validateText(const char* data, std::size_t size,
                              std::string& error);
     static void rebuildSyntax(Doc& d);
@@ -213,6 +214,7 @@ private:
     std::uint64_t m_selectTabUid = 0;   // bir sonraki karede seçilecek sekme
     bool m_focused = false;
     std::string m_error;
+    std::filesystem::path m_projectRoot;
 
     // Bul / değiştir / satıra git (C2.4): Ctrl/⌘+F, Ctrl/⌘+G; Enter sonraki,
     // Shift+Enter önceki, F3. Eşleşmeler kodun üstünde vurgulanır.
@@ -228,8 +230,9 @@ private:
     bool m_findStepPending = false;
     void refreshFind(Doc& d);
     void findStep(Doc& d, bool forward);
+    bool replaceFound(Doc& d, bool all);
     void drawFindBar(Doc& d);
-    CodeTheme::Id m_theme = CodeTheme::Id::OneDark;
+    CodeTheme::Id m_theme = CodeTheme::kDefault;
     std::string   m_fontName;
 
     // Yazarken denetim: aynı anda tek iş (önce etkin belge).

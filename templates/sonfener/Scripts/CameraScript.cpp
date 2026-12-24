@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 //  Camera — oyuncuyu öne bakarak izler
 //
-//  Takibi motorun kendisi yapar (Kamera bileşeni → followTag "Player",
+//  Takibi motorun kendisi yapar (Kamera bileşeni → followTag "Oyuncu",
 //  yumuşatma, bölüm sınırları). Bu script yalnız izleme ofsetini kaydırır:
 //  koşulan yöne doğru biraz önü, hızlı düşerken aşağıyı gösterir. Işık Taşı
 //  yanarken CameraFocus olayıyla bir noktaya kayıp yakınlaşır.
@@ -62,4 +62,4 @@ struct CameraScript : Script {
         cam->zoom = sf::damp(cam->zoom, baseZoom, 3.f, dt);
     }
 };
-MYENGINE_REGISTER_SCRIPT(CameraScript, "Camera");
+CROWENGINE_REGISTER_SCRIPT(CameraScript, "Camera");

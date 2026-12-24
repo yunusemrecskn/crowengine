@@ -19,7 +19,7 @@ ctest --preset mac-asan
 export ASAN_OPTIONS="detect_leaks=0:abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1"
 export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
 B=build/mac-asan
-"$B/MyEngineFuzz_scene" --seconds "$SECONDS_PER_TARGET" tests/golden templates/sonfener/prefabs templates/sonfener/Level1.json
-"$B/MyEngineFuzz_pak" --seconds "$SECONDS_PER_TARGET"
-"$B/MyEngineFuzz_project" --seconds "$SECONDS_PER_TARGET" templates/sonfener/project.json templates/empty/project.json
+"$B/CrowEngineFuzz_scene" --seconds "$SECONDS_PER_TARGET" tests/golden templates/sonfener/prefabs templates/sonfener/Level1.json
+"$B/CrowEngineFuzz_pak" --seconds "$SECONDS_PER_TARGET"
+"$B/CrowEngineFuzz_project" --seconds "$SECONDS_PER_TARGET" templates/sonfener/project.json templates/empty/project.json
 echo "Sanitizer koşusu temiz."

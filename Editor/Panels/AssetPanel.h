@@ -67,15 +67,24 @@ public:
     // Dışarıdan (Finder/Gezgin'den pencereye sürüklenen) dosyayı açık klasöre
     // kopyalar. Hemen eklendiyse projedeki yolu döner; üzerine yazma onayı
     // beklenirse ya da eklenemediyse boş.
-    std::string importExternalFile(const std::filesystem::path& source);
+    std::string importExternalFile(const std::filesystem::path& source,
+                                   const std::filesystem::path& directory = {});
+    const std::filesystem::path& currentDirectory() const { return m_current; }
+    bool importPending() const { return !m_pendingImport.empty(); }
+    const std::string& importResult() const { return m_importResult; }
+    void drawOverwritePopup();
     // Dosyanın klasörüne gider ve onu seçili gösterir (Hızlı Aç, C2.4).
     bool reveal(const std::filesystem::path& file);
+    // Hızlı Aç ile Proje paneli aynı çift tıklama davranışını kullanır.
+    bool openProjectFile(const std::filesystem::path& file);
     // Seçili öğe için yeniden adlandırma / silme penceresi (F2, Delete).
     void beginRename();
     void beginDelete();
     // from'u to'ya taşır / yeniden adlandırır (mutlak yollar); onMoved çağrılır.
     bool moveAsset(const std::filesystem::path& from, const std::filesystem::path& to, bool updateReferences);
     bool hasFocus() const { return m_focused; }
+    bool gridView() const { return m_grid; }
+    void setGridView(bool grid) { m_grid = grid; }
     bool hasSelection() const { return !m_selected.empty(); }
 
 private:
@@ -84,14 +93,18 @@ private:
     bool isInsideRoot(const std::filesystem::path& path) const;
     bool isHidden(const std::filesystem::directory_entry& entry) const;
     void rebuildCache();
-    void drawToolbar();
+    void drawCreateItems();          // başlıktaki + ve boş alana sağ tık aynı liste
     void drawBreadcrumbs();
     void drawEntries();
+    bool drawTile(const Entry& entry, bool selected);   // ızgara görünümünün karosu
+    void drawEntryInteractions(const Entry& entry);     // sürükle, bırak, çift tık, sağ tık
+    void watchFolder();              // klasör diskte değişince liste kendiliğinden yenilenir
     void drawPopups();
     void beginCreateFile(int kind);
     bool createPendingFile();
     void openEntry(const Entry& entry);
-    bool requestImport(const std::filesystem::path& source);
+    const char* kindLabel(const Entry& entry) const;
+    bool requestImport(const std::filesystem::path& source, const std::filesystem::path& directory = {});
     bool finishImport(bool overwrite);
     std::string relative(const std::filesystem::path& path) const;   // köke göreli, '/' ayraçlı
     bool moveInto(const std::filesystem::path& source, const std::filesystem::path& directory);
@@ -109,14 +122,17 @@ private:
     // gibi meşru klasörleri hiçbir zaman yanlışlıkla saklanmaz.
     std::filesystem::path m_hiddenRootAnchor;
     std::string m_selected;
-    std::string m_filter;
+    char m_filter[128]{};
     std::string m_status;
     bool m_statusError = false;
+    double m_statusTime = 0.0;       // durum satırı birkaç saniye sonra söner
+    bool m_grid = false;             // ızgara (küçük resimli) görünüm
+    double m_watchTime = 0.0;
+    std::filesystem::file_time_type m_watchStamp{};
     bool m_cacheDirty = true;
     bool m_focused = false;
 
     bool m_openNewFolder = false;
-    bool m_openCreateMenu = false;
     bool m_openNewFile = false;
     bool m_openPathImport = false;
     bool m_openPathProject = false;
@@ -125,7 +141,8 @@ private:
     char m_newFileName[128]{};
     int  m_newFileKind = 0;
     char m_pathBuffer[1024]{};
-    std::filesystem::path m_pendingImport;
+    std::filesystem::path m_pendingImport, m_importDestination;
+    std::string m_importResult;
 
     // Yeniden adlandırma / silme penceresi
     bool m_openRename = false;

@@ -1,4 +1,5 @@
 #include "Editor/Content/ShaderGallery.h"
+#include "Editor/UI/EditorLang.h"
 #include "Core/FileUtil.h"
 #include "Renderer/ScreenCapture.h"
 #include <cmath>
@@ -361,14 +362,14 @@ bool install(const std::filesystem::path& projectRoot, const Effect& effect, Ins
             continue;   // kullanıcının değiştirdiği dosyaya dokunulmaz
         }
         std::string writeError;
-        if (!FileUtil::writeFileAtomically(path, effect.source, &writeError)) return fail("Yazılamadı: " + writeError);
+        if (!FileUtil::writeFileAtomically(path, effect.source, &writeError)) return fail(tr("Yazılamadı: ") + writeError);
         out.shaderPath = "shaders/" + name;
     }
-    if (out.shaderPath.empty()) return fail("shaders/ klasöründe uygun ad bulunamadı");
+    if (out.shaderPath.empty()) return fail(tr("shaders/ klasöründe uygun ad bulunamadı"));
     if (effect.noise) {
         const fs::path noise = dir / "gurultu.png";
         if (!fs::exists(noise, ec) && !ScreenCapture::writePNG(noise.string(), noiseTexture(256), 256, 256))
-            return fail("Gürültü dokusu yazılamadı");
+            return fail(tr("Gürültü dokusu yazılamadı"));
         out.noisePath = "shaders/gurultu.png";
     }
     return true;

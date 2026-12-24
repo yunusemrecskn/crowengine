@@ -7,12 +7,20 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
+#include <limits>
+#include <mutex>
 #include <unordered_map>
 #include <variant>
 
 namespace fs = std::filesystem;
 
 namespace {
+// Değerler her iş parçacığından okunup yazılabilir (runInBackground işi).
+// Kilit altında başka GameData işlevi ve kayıt kancası çağrılmaz.
+std::mutex g_mutex;
+using Lock = std::lock_guard<std::mutex>;
+
 ValueStore& store() {
     static ValueStore values;
     return values;
@@ -56,39 +64,86 @@ ValueStore ValueStore::fromJson(const nlohmann::json& in) {
         const auto it = entry->begin();          // tek alan: tür etiketi → değer
         const std::string& type = it.key();
         const nlohmann::json& v = it.value();
-        if (type == "i" && v.is_number_integer()) out.values[entry.key()] = v.get<int>();
-        else if (type == "f" && v.is_number()) out.values[entry.key()] = v.get<float>();
+        if (type == "i" && v.is_number_integer()) {
+            if (v.is_number_unsigned()) {
+                if (v.get<std::uint64_t>() <= static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
+                    out.values[entry.key()] = v.get<int>();
+            } else if (const auto value = v.get<std::int64_t>();
+                       value >= std::numeric_limits<int>::min() && value <= std::numeric_limits<int>::max())
+                out.values[entry.key()] = static_cast<int>(value);
+        }
+        else if (type == "f" && v.is_number()) {
+            const double value = v.get<double>();
+            if (std::isfinite(value) && std::abs(value) <= std::numeric_limits<float>::max())
+                out.values[entry.key()] = static_cast<float>(value);
+        }
         else if (type == "b" && v.is_boolean()) out.values[entry.key()] = v.get<bool>();
         else if (type == "s" && v.is_string()) out.values[entry.key()] = v.get<std::string>();
     }
     return out;
 }
 
-void GameData::setInt(const std::string& key, int value) { store().values[key] = value; }
-int GameData::getInt(const std::string& key, int fallback) { return store().getInt(key, fallback); }
+void GameData::setInt(const std::string& key, int value) {
+    const Lock lock(g_mutex);
+    store().values[key] = value;
+}
+int GameData::getInt(const std::string& key, int fallback) {
+    const Lock lock(g_mutex);
+    return store().getInt(key, fallback);
+}
 
 int GameData::addInt(const std::string& key, int delta) {
-    const int next = getInt(key, 0) + delta;
-    setInt(key, next);
+    const Lock lock(g_mutex);   // okuma ve yazma tek adım: eşzamanlı artışlar kaybolmaz
+    const auto sum = static_cast<std::int64_t>(store().getInt(key, 0)) + delta;
+    const int next = static_cast<int>(std::clamp(sum,
+        static_cast<std::int64_t>(std::numeric_limits<int>::min()),
+        static_cast<std::int64_t>(std::numeric_limits<int>::max())));
+    store().values[key] = next;
     return next;
 }
 
-void GameData::setFloat(const std::string& key, float value) { store().values[key] = value; }
-float GameData::getFloat(const std::string& key, float fallback) { return store().getFloat(key, fallback); }
-void GameData::setBool(const std::string& key, bool value) { store().values[key] = value; }
-bool GameData::getBool(const std::string& key, bool fallback) { return store().getBool(key, fallback); }
-void GameData::setString(const std::string& key, const std::string& value) { store().values[key] = value; }
+void GameData::setFloat(const std::string& key, float value) {
+    const Lock lock(g_mutex);
+    store().values[key] = value;
+}
+float GameData::getFloat(const std::string& key, float fallback) {
+    const Lock lock(g_mutex);
+    return store().getFloat(key, fallback);
+}
+void GameData::setBool(const std::string& key, bool value) {
+    const Lock lock(g_mutex);
+    store().values[key] = value;
+}
+bool GameData::getBool(const std::string& key, bool fallback) {
+    const Lock lock(g_mutex);
+    return store().getBool(key, fallback);
+}
+void GameData::setString(const std::string& key, const std::string& value) {
+    const Lock lock(g_mutex);
+    store().values[key] = value;
+}
 std::string GameData::getString(const std::string& key, const std::string& fallback) {
+    const Lock lock(g_mutex);
     return store().getString(key, fallback);
 }
 
-bool GameData::has(const std::string& key) { return store().find(key) != nullptr; }
-void GameData::erase(const std::string& key) { store().values.erase(key); }
+bool GameData::has(const std::string& key) {
+    const Lock lock(g_mutex);
+    return store().find(key) != nullptr;
+}
+void GameData::erase(const std::string& key) {
+    const Lock lock(g_mutex);
+    store().values.erase(key);
+}
 void GameData::clear() {
+    const Lock lock(g_mutex);
     store().values.clear();
     ++meta().generation;
 }
-std::vector<std::string> GameData::keys() { return store().keys(); }
+std::vector<std::string> GameData::keys() {
+    const Lock lock(g_mutex);
+    return store().keys();
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 //  Kayıt / yükleme
@@ -139,6 +194,7 @@ SessionScope GameData::beginSession(const fs::path& saveDirectory) {
         fs::path dir;
     };
     struct SavedMeta { int version, loadedVersion; };
+    const Lock lock(g_mutex);
     auto saved = std::make_shared<Saved>(Saved{ std::move(store()), saveDir() });
     auto savedMeta = std::make_shared<SavedMeta>(SavedMeta{ meta().version, meta().loadedVersion });
     store().values.clear();
@@ -146,6 +202,7 @@ SessionScope GameData::beginSession(const fs::path& saveDirectory) {
     meta().version = meta().loadedVersion = 0;
     if (!saveDirectory.empty()) saveDir() = saveDirectory;
     return SessionScope([saved, savedMeta] {
+        const Lock restoring(g_mutex);
         store() = std::move(saved->values);
         saveDir() = std::move(saved->dir);
         meta().version = savedMeta->version;
@@ -161,7 +218,11 @@ bool GameData::save(const std::string& slot) {
         return false;
     }
     for (void (*hook)() : meta().beforeSave) hook();   // canlı sahnelerin kalıcı nesneleri
-    const nlohmann::json values = store().toJson();
+    nlohmann::json values;
+    {
+        const Lock lock(g_mutex);
+        values = store().toJson();
+    }
     const long long now = std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
     nlohmann::json doc = { { "format", 1 }, { "savedAt", now }, { "values", values } };
@@ -178,8 +239,10 @@ bool GameData::save(const std::string& slot) {
 bool GameData::load(const std::string& slot) {
     nlohmann::json doc;
     if (!readSave(slot, doc)) return false;
-    store() = ValueStore::fromJson(doc["values"]);
+    ValueStore loaded = ValueStore::fromJson(doc["values"]);
     const auto v = doc.find("version");
+    const Lock lock(g_mutex);
+    store() = std::move(loaded);
     meta().loadedVersion = v != doc.end() && v->is_number_integer() ? v->get<int>() : 0;
     ++meta().generation;
     return true;
@@ -226,7 +289,10 @@ void GameData::addBeforeSave(void (*hook)()) {
     if (std::find(hooks.begin(), hooks.end(), hook) == hooks.end()) hooks.push_back(hook);
 }
 
-std::uint64_t GameData::generation() { return meta().generation; }
+std::uint64_t GameData::generation() {
+    const Lock lock(g_mutex);
+    return meta().generation;
+}
 
 long long GameData::saveTime(const std::string& slot) {
     nlohmann::json doc;

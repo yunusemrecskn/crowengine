@@ -2,6 +2,8 @@
 import json
 import os
 
+import names
+
 from scene_kit import (L_ENEMY, L_PLAYER, SOLIDS, body, box, capsule, character, circle, emitter,
                        entity, gpu_particles, light, line, script, shader, sprite, sprite_anim)
 
@@ -134,6 +136,7 @@ def write_all(root):
     for name, fn in ALL.items():
         e = fn()
         e["Transform"]["position"] = [0.0, 0.0, 0.0]
+        names.rename_doc(e)   # ASCII kimlikler → Türkçe görünen adlar
         with open(os.path.join(out_dir, f"{name}.prefab.json"), "w", encoding="utf-8") as f:
             json.dump({"name": name, "prefab": True, "entities": [e]}, f, ensure_ascii=False, indent=1)
             f.write("\n")

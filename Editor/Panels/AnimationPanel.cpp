@@ -1,4 +1,6 @@
 #include "Editor/Panels/AnimationPanel.h"
+#include "Editor/UI/EditorLang.h"
+#include "Editor/UI/EditorAnim.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/UI/EditorWidgets.h"
 #include "Scene/Components/Components.h"
@@ -26,19 +28,13 @@ const char* kEaseNames[] = { "Doğrusal", "Yavaş başla", "Yavaş bitir", "Yumu
                              "Atlama", "Aşıp dön", "Sekme" };
 const char* kLoopNames[] = { "Döngü yok", "Döngü", "İleri-geri" };
 
-// Araç çubuğu grubu sığmıyorsa alt satıra geçer (dar panelde üst üste binmesin).
-void sameLineOrWrap(float groupWidth, float spacing = 14.f) {
-    ImGui::SameLine(0.f, spacing);
-    if (ImGui::GetCursorPosX() + groupWidth > ImGui::GetWindowContentRegionMax().x) ImGui::NewLine();
-}
-
 std::string targetLabel(const std::string& target) {
-    return target.empty() ? std::string("Kendisi") : target;
+    return target.empty() ? std::string(tr("Kendisi")) : target;
 }
 
 std::string trackLabel(const AnimTrack& t) {
-    if (t.events) return targetLabel(t.target) + " • Olaylar";
-    return targetLabel(t.target) + " • " + Animation::propertyLabel(t.property);
+    if (t.events) return targetLabel(t.target) + tr(" • Olaylar");
+    return targetLabel(t.target) + " • " + tr(Animation::propertyLabel(t.property));
 }
 
 void collectSubtree(const entt::registry& reg, entt::entity e, int depth,
@@ -170,23 +166,46 @@ void AnimationPanel::addKeyAt(entt::registry& reg, AnimationClip& clip, int trac
 // ══════════════════════════════════════════════════════════════════════════════
 void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, bool* open) {
     ImGui::SetNextWindowSize(ImVec2(900.f, 300.f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Animasyon", open)) {
+    // Düzenlenen oynatıcı başlık çizilmeden belirlenir: başlıktaki animasyon
+    // çipi ve + (iz ekle) onun animasyonlarını gösterir.
+    m_scene = scene;
+    AnimationPlayerComponent* headerAp = nullptr;
+    if (scene && !playing) {
+        auto& reg = scene->getRegistry();
+        const entt::entity player = choosePlayer(reg, selected);
+        if (player != m_player) {
+            endPreview(scene);
+            m_player = player;
+            m_clip = 0;
+            m_time = 0.f;
+            m_selTrack = m_selKey = -1;
+        }
+        if (m_player != entt::null) headerAp = &reg.get<AnimationPlayerComponent>(m_player);
+    }
+    const bool visible = EditorUI::BeginPanel("Animasyon", open, 0, [&](EditorUI::HeaderActions& a) {
+        if (!headerAp || headerAp->animations.empty()) return;
+        auto& reg = scene->getRegistry();
+        m_clip = std::clamp(m_clip, 0, static_cast<int>(headerAp->animations.size()) - 1);
+        if (a.menu("##anim_track", Icon::Plus, tr("İz ekle (özellik ya da olay)"))) {
+            drawAddTrackMenu(reg, headerAp->animations[static_cast<size_t>(m_clip)]);
+            a.endMenu();
+        }
+        if (a.menu("##anim_clip", Icon::Film, tr("Animasyon seç ve ayarla"),
+                   headerAp->animations[static_cast<size_t>(m_clip)].name.c_str())) {
+            drawClipMenu(*headerAp);
+            a.endMenu();
+        }
+    });
+    if (!visible) {
         ImGui::End();
         return;
     }
     const auto& pal = EditorTheme::pal();
     auto emptyState = [&](const char* title, const char* line) {
-        const ImVec2 avail = ImGui::GetContentRegionAvail();
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + std::max(8.f, avail.y * 0.30f));
-        const float w1 = ImGui::CalcTextSize(title).x, w2 = ImGui::CalcTextSize(line).x;
-        ImGui::SetCursorPosX(std::max(8.f, (avail.x - w1) * 0.5f));
-        ImGui::TextUnformatted(title);
-        ImGui::SetCursorPosX(std::max(8.f, (avail.x - w2) * 0.5f));
-        ImGui::TextColored(pal.textDim, "%s", line);
+        EditorUI::EmptyState(Icon::Film, title, line);
     };
-    m_scene = scene;
     if (!scene) {
-        emptyState("Sahne yok", "Bir sahne açıldığında animasyonlar burada düzenlenir.");
+        emptyState(tr("Sahne yok"), tr("Bir sahne açıldığında animasyonlar burada düzenlenir."));
         ImGui::End();
         return;
     }
@@ -196,11 +215,11 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
         // Oynarken düzenleme yok: çalışan sahnedeki oynatıcının durumu.
         const entt::entity p = choosePlayer(reg, selected);
         if (p == entt::null) {
-            emptyState("Oyun çalışıyor", "Animasyonları izlemek için Animasyon Oynatıcılı bir nesne seç.");
+            emptyState(tr("Oyun çalışıyor"), tr("Animasyonları izlemek için Animasyon Oynatıcılı bir nesne seç."));
         } else {
             const auto& ap = reg.get<AnimationPlayerComponent>(p);
             const AnimationClip* clip = ap.currentClip();
-            ImGui::TextColored(pal.textDim, "Çalan:");
+            ImGui::TextColored(pal.textDim, tr("Çalan:"));
             ImGui::SameLine();
             ImGui::Text("%s  %.2f / %.2f s%s", clip ? clip->name.c_str() : "-", ap.time,
                         clip ? clip->length : 0.f, ap.playing ? "" : "  (durdu)");
@@ -210,21 +229,13 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
         return;
     }
 
-    const entt::entity player = choosePlayer(reg, selected);
-    if (player != m_player) {
-        endPreview(scene);
-        m_player = player;
-        m_clip = 0;
-        m_time = 0.f;
-        m_selTrack = m_selKey = -1;
-    }
     if (m_player == entt::null) {
         if (selected != entt::null && reg.valid(selected)) {
-            emptyState("Bu nesnede Animasyon Oynatıcı yok",
-                       "Ekleyince konum, renk, kare, arayüz ve shader değerleri zamanla değişebilir.");
+            emptyState(tr("Bu nesnede Animasyon Oynatıcı yok"),
+                       tr("Ekleyince konum, renk, kare, arayüz ve shader değerleri zamanla değişebilir."));
             const float bw = 220.f;
-            ImGui::SetCursorPosX(std::max(8.f, (ImGui::GetContentRegionAvail().x - bw) * 0.5f));
-            if (ImGui::Button("Animasyon Oynatıcı ekle", ImVec2(bw, 0.f))) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (ImGui::GetContentRegionAvail().x - bw) * 0.5f));
+            if (ImGui::Button(tr("Animasyon Oynatıcı ekle"), ImVec2(bw, 0.f))) {
                 auto& ap = reg.emplace<AnimationPlayerComponent>(selected);
                 AnimationClip clip;
                 clip.name = "animasyon";
@@ -233,7 +244,7 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
                 changed();
             }
         } else {
-            emptyState("Nesne seçilmedi", "Animasyonunu düzenlemek istediğin nesneyi seç.");
+            emptyState(tr("Nesne seçilmedi"), tr("Animasyonunu düzenlemek istediğin nesneyi seç."));
         }
         ImGui::End();
         return;
@@ -241,10 +252,10 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
 
     auto& ap = reg.get<AnimationPlayerComponent>(m_player);
     if (ap.animations.empty()) {
-        emptyState("Animasyon yok", "İlk animasyonu oluştur; sonra + İz ile özellik ekle.");
+        emptyState(tr("Animasyon yok"), tr("İlk animasyonu oluştur; sonra başlıktaki + ile iz ekle."));
         const float bw = 200.f;
-        ImGui::SetCursorPosX(std::max(8.f, (ImGui::GetContentRegionAvail().x - bw) * 0.5f));
-        if (ImGui::Button("Animasyon oluştur", ImVec2(bw, 0.f))) {
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (ImGui::GetContentRegionAvail().x - bw) * 0.5f));
+        if (ImGui::Button(tr("Animasyon oluştur"), ImVec2(bw, 0.f))) {
             AnimationClip clip;
             clip.name = "animasyon";
             ap.animations.push_back(clip);
@@ -259,12 +270,8 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
     if (m_selTrack >= static_cast<int>(clip.tracks.size())) m_selTrack = m_selKey = -1;
     if (m_selTrack >= 0 && m_selKey >= static_cast<int>(clip.tracks[m_selTrack].keys.size())) m_selKey = -1;
 
-    drawToolbar(reg, ap, clip);
-    if (static_cast<size_t>(m_clip) >= ap.animations.size()) {   // animasyon silindi
-        ImGui::End();
-        return;
-    }
-    AnimationClip& current = ap.animations[static_cast<size_t>(m_clip)];
+    drawToolbar(clip);
+    AnimationClip& current = clip;
     drawTimeline(reg, current);
     drawKeyEditor(reg, current);
 
@@ -292,152 +299,144 @@ void AnimationPanel::draw(Scene* scene, entt::entity selected, bool playing, boo
     ImGui::End();
 }
 
-void AnimationPanel::drawToolbar(entt::registry& reg, AnimationPlayerComponent& ap, AnimationClip& clip) {
+void AnimationPanel::drawClipMenu(AnimationPlayerComponent& ap) {
     const auto& pal = EditorTheme::pal();
-    (void)reg;
-    // Animasyon seçimi
-    ImGui::SetNextItemWidth(170.f);
-    if (EditorUI::BeginCombo("##clip", clip.name.c_str())) {
-        for (size_t i = 0; i < ap.animations.size(); ++i) {
-            ImGui::PushID(static_cast<int>(i));
-            if (ImGui::Selectable(ap.animations[i].name.c_str(), static_cast<int>(i) == m_clip)) {
-                if (static_cast<int>(i) != m_clip) {
-                    endPreview(m_scene);
-                    m_clip = static_cast<int>(i);
-                    m_time = 0.f;
-                    m_selTrack = m_selKey = -1;
-                }
-            }
-            ImGui::PopID();
-        }
-        ImGui::EndCombo();
+    AnimationClip& clip = ap.animations[static_cast<size_t>(m_clip)];
+    auto select = [&](int index) {
+        if (index == m_clip) return;
+        endPreview(m_scene);
+        m_clip = index;
+        m_time = 0.f;
+        m_selTrack = m_selKey = -1;
+    };
+
+    ImGui::TextColored(pal.textDim, tr("Animasyonlar"));
+    for (size_t i = 0; i < ap.animations.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        const bool autoplay = ap.autoplay == ap.animations[i].name;
+        if (ImGui::MenuItem(ap.animations[i].name.c_str(), autoplay ? tr("açılışta") : nullptr,
+                            static_cast<int>(i) == m_clip))
+            select(static_cast<int>(i));
+        ImGui::PopID();
     }
-    ImGui::SameLine(0.f, 4.f);
-    const ImVec2 btn(28.f, ImGui::GetFrameHeight());
-    if (EditorUI::ToolButton("##newclip", Icon::Plus, false, true, "Yeni animasyon", btn)) {
+    if (ImGui::MenuItem(tr("Yeni animasyon"))) {
         AnimationClip fresh;
         int n = static_cast<int>(ap.animations.size()) + 1;
         do { fresh.name = "animasyon " + std::to_string(n++); } while (ap.find(fresh.name) >= 0);
         ap.animations.push_back(fresh);
-        m_clip = static_cast<int>(ap.animations.size()) - 1;
-        m_time = 0.f;
-        m_selTrack = m_selKey = -1;
-        changed();
-        return;
-    }
-    ImGui::SameLine(0.f, 4.f);
-    if (EditorUI::ToolButton("##rename", Icon::File, false, true, "Yeniden adlandır", btn)) {
-        std::snprintf(m_rename, sizeof(m_rename), "%s", clip.name.c_str());
-        ImGui::OpenPopup("##renameclip");
-    }
-    if (ImGui::BeginPopup("##renameclip")) {
-        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        ImGui::SetNextItemWidth(200.f);
-        const bool enter = ImGui::InputText("##name", m_rename, sizeof(m_rename),
-                                            ImGuiInputTextFlags_EnterReturnsTrue);
-        if ((enter || ImGui::Button("Tamam")) && m_rename[0]) {
-            if (ap.autoplay == clip.name) ap.autoplay = m_rename;
-            clip.name = m_rename;
-            changed();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-    ImGui::SameLine(0.f, 4.f);
-    if (EditorUI::ToolButton("##delclip", Icon::Trash, false, true, "Animasyonu sil", btn)) {
-        if (ap.autoplay == clip.name) ap.autoplay.clear();
-        ap.animations.erase(ap.animations.begin() + m_clip);
-        m_clip = std::max(0, m_clip - 1);
-        m_selTrack = m_selKey = -1;
+        select(static_cast<int>(ap.animations.size()) - 1);
         changed();
         return;
     }
 
-    // Süre, döngü, otomatik başlat
-    sameLineOrWrap(ImGui::CalcTextSize("Süre").x + 78.f + 110.f + ImGui::CalcTextSize("Açılışta çal").x + 60.f);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(pal.textDim, "Süre");
-    ImGui::SameLine(0.f, 6.f);
-    ImGui::SetNextItemWidth(78.f);
-    if (ImGui::DragFloat("##length", &clip.length, 0.01f, 0.05f, 600.f, "%.2f s")) m_needApply = true;
-    if (ImGui::IsItemDeactivatedAfterEdit()) changed();
-    ImGui::SameLine(0.f, 6.f);
-    ImGui::SetNextItemWidth(110.f);
-    if (EditorUI::BeginCombo("##loop", kLoopNames[static_cast<int>(clip.loop)])) {
-        for (int i = 0; i < 3; ++i)
-            if (ImGui::Selectable(kLoopNames[i], static_cast<int>(clip.loop) == i)) {
-                clip.loop = static_cast<AnimLoop>(i);
-                changed();
-            }
-        ImGui::EndCombo();
+    ImGui::Separator();
+    ImGui::TextColored(pal.textDim, tr("Bu animasyon"));
+    if (ImGui::IsWindowAppearing()) std::snprintf(m_rename, sizeof(m_rename), "%s", clip.name.c_str());
+    ImGui::SetNextItemWidth(220.f);
+    ImGui::InputTextWithHint("##name", "ad", m_rename, sizeof(m_rename));
+    if (ImGui::IsItemDeactivatedAfterEdit() && m_rename[0] && clip.name != m_rename) {
+        if (ap.autoplay == clip.name) ap.autoplay = m_rename;
+        clip.name = m_rename;
+        changed();
     }
-    ImGui::SameLine(0.f, 8.f);
     bool autoplay = ap.autoplay == clip.name;
-    if (ImGui::Checkbox("Açılışta çal", &autoplay)) {
+    if (ImGui::MenuItem(tr("Açılışta çal"), nullptr, &autoplay)) {
         ap.autoplay = autoplay ? clip.name : std::string();
         changed();
     }
+    if (ImGui::BeginMenu(tr("Bitince"))) {
+        for (int i = 0; i < 3; ++i)
+            if (ImGui::MenuItem(tr(kLoopNames[i]), nullptr, static_cast<int>(clip.loop) == i)) {
+                clip.loop = static_cast<AnimLoop>(i);
+                changed();
+            }
+        ImGui::EndMenu();
+    }
+    ImGui::Separator();
+    if (ImGui::MenuItem(tr("Animasyonu sil"))) {
+        if (ap.autoplay == clip.name) ap.autoplay.clear();
+        endPreview(m_scene);
+        ap.animations.erase(ap.animations.begin() + m_clip);
+        m_clip = std::max(0, m_clip - 1);
+        m_time = 0.f;
+        m_selTrack = m_selKey = -1;
+        changed();
+    }
+}
 
-    // Önizleme: başa, oynat/durdur, zaman
-    sameLineOrWrap(btn.x * 2.f + 80.f + (m_preview ? ImGui::CalcTextSize("Önizlemeyi bitir").x + 20.f : 0.f));
-    if (EditorUI::ToolButton("##tostart", Icon::Back, false, true, "Başa sar", btn)) {
+void AnimationPanel::drawToolbar(AnimationClip& clip) {
+    const auto& pal = EditorTheme::pal();
+    const ImVec2 btn(28.f, ImGui::GetFrameHeight());
+    // Sol: önizleme (başa sar, oynat/duraklat) ve zaman
+    if (EditorUI::ToolButton("##tostart", Icon::Back, false, true, tr("Başa sar"), btn)) {
         m_time = 0.f;
         m_needApply = true;
     }
-    ImGui::SameLine(0.f, 4.f);
+    ImGui::SameLine(0.f, 2.f);
     if (EditorUI::ToolButton("##preview", m_previewPlaying ? Icon::Pause : Icon::Play, m_previewPlaying,
-                             true, m_previewPlaying ? "Önizlemeyi duraklat" : "Önizle (sahnede oynat)", btn)) {
+                             true, m_previewPlaying ? tr("Önizlemeyi duraklat") : tr("Önizle (sahnede oynat)"), btn)) {
         m_previewPlaying = !m_previewPlaying;
         if (m_previewPlaying && m_time >= clip.length && clip.loop == AnimLoop::None) m_time = 0.f;
         m_needApply = true;
     }
     ImGui::SameLine(0.f, 8.f);
     ImGui::AlignTextToFramePadding();
-    ImGui::Text("%.2f s", m_time);
+    ImGui::Text("%.2f", m_time);
+    ImGui::SameLine(0.f, 4.f);
+    ImGui::TextColored(pal.textDim, "/ %.2f s · %s", clip.length, tr(kLoopNames[static_cast<int>(clip.loop)]));
     if (m_preview) {
-        ImGui::SameLine(0.f, 8.f);
-        if (ImGui::SmallButton("Önizlemeyi bitir")) endPreview(m_scene);
+        // Önizleme sahnedeki değerleri değiştirir: bitirmek onları geri verir.
+        ImGui::SameLine(0.f, 10.f);
+        const float on = EditorAnim::toggle(ImGui::GetID("##preview_chip"), m_preview, 12.f);
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * on);
+        if (ImGui::SmallButton(tr("Önizlemeyi bitir"))) endPreview(m_scene);
+        ImGui::PopStyleVar();
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Animasyonun değiştirdiği değerler eski hallerine döner.");
+            ImGui::SetTooltip(tr("Animasyonun değiştirdiği değerler eski hallerine döner."));
     }
 
-    // İz ekle, adım
-    sameLineOrWrap(ImGui::CalcTextSize("Adım").x + 70.f + 80.f + 20.f);
+    // Sağ: süre ve anahtar adımı (dar panelde alt satıra iner)
+    const float group = ImGui::CalcTextSize(tr("Süre")).x + ImGui::CalcTextSize(tr("Adım")).x + 78.f + 70.f + 30.f;
+    ImGui::SameLine(0.f, 14.f);
+    const float right = ImGui::GetWindowContentRegionMax().x;
+    if (ImGui::GetCursorPosX() + group > right) ImGui::NewLine();
+    else ImGui::SetCursorPosX(right - group);
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(pal.textDim, "Adım");
+    ImGui::TextColored(pal.textDim, tr("Süre"));
+    ImGui::SameLine(0.f, 6.f);
+    ImGui::SetNextItemWidth(78.f);
+    if (ImGui::DragFloat("##length", &clip.length, 0.01f, 0.05f, 600.f, "%.2f s")) m_needApply = true;
+    if (ImGui::IsItemDeactivatedAfterEdit()) changed();
+    ImGui::SameLine(0.f, 12.f);
+    ImGui::TextColored(pal.textDim, tr("Adım"));
     ImGui::SameLine(0.f, 6.f);
     ImGui::SetNextItemWidth(70.f);
     ImGui::DragFloat("##snap", &m_snap, 0.005f, 0.f, 1.f, m_snap > 0.f ? "%.2f s" : "serbest");
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Anahtarlar bu aralığa oturur (Alt basılıyken serbest).");
-    ImGui::SameLine(0.f, 8.f);
-    if (ImGui::Button("+ İz", ImVec2(80.f, 0.f))) {
-        m_addTarget = m_player;
-        ImGui::OpenPopup("##addtrack");
-    }
-    drawAddTrackPopup(reg, clip);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Anahtarlar bu aralığa oturur (Alt basılıyken serbest)."));
 }
 
-void AnimationPanel::drawAddTrackPopup(entt::registry& reg, AnimationClip& clip) {
-    if (!ImGui::BeginPopup("##addtrack")) return;
+void AnimationPanel::drawAddTrackMenu(entt::registry& reg, AnimationClip& clip) {
     const auto& pal = EditorTheme::pal();
-    if (m_addTarget == entt::null || !reg.valid(m_addTarget)) m_addTarget = m_player;
+    if (ImGui::IsWindowAppearing() || m_addTarget == entt::null || !reg.valid(m_addTarget)) m_addTarget = m_player;
     // Hedef: oynatıcı ve altındakiler
     std::vector<std::pair<entt::entity, int>> nodes;
     collectSubtree(reg, m_player, 0, nodes);
-    ImGui::TextColored(pal.textDim, "Hedef");
+    ImGui::BeginGroup();
+    ImGui::TextColored(pal.textDim, tr("Hedef"));
     ImGui::BeginChild("##targets", ImVec2(220.f, 220.f), true);
     for (const auto& [e, depth] : nodes) {
         const auto* tag = reg.try_get<TagComponent>(e);
         std::string label = std::string(static_cast<size_t>(depth) * 2, ' ') +
-                            (e == m_player ? "Kendisi" : (tag ? tag->name : "?"));
+                            (e == m_player ? tr("Kendisi") : (tag ? tag->name : "?"));
         ImGui::PushID(static_cast<int>(entt::to_integral(e)));
         if (ImGui::Selectable(label.c_str(), e == m_addTarget)) m_addTarget = e;
         ImGui::PopID();
     }
     ImGui::EndChild();
+    ImGui::EndGroup();
     ImGui::SameLine();
     ImGui::BeginGroup();
-    ImGui::TextColored(pal.textDim, "Özellik");
+    ImGui::TextColored(pal.textDim, tr("Özellik"));
     ImGui::BeginChild("##props", ImVec2(250.f, 220.f), true);
     const std::string path = Animation::pathTo(reg, m_player, m_addTarget);
     auto add = [&](const std::string& property, bool events) {
@@ -453,22 +452,27 @@ void AnimationPanel::drawAddTrackPopup(entt::registry& reg, AnimationClip& clip)
         ImGui::CloseCurrentPopup();
     };
     const char* lastGroup = nullptr;
+    // 3D dönüşüm izleri yalnız 3D nesnelerde ve 3D sahnelerde (2D menü kalabalıklaşmasın).
+    const bool target3D = !reg.storage<Camera3DComponent>().empty() ||
+                          reg.any_of<MeshRendererComponent, Light3DComponent, Sprite3DComponent>(m_addTarget);
     for (const Animation::PropertyInfo& p : Animation::properties()) {
         if (!Animation::hasProperty(reg, m_addTarget, p.id)) continue;
+        if (!target3D && (std::strcmp(p.id, "position3d") == 0 || std::strcmp(p.id, "rotation3d") == 0 ||
+                          std::strcmp(p.id, "scale3d") == 0)) continue;
         if (!lastGroup || std::strcmp(lastGroup, p.group) != 0) {
-            ImGui::TextColored(pal.textDim, "%s", p.group);
+            ImGui::TextColored(pal.textDim, "%s", tr(p.group));
             lastGroup = p.group;
         }
         const bool exists = std::any_of(clip.tracks.begin(), clip.tracks.end(), [&](const AnimTrack& t) {
             return !t.events && t.target == path && t.property == p.id; });
-        if (ImGui::Selectable((std::string("  ") + p.label).c_str(), false,
+        if (ImGui::Selectable((std::string("  ") + tr(p.label)).c_str(), false,
                               exists ? ImGuiSelectableFlags_Disabled : 0))
             add(p.id, false);
     }
     // Shader parametreleri (doku olmayanlar)
     if (const auto* m = reg.try_get<ShaderMaterialComponent>(m_addTarget); m && !m->shaderPath.empty()) {
         if (const ShaderLibrary::Shader* sh = ShaderLibrary::load(m->shaderPath); sh && sh->compiled) {
-            ImGui::TextColored(pal.textDim, "Shader");
+            ImGui::TextColored(pal.textDim, tr("Shader"));
             for (const ShaderParam& p : sh->info.params) {
                 if (p.type == ShaderParamType::Sampler) continue;
                 const std::string id = "shader:" + p.name;
@@ -479,11 +483,10 @@ void AnimationPanel::drawAddTrackPopup(entt::registry& reg, AnimationClip& clip)
             }
         }
     }
-    ImGui::TextColored(pal.textDim, "Script");
-    if (ImGui::Selectable("  Olay izi (adım sesi, vuruş anı)")) add("", true);
+    ImGui::TextColored(pal.textDim, tr("Script"));
+    if (ImGui::Selectable(tr("  Olay izi (adım sesi, vuruş anı)"))) add("", true);
     ImGui::EndChild();
     ImGui::EndGroup();
-    ImGui::EndPopup();
 }
 
 void AnimationPanel::drawTimeline(entt::registry& reg, AnimationClip& clip) {
@@ -504,7 +507,7 @@ void AnimationPanel::drawTimeline(entt::registry& reg, AnimationClip& clip) {
     const ImVec2 rulerMin(canvasX, areaMin.y), rulerMax(canvasX + canvasW, areaMin.y + kRulerHeight);
     dl->AddRectFilled(ImVec2(areaMin.x, areaMin.y), rulerMax, EditorTheme::U32(pal.bg1));
     dl->AddText(ImVec2(areaMin.x + 8.f, areaMin.y + 5.f), EditorTheme::U32(pal.textDim),
-                clip.tracks.empty() ? "İz yok: + İz ile ekle" : "İzler");
+                clip.tracks.empty() ? tr("İz yok: başlıktaki + ile ekle") : tr("İzler"));
     {
         // Etiketli çizgiler en az 60 piksel arayla.
         static const float steps[] = { 0.01f, 0.02f, 0.05f, 0.1f, 0.25f, 0.5f, 1.f, 2.f, 5.f, 10.f, 30.f, 60.f };
@@ -568,11 +571,11 @@ void AnimationPanel::drawTimeline(entt::registry& reg, AnimationClip& clip) {
         const ImVec2 small(22.f, ImGui::GetFrameHeight());
         ImGui::SetCursorScreenPos(ImVec2(canvasX - 52.f, y + (kRowHeight - small.y) * 0.5f));
         if (EditorUI::ToolButton("##addkey", Icon::Plus, false, true,
-                                 track.events ? "Çizginin yerine olay ekle" : "Çizginin yerine anahtar ekle\n(şu anki değerle)",
+                                 track.events ? tr("Çizginin yerine olay ekle") : tr("Çizginin yerine anahtar ekle\n(şu anki değerle)"),
                                  small))
             addKeyAt(reg, clip, static_cast<int>(i), m_time);
         ImGui::SameLine(0.f, 2.f);
-        if (EditorUI::ToolButton("##deltrack", Icon::Trash, false, true, "İzi sil", small)) removeTrack = static_cast<int>(i);
+        if (EditorUI::ToolButton("##deltrack", Icon::Trash, false, true, tr("İzi sil"), small)) removeTrack = static_cast<int>(i);
 
         // Sağ: anahtarlar
         const ImVec2 cmin(canvasX, y), cmax(canvasX + canvasW, y + kRowHeight);
@@ -641,16 +644,16 @@ void AnimationPanel::drawTimeline(entt::registry& reg, AnimationClip& clip) {
             AnimTrack& track = clip.tracks[m_ctxTrack];
             AnimKey& key = track.keys[m_ctxKey];
             if (!track.events) {
-                ImGui::TextDisabled("Sonraki anahtara geçiş");
+                ImGui::TextDisabled(tr("Sonraki anahtara geçiş"));
                 for (int e = 0; e < 7; ++e)
-                    if (ImGui::MenuItem(kEaseNames[e], nullptr, static_cast<int>(key.ease) == e)) {
+                    if (ImGui::MenuItem(tr(kEaseNames[e]), nullptr, static_cast<int>(key.ease) == e)) {
                         key.ease = static_cast<AnimEase>(e);
                         m_needApply = true;
                         changed();
                     }
                 ImGui::Separator();
             }
-            if (ImGui::MenuItem("Sil", "Del")) {
+            if (ImGui::MenuItem(tr("Sil"), tr("Del"))) {
                 track.keys.erase(track.keys.begin() + m_ctxKey);
                 m_selKey = -1;
                 m_needApply = true;
@@ -734,18 +737,18 @@ void AnimationPanel::drawKeyEditor(entt::registry& reg, AnimationClip& clip) {
     if (m_selTrack < 0 || m_selTrack >= static_cast<int>(clip.tracks.size()) || m_selKey < 0 ||
         m_selKey >= static_cast<int>(clip.tracks[m_selTrack].keys.size())) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(pal.textDim, "Çift tık: anahtar  ·  sürükle: zaman  ·  sağ tık: eğri  ·  Ctrl+tekerlek: yakınlaş");
+        ImGui::TextColored(pal.textDim, tr("Çift tık: anahtar  ·  sürükle: zaman  ·  sağ tık: eğri  ·  Ctrl+tekerlek: yakınlaş"));
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Çift tık: o zamana anahtar ekler (şu anki değerle)\n"
+            ImGui::SetTooltip(tr("Çift tık: o zamana anahtar ekler (şu anki değerle)\n"
                               "Sürükle: anahtarın zamanını değiştirir (Alt: adımsız)\n"
                               "Sağ tık: geçiş eğrisi, sil  ·  Del: seçili anahtarı siler\n"
-                              "Ctrl + tekerlek: yakınlaş  ·  Shift + tekerlek: kaydır");
+                              "Ctrl + tekerlek: yakınlaş  ·  Shift + tekerlek: kaydır"));
         return;
     }
     AnimTrack& track = clip.tracks[m_selTrack];
     AnimKey& key = track.keys[m_selKey];
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(pal.textDim, "Anahtar");
+    ImGui::TextColored(pal.textDim, tr("Anahtar"));
     ImGui::SameLine(0.f, 10.f);
     ImGui::SetNextItemWidth(90.f);
     if (ImGui::DragFloat("##ktime", &key.time, 0.01f, 0.f, clip.length, "%.2f s")) m_needApply = true;
@@ -764,7 +767,7 @@ void AnimationPanel::drawKeyEditor(entt::registry& reg, AnimationClip& clip) {
         if (ImGui::InputText("##kname", buf, sizeof(buf))) key.name = buf;
         if (ImGui::IsItemDeactivatedAfterEdit()) changed();
         ImGui::SameLine(0.f, 8.f);
-        ImGui::TextColored(pal.textDim, "Script: onAnimationEvent(\"ad\", ...)  ·  \"ses:dosya.wav\" sesi çalar");
+        ImGui::TextColored(pal.textDim, tr("Script: onAnimationEvent(\"ad\", ...)  ·  \"ses:dosya.wav\" sesi çalar"));
         return;
     }
     ValueType type = ValueType::Float;
@@ -774,6 +777,7 @@ void AnimationPanel::drawKeyEditor(entt::registry& reg, AnimationClip& clip) {
     switch (type) {
     case ValueType::Float: edited = ImGui::DragFloat("##kval", &key.value.x, 0.05f); break;
     case ValueType::Vec2:  edited = ImGui::DragFloat2("##kval", &key.value.x, 0.5f); break;
+    case ValueType::Vec3:  edited = ImGui::DragFloat3("##kval", &key.value.x, 0.05f); break;
     case ValueType::Color: edited = EditorUI::ColorField("##kval", &key.value.x, 220.f); break;
     case ValueType::Bool: {
         bool on = key.value.x > 0.5f;
@@ -791,14 +795,14 @@ void AnimationPanel::drawKeyEditor(entt::registry& reg, AnimationClip& clip) {
         changed();
     ImGui::SameLine(0.f, 10.f);
     ImGui::SetNextItemWidth(130.f);
-    if (EditorUI::BeginCombo("##kease", kEaseNames[static_cast<int>(key.ease)])) {
+    if (EditorUI::BeginCombo("##kease", tr(kEaseNames[static_cast<int>(key.ease)]))) {
         for (int e = 0; e < 7; ++e)
-            if (ImGui::Selectable(kEaseNames[e], static_cast<int>(key.ease) == e)) {
+            if (ImGui::Selectable(tr(kEaseNames[e]), static_cast<int>(key.ease) == e)) {
                 key.ease = static_cast<AnimEase>(e);
                 m_needApply = true;
                 changed();
             }
         ImGui::EndCombo();
     }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Bu anahtardan bir sonrakine geçişin eğrisi.");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(tr("Bu anahtardan bir sonrakine geçişin eğrisi."));
 }

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Oyun tarafı saflık denetimi (Faz B4, docs/BUYUK_PLAN.md).
+"""Oyun tarafı saflık denetimi (Faz B4).
 
 Dışa aktarılan oyunun çalıştırıcısı editörü ve ImGui'yi taşımaz; script
 SDK'sı da onların başlıklarını içermez. CTest'te `game_purity` olarak koşar.
 
-    check_player.py --player <MyEnginePlayer> [--sdk <script_sdk.txt> --out <klasör>]
+    check_player.py --player <CrowEnginePlayer> [--sdk <script_sdk.txt> --out <klasör>]
 """
 import argparse
 import os

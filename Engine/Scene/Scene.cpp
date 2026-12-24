@@ -1,5 +1,6 @@
 #include "Scene/Scene.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
 #include <cmath>
 #include "Core/Log.h"
 #include "Platform/Input.h"
@@ -7,6 +8,7 @@
 #include "Core/Random.h"
 #include "Core/Types.h"
 #include <algorithm>
+#include <atomic>
 #include <exception>
 
 namespace {
@@ -15,6 +17,7 @@ Scene::SystemInstaller         s_defaultSystems = nullptr;
 Scene::ScriptInstanceDestroyer s_destroyScript = nullptr;
 Scene::CoverHandler            s_coverHandler = nullptr;
 Scene::RenderPoseProvider      s_renderPose = nullptr;
+Scene::RenderPoseProvider3D    s_renderPose3D = nullptr;
 
 // Script örneğini yıkar (onDestroy). Örneği yalnız Gameplay kurar ve ilk
 // kurulumdan önce yıkıcıyı takar; örnek varsa yıkıcı da vardır.
@@ -36,8 +39,11 @@ void Scene::setDefaultSystems(SystemInstaller installer) { s_defaultSystems = in
 void Scene::setScriptInstanceDestroyer(ScriptInstanceDestroyer destroyer) { s_destroyScript = destroyer; }
 void Scene::setCoverHandler(CoverHandler handler) { s_coverHandler = handler; }
 void Scene::setRenderPoseProvider(RenderPoseProvider provider) { s_renderPose = provider; }
+void Scene::setRenderPoseProvider3D(RenderPoseProvider3D provider) { s_renderPose3D = provider; }
 
 Scene::Scene(std::string name) : m_name(std::move(name)) {
+    static std::atomic<std::uint64_t> s_nextSerial{ 1 };
+    m_serial = s_nextSerial.fetch_add(1, std::memory_order_relaxed);
     // EnTT bir nesneyi silerken bileşen havuzlarını oluşturulma sırasının
     // TERSİYLE boşaltır. Ad ve Transform havuzları sinyal bağlanan havuzlardan
     // önce kurulur: ağaç kancası (çocuğu dünyada yerinde bırakır) çalışırken
@@ -102,6 +108,7 @@ void Scene::destroyEntity(Entity entity) {
         // çağrı ya da onu hareket ettirmeye çalışan bir tween kalmasın.
         m_timers.cancelAllOwnedBy(node);
         m_tweens.cancelAllOn(node);
+        dropCollisionListeners(node);
 
         // Servisler (fizik: Box2D gövdesi dünyada 'hayalet' kalmasın) haber alır.
         for (std::size_t i = 0; i < m_services.size(); ++i)
@@ -119,6 +126,13 @@ entt::entity Scene::getPrimaryCamera() const {
         if (view.get<CameraComponent>(e).primary)
             return e;
     }
+    return entt::null;
+}
+
+entt::entity Scene::getPrimaryCamera3D() const {
+    auto view = m_registry.view<Camera3DComponent, TransformComponent>(entt::exclude<DisabledTag>);
+    for (auto e : view)
+        if (view.get<Camera3DComponent>(e).primary) return e;
     return entt::null;
 }
 
@@ -162,6 +176,22 @@ void Scene::unlistenCollisions(std::uint64_t id) {
                               [id](const CollisionListener& l) { return l.id == id; }),
                list.end());
     if (list.empty()) m_collisionListeners.erase(it);
+}
+
+// Silinen nesnenin dinleyicileri (başka bir script'in kurduğu da olabilir):
+// sahibinin kaydı kalırsa harita sahne boyunca büyürdü.
+void Scene::dropCollisionListeners(entt::entity self) {
+    const auto it = m_collisionListeners.find(self);
+    if (it == m_collisionListeners.end()) return;
+    for (CollisionListener& l : it->second) {
+        m_collisionListenerOwner.erase(l.id);
+        l.alive = false;
+    }
+    if (m_collisionDispatchDepth > 0) {   // dağıtım sürüyor: bitince ayıklanır
+        m_collisionListenersDirty = true;
+        return;
+    }
+    m_collisionListeners.erase(it);
 }
 
 void Scene::dispatchCollision(entt::entity self, entt::entity other, bool began) {
@@ -405,7 +435,14 @@ void Scene::shakeCamera(float strength, float duration) {
     m_registry.get<CameraComponent>(cam).shake(strength, duration);
 }
 
+void Scene::shakeCamera3D(float strength, float duration) {
+    const entt::entity cam = getPrimaryCamera3D();
+    if (cam == entt::null) return;
+    m_registry.get<Camera3DComponent>(cam).shake(strength, duration);
+}
+
 void Scene::updateCameras(float dt) {
+    updateCameras3D(dt);
     auto view = m_registry.view<CameraComponent, TransformComponent>();
     for (auto e : view) {
         auto& cam = view.get<CameraComponent>(e);
@@ -482,6 +519,43 @@ void Scene::updateCameras(float dt) {
             }
         } else {
             cam.shakeOffset = { 0.f, 0.f };
+        }
+    }
+}
+
+// 3D kamera: hedefi dünya ekseninde followOffset uzaklıktan izler ve (isteğe
+// bağlı) ona bakar. Sarsıntı konuma yazılmaz; çizimde kameraya eklenir.
+void Scene::updateCameras3D(float dt) {
+    auto view = m_registry.view<Camera3DComponent, TransformComponent>();
+    for (auto e : view) {
+        auto& cam = view.get<Camera3DComponent>(e);
+        if (!cam.followTag.empty()) {
+            const entt::entity target = findByTagOrGroup(cam.followTag);
+            if (target != entt::null && target != e && m_registry.all_of<TransformComponent>(target) &&
+                !Hierarchy::isAncestorOrSelf(m_registry, target, e)) {
+                glm::vec3 targetPos = Transform3D::worldPosition(m_registry, target);
+                if (s_renderPose3D && !Hierarchy::hasParent(m_registry, target)) {
+                    glm::vec3 drawn;
+                    if (s_renderPose3D(*this, target, drawn)) targetPos = drawn;
+                }
+                const glm::vec3 desired = targetPos + cam.followOffset;
+                const glm::vec3 current = Transform3D::worldPosition(m_registry, e);
+                const float k = cam.followSmoothing > 0.f ? std::exp(-dt / cam.followSmoothing) : 0.f;
+                Transform3D::setWorldPosition(m_registry, e, desired + (current - desired) * k);
+                if (cam.lookAtTarget) Transform3D::lookAt(m_registry, e, targetPos);
+            }
+        }
+        if (cam.shakeTimer > 0.f) {
+            cam.shakeTimer = std::max(0.f, cam.shakeTimer - dt);
+            const float remaining = cam.shakeDuration > 0.f ? cam.shakeTimer / cam.shakeDuration : 0.f;
+            const float r = cam.shakeStrength * remaining;
+            cam.shakeOffset = { Random::range(-r, r), Random::range(-r, r), Random::range(-r, r) };
+            if (cam.shakeTimer <= 0.f) {
+                cam.shakeStrength = 0.f;
+                cam.shakeOffset = glm::vec3(0.f);
+            }
+        } else {
+            cam.shakeOffset = glm::vec3(0.f);
         }
     }
 }

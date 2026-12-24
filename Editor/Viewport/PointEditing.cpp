@@ -1,4 +1,5 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/UI/EditorTheme.h"
 #include "Editor/Viewport/Picking.h"
 #include "Scene/Hierarchy.h"
@@ -174,7 +175,7 @@ bool EditorApp::deleteSelectedPoint() {
     Editable ed = editable(m_editScene->getRegistry(), m_selected);
     if (!ed || m_pointSelected >= static_cast<int>(ed.points->size())) return false;
     if (static_cast<int>(ed.points->size()) <= ed.minCount) {
-        m_status = "En az " + std::to_string(ed.minCount) + " nokta kalmalı.";
+        m_status = tr("En az ") + std::to_string(ed.minCount) + tr(" nokta kalmalı.");
         return true;
     }
     if (ed.path) PathMath::removePoint(*ed.path, m_pointSelected);
@@ -192,19 +193,19 @@ void EditorApp::drawPointMenu() {
         ImGui::EndPopup();
         return;
     }
-    ImGui::TextDisabled("Nokta %d", m_pointMenu + 1);
-    if (ImGui::MenuItem("Noktayı sil", "Delete", false, static_cast<int>(ed.points->size()) > ed.minCount)) {
+    ImGui::TextDisabled(tr("Nokta %d"), m_pointMenu + 1);
+    if (ImGui::MenuItem(tr("Noktayı sil"), "Delete", false, static_cast<int>(ed.points->size()) > ed.minCount)) {
         m_pointSelected = m_pointMenu;
         deleteSelectedPoint();
     }
     if (ed.path) {
         ImGui::Separator();
-        if (ImGui::MenuItem("Yumuşat (tutamaç)")) {
+        if (ImGui::MenuItem(tr("Yumuşat (tutamaç)"))) {
             PathMath::ensureHandles(*ed.path);
             PathMath::smoothPoint(*ed.path, m_pointMenu);
             pushHistory();
         }
-        if (ImGui::MenuItem("Köşe yap", nullptr, false, ed.path->hasHandles())) {
+        if (ImGui::MenuItem(tr("Köşe yap"), nullptr, false, ed.path->hasHandles())) {
             PathMath::cornerPoint(*ed.path, m_pointMenu);
             pushHistory();
         }

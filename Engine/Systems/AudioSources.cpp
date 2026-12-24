@@ -2,6 +2,7 @@
 #include "Audio/AudioEngine.h"
 #include "Scene/Scene.h"
 #include "Scene/Hierarchy.h"
+#include "Scene/Transform3D.h"
 #include "Platform/Input.h"
 #include <algorithm>
 
@@ -40,12 +41,14 @@ bool isPlaying(const AudioSourceComponent& a) {
     return a.runtime.ptr && AudioVoice::isPlaying(*a.runtime.ptr);
 }
 
-void update(AudioSourceComponent& a, glm::vec2 worldPosition) {
+namespace {
+void updateWith(AudioSourceComponent& a, const glm::vec3& worldPosition, bool is3D) {
     // Konum sesten önce: playOnStart ilk karede doğru düzeyde başlasın.
     auto place = [&] {
         if (!a.runtime.ptr) return;
-        if (a.positional) AudioVoice::setPosition(*a.runtime.ptr, worldPosition, a.minDistance, a.maxDistance);
-        else AudioVoice::clearPosition(*a.runtime.ptr);
+        if (!a.positional) AudioVoice::clearPosition(*a.runtime.ptr);
+        else if (is3D) AudioVoice::setPosition3D(*a.runtime.ptr, worldPosition, a.minDistance, a.maxDistance);
+        else AudioVoice::setPosition(*a.runtime.ptr, glm::vec2(worldPosition), a.minDistance, a.maxDistance);
     };
     if (!a.started) {
         a.started = true;
@@ -60,6 +63,15 @@ void update(AudioSourceComponent& a, glm::vec2 worldPosition) {
     place();
     AudioVoice::setParams(*a.runtime.ptr, a.loop, a.volume);
 }
+}  // namespace
+
+void update(AudioSourceComponent& a, glm::vec2 worldPosition) { updateWith(a, glm::vec3(worldPosition, 0.f), false); }
+void update3D(AudioSourceComponent& a, glm::vec3 worldPosition) { updateWith(a, worldPosition, true); }
+
+bool is3D(Scene& scene, entt::entity e) {
+    return Transform3D::uses3D(scene.getRegistry(), e, /*includeChildren=*/false) ||
+           (scene.getPrimaryCamera() == entt::null && scene.getPrimaryCamera3D() != entt::null);
+}
 
 void updateScene(Scene& scene) {
     entt::registry& reg = scene.getRegistry();
@@ -70,10 +82,14 @@ void updateScene(Scene& scene) {
         const glm::vec2 view = Input::getGameViewSize();
         AudioEngine::setListener(Hierarchy::world(reg, cam).position, view.x * 0.5f / zoom);
     }
-    // Kapalı ya da donuk nesnenin sesi kendiliğinden başlamaz (C1.1).
+    if (const entt::entity cam = scene.getPrimaryCamera3D(); cam != entt::null)
+        AudioEngine::setListener3D(Transform3D::worldPosition(reg, cam), Transform3D::right(reg, cam));
+    // Kapalı ya da donuk nesnenin sesi kendiliğinden başlamaz (C1.1). 3D
+    // nesnenin sesi 3D dinleyiciye göre (uzaklıklar metre).
     reg.view<AudioSourceComponent>(entt::exclude<DisabledTag, FrozenTag>).each(
         [&](entt::entity e, AudioSourceComponent& a) {
-            update(a, a.positional ? Hierarchy::world(reg, e).position : glm::vec2(0.f));
+            if (a.positional && is3D(scene, e)) update3D(a, Transform3D::worldPosition(reg, e));
+            else update(a, a.positional ? Hierarchy::world(reg, e).position : glm::vec2(0.f));
         });
 }
 

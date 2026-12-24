@@ -40,7 +40,7 @@ struct SparkScript : Script {
         destroy();
     }
 };
-MYENGINE_REGISTER_SCRIPT(SparkScript, "Spark");
+CROWENGINE_REGISTER_SCRIPT(SparkScript, "Spark");
 
 struct EmberScript : Script {
     glm::vec2 home{ 0.f, 0.f };
@@ -65,4 +65,4 @@ struct EmberScript : Script {
         destroy();
     }
 };
-MYENGINE_REGISTER_SCRIPT(EmberScript, "Ember");
+CROWENGINE_REGISTER_SCRIPT(EmberScript, "Ember");

@@ -2,8 +2,10 @@
 #include "Scene/Components/Components.h"
 #include "Scene/Scene.h"
 #include "Scene/Hierarchy.h"
+#include "Assets/AssetManager.h"
 #include "Renderer/Renderer2D.h"
 #include "Renderer/ShaderLibrary.h"
+#include "Renderer/ShaderPackage.h"
 #include "RHI/GraphicsDevice.h"
 #include <algorithm>
 #include <cmath>
@@ -25,8 +27,13 @@ struct GPUParticlesRuntime {
 namespace GPUParticles {
 namespace {
 
-constexpr const char* kShaderPath = "builtin:gpu_particles.shader";
 constexpr int kMaxAmount = 200000;
+#if defined(CROWENGINE_SHIPPING)
+constexpr const char* kShaderPath = ShaderPackage::kParticles;
+constexpr const char* kSource = "";
+void ensureShader() {}
+#else
+constexpr const char* kShaderPath = "builtin:gpu_particles.shader";
 
 // Parçacığın sırası örneğin köşe renklerinde (RGB, 24 bit) taşınır; köşe
 // aşaması onu okur, rengin kendisini zamandan hesaplar.
@@ -121,6 +128,8 @@ void ensureShader() {
         registered = true;
     }
 }
+
+#endif
 
 // Varsayılan doku: kenara doğru yumuşayan daire.
 unsigned int softCircle() {
@@ -246,7 +255,9 @@ void renderLayer(entt::registry& reg, int layer) {
         if (!resolved) continue;   // derleyici yoksa (ya da cihaz yoksa) çizilmez
 
         unsigned int texture = p.textureID;
-        if (texture == 0 && !p.texturePath.empty()) texture = p.textureID = Renderer2D::loadTexture(p.texturePath);
+        // Koddan eklenen yayıcının dokusu: varlık önbelleğinden (paylaşılır, sahne
+        // değişince bırakılır; açılamayan dosya her karede yeniden okunmaz).
+        if (texture == 0 && !p.texturePath.empty()) texture = p.textureID = AssetManager::loadTexture(p.texturePath);
         if (texture == 0) texture = softCircle();
 
         glm::mat4 model(1.f);

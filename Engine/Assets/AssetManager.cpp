@@ -10,11 +10,23 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <thread>
 
 static std::unordered_map<std::string, unsigned int>         s_textures;
-static std::unordered_map<std::string, long long>            s_textureStamps;
+static std::unordered_map<std::string, std::uint64_t>         s_textureStamps;
 static std::unordered_map<std::string, unsigned int>         s_virtualTextures;   // sahibi başka sistem
+// Açılamayan dosyalar: eksik bir görsel her karede diskten okunup günlüğe hata
+// yazmasın (arayüz resmi, zengin metin simgesi). Dosya değişince hemen,
+// değişmese de artan aralıklarla (1 sn'den 60 sn'ye) yeniden denenir: paketli
+// oyunda damga hep 0'dır, GPU ayırma hatası da dosyaya bağlı değildir; yalnız
+// damgaya bakmak bunları oturum boyunca kalıcı yapıyordu.
+struct FailedTexture {
+    std::uint64_t                         stamp = 0;
+    std::chrono::steady_clock::time_point retryAt;
+    std::chrono::milliseconds             backoff{ 0 };
+};
+static std::unordered_map<std::string, FailedTexture>        s_failedTextures;
 
 namespace {
 // Varlığın içe aktarma ayarına göre doku örneklemesi (yan dosya yoksa varsayılan).
@@ -24,14 +36,15 @@ void importSettings(const std::string& path, TextureFilter& filter, bool& mipmap
     AssetMeta::textureSettings(meta.texture, filter, mipmaps);
 }
 // Dosyanın değişiklik zamanı (okunamazsa 0). Paketteki dosyalar değişmez.
-long long fileStamp(const std::string& path) {
+std::uint64_t fileStamp(const std::string& path) {
     if (VirtualFS::mounted()) return 0;
     std::error_code ec;
     const auto t = std::filesystem::last_write_time(std::filesystem::u8path(path), ec);
-    return ec ? 0 : static_cast<long long>(t.time_since_epoch().count());
+    return ec ? 0 : static_cast<std::uint64_t>(t.time_since_epoch().count());
 }
 } // namespace
 static std::unordered_map<std::string, std::unique_ptr<Font>> s_fonts;
+static std::unordered_map<std::string, std::chrono::steady_clock::time_point> s_failedFonts;
 
 // Sprite atlası (C3.4b): yol → sayfa + piksel dikdörtgeni; sayfalar ilk kullanımda yüklenir.
 struct AtlasPage {
@@ -127,7 +140,9 @@ void AssetManager::shutdown() {
     s_textures.clear();
     s_textureStamps.clear();
     s_virtualTextures.clear();
+    s_failedTextures.clear();
     clearAtlas();
+    s_failedFonts.clear();
     s_fonts.clear();    // unique_ptr otomatik temizler
     LOG_INFO("AssetManager shut down.");
 }
@@ -140,20 +155,33 @@ unsigned int AssetManager::loadTexture(const std::string& path) {
     }
     auto it = s_textures.find(path);
     if (it != s_textures.end()) return it->second;
+    if (!RHI::device()) return 0;   // başsız sahne yükleme, ilk çizimde yeniden denenir
     if (!s_atlas.empty())
         if (const unsigned int view = atlasView(path)) {
             s_textures[path] = view;
             return view;
         }
+    if (const auto failed = s_failedTextures.find(path);
+        failed != s_failedTextures.end() && failed->second.stamp == fileStamp(path) &&
+        std::chrono::steady_clock::now() < failed->second.retryAt)
+        return 0;
     TextureFilter filter;
     bool mipmaps;
     importSettings(path, filter, mipmaps);
     unsigned int id = Renderer2D::loadTexture(path, filter, mipmaps);
-    // Başarısız yüklemeyi cache'leme: dosya daha sonra oluşturulur/değiştirilirse
-    // yeniden denenebilsin ve cache hiçbir renderer-owned fallback'e sahip olmasın.
+    // Başarısız yükleme dokular arasında tutulmaz (cache hiçbir renderer-owned
+    // fallback'e sahip olmasın); dosya oluşturulur/değiştirilirse yeniden denenir.
     if (id != 0 && id != Renderer2D::getWhiteTextureID()) {
         s_textures[path] = id;
         s_textureStamps[path] = fileStamp(path) ^ (fileStamp(AssetMeta::metaPath(path)) * 31);
+        s_failedTextures.erase(path);
+    } else if (Renderer2D::isInitialized()) {   // cihazsız (başsız) yükleme hata sayılmaz
+        using namespace std::chrono;
+        FailedTexture& failed = s_failedTextures[path];
+        failed.backoff = failed.backoff.count() == 0 ? milliseconds(1000)
+                                                     : std::min(failed.backoff * 2, milliseconds(60000));
+        failed.stamp = fileStamp(path);
+        failed.retryAt = steady_clock::now() + failed.backoff;
     }
     return id;
 }
@@ -163,8 +191,8 @@ int AssetManager::reloadChanged() {
     int reloaded = 0;
     for (const auto& [path, id] : s_textures) {
         // Resim ya da içe aktarma ayarı (yan dosya) değiştiyse.
-        const long long stamp = fileStamp(path) ^ (fileStamp(AssetMeta::metaPath(path)) * 31);
-        long long& known = s_textureStamps[path];
+        const std::uint64_t stamp = fileStamp(path) ^ (fileStamp(AssetMeta::metaPath(path)) * 31);
+        auto& known = s_textureStamps[path];
         if (stamp == 0 || stamp == known) continue;
         known = stamp;   // bozuk dosya her çağrıda yeniden denenmesin
         TextureFilter filter;
@@ -186,6 +214,7 @@ int AssetManager::unloadUnused(const std::unordered_set<std::string>& keepPaths,
         it = s_textures.erase(it);
         ++released;
     }
+    s_failedTextures.clear();   // yeni sahne eksik görselleri hemen yeniden dener
     if (released) LOG_INFO("Kullanılmayan " << released << " doku bırakıldı.");
     return released;
 }
@@ -309,6 +338,9 @@ std::string AssetManager::makeFontKey(const std::string& path, float size) {
 }
 
 Font* AssetManager::loadFont(const std::string& path, float pixelHeight) {
+    // Başsız çalışırken yükleme zaten GPU dokusu oluşturamaz. Pahalı SDF
+    // üretimini atla ve cihaz açıldığında ilk isteği hata önbelleğine takma.
+    if (path.empty() || !RHI::device()) return nullptr;
     // Font o boyda hazırlanır: dev (ya da NaN) değer int'e taşmasın, dev atlas
     // ayrılmasın (fuzz: 2^31 px'lik metin). Büyük metin SDF'yle ölçeklenir.
     constexpr float kMaxFontPixels = 512.f;
@@ -320,18 +352,17 @@ Font* AssetManager::loadFont(const std::string& path, float pixelHeight) {
     // Açılamayan font her karede (ve her metin için) yeniden denenip günlüğü
     // doldurmasın: birkaç saniye beklenir (dosya sonradan eklenebilir).
     using Clock = std::chrono::steady_clock;
-    static std::unordered_map<std::string, Clock::time_point> s_failed;
-    if (const auto failed = s_failed.find(key);
-        failed != s_failed.end() && Clock::now() - failed->second < std::chrono::seconds(3))
+    if (const auto failed = s_failedFonts.find(key);
+        failed != s_failedFonts.end() && Clock::now() - failed->second < std::chrono::seconds(3))
         return nullptr;
 
     auto font = std::make_unique<Font>();
     if (!font->loadFromFile(path, pixelHeight)) {
-        if (s_failed.find(key) == s_failed.end()) LOG_ERROR("Font load failed: " << path);
-        s_failed[key] = Clock::now();
+        if (s_failedFonts.find(key) == s_failedFonts.end()) LOG_ERROR("Font load failed: " << path);
+        s_failedFonts[key] = Clock::now();
         return nullptr;
     }
-    s_failed.erase(key);
+    s_failedFonts.erase(key);
     Font* ptr = font.get();
     s_fonts[key] = std::move(font);
     return ptr;

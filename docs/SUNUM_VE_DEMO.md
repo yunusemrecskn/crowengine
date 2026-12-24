@@ -1,12 +1,12 @@
 # Sunum ve demo videosu planı
 
-> Ayrıntılı teknik içerik `docs/BITIRME.md`'dedir. Bu belge onu **kısa bir sunuma** ve **3–4 dakikalık bir videoya** nasıl indireceğinizi anlatır. Süreler 10 dakikalık sunuma göredir; 15–20 dakika verilirse §3'teki ek mekanizma slaytları eklenir.
+> Ayrıntılı teknik içerik `docs/rapor/BITIRME.md`'dedir. Bu belge onu **kısa bir sunuma** ve **3–4 dakikalık bir videoya** nasıl indireceğinizi anlatır. Süreler 10 dakikalık sunuma göredir; 15–20 dakika verilirse §3'teki ek mekanizma slaytları eklenir.
 
 ## 1. Ana fikir: özellik sayma, hikâye anlat
 
 Motorda yüzlerce özellik var; hepsini saymak jüriyi yorar ve hiçbiri akılda kalmaz. Sunum üç soruya cevap verir:
 
-1. **Ne yaptım?** Godot'nun 2D tarafına denk, editörlü, kurulup kullanılabilen bir oyun motoru + onunla yapılmış bir oyun. → *Video gösterir.*
+1. **Ne yaptım?** 2D oyun geliştirmeyi destekleyen, editörlü ve kurulup kullanılabilen bir oyun motoru + onunla yapılmış bir oyun. → *Video gösterir.*
 2. **Nasıl çalışıyor?** Bütün özellikleri değil, en ilginç **iki üç mekanizmayı** derinlemesine. → *Gerisi tek "özellik duvarı" slaytında; ayrıntı sorulursa belgede.*
 3. **Doğru çalıştığını nereden biliyorum?** Testler, üç arka uçta piksel eşliği, fuzz, oyunun otomatik oynatılması. → *Bu kısım jüriyi en çok etkileyen kısımdır; çoğu öğrenci projesinde yoktur.*
 
@@ -16,16 +16,16 @@ Akılda kalması istenen tek cümle: **"Motoru yazdım, motorla bir oyun yazdım
 
 | # | Slayt | Ekranda | Ne söylenir | Süre |
 |---|---|---|---|---|
-| 1 | **Başlık** | Ad, proje adı, Son Fener'den bir ekran görüntüsü (ışıklı Level2) | "MyEngine 2D: C++ ile sıfırdan yazdığım 2D oyun motoru ve editörü." | 0:20 |
-| 2 | **Hedef** | 3 madde: Godot 2D'ye denk özellikler · son kullanıcı kaynak kod olmadan kullanabilsin · ölçülebilir ve test edilebilir olsun | "Amacım yalnız çalışan bir motor değil, ölçülen ve test edilen bir motordu." | 0:40 |
+| 1 | **Başlık** | Ad, proje adı, Son Fener'den bir ekran görüntüsü (ışıklı Level2) | "CrowEngine: C++ ile sıfırdan yazdığım 2D oyun motoru ve editörü." | 0:20 |
+| 2 | **Hedef** | 3 madde: Editörden bağımsız oyun üretimi · son kullanıcı kaynak kod olmadan kullanabilsin · ölçülebilir ve test edilebilir olsun | "Amacım yalnız çalışan bir motor değil, ölçülen ve test edilen bir motordu." | 0:40 |
 | 3 | **Demo videosu** | Video (§4) | Video kendi anlatımıyla oynar; sessizse üstüne konuşun. | 3:30 |
 | 4 | **Özellik duvarı** | 4 sütunlu ızgara: *Çizim* (OpenGL/Metal/Vulkan, ışık-gölge, shader, efektler) · *Oyun* (fizik, yol bulma, ses, arayüz, animasyon) · *Editör* (sahne, tile boyama, durum makinesi, geri alma, canlı hata ayıklayıcı) · *Dağıtım* (hot reload, tek dosya dışa aktarma, kurulum) | "Videoda gördükleriniz bunların bir kısmı; hepsi belgede mekanizmasıyla anlatılıyor." Tek tek okumayın. | 0:40 |
 | 5 | **Mimari** | Katman diyagramı (`BITIRME.md` §2.1) + "kural testle denetlenir" | "Motor 12 katman; bir katman yalnız altındakini kullanabilir. Bunu bir test denetliyor: ihlal derlemeyi kırar. Oyun çalıştırıcısında editör kodu yok, bu da test." | 1:00 |
 | 6 | **Mekanizma 1: C++ hot reload** | Akış şeması: kaydet → derle → örnekleri bırak → modülü değiştir → adla yeniden bağla; yanında ABI denetimi kutusu | "Script'ler C++; editörü kapatmadan yeni kod yükleniyor. Tehlikesi, eski başlıklarla derlenmiş modülün belleği yanlış okuması; bunu her modüle eklenen bir ABI parmak iziyle yakalıyorum." | 1:00 |
 | 7 | **Mekanizma 2: 2D gölgeler** | Kutupsal gölge haritası çizimi: ışık merkezli 1024 açı dilimi, her dilimde en yakın engelin uzaklığı | "Her ışık için 1024 yönde en yakın engel uzaklığı CPU'da paralel hesaplanıp dokuya yazılıyor; piksel shader'ı kendi uzaklığını bununla karşılaştırıyor. Üç grafik arka ucunda aynı sonuç." | 1:00 |
-| 8 | **Doğrulama** | Büyük rakamlar: **1226** kontrol · **14** test hedefi · **3** arka uçta piksel eşliği · fuzz **4** gerçek hata buldu · oyun pencere açmadan baştan sona oynatılıyor | "Bu motorda her özellik bir testle geldi. Fuzz testi, bozuk bir sahne dosyasının motoru tanımsız davranışa soktuğu dört yeri buldu; hepsini düzelttim ve o dosyalar artık her test koşusunda yeniden deneniyor." | 1:00 |
+| 8 | **Doğrulama** | Büyük rakamlar: **Güncel QA raporundaki** testler ve kontroller · **3** arka uçta piksel eşliği · fuzz **4** gerçek hata buldu · oyun pencere açmadan baştan sona oynatılıyor | "Bu motorda her özellik bir testle geldi. Fuzz testi, bozuk bir sahne dosyasının motoru tanımsız davranışa soktuğu dört yeri buldu; hepsini düzelttim ve o dosyalar artık her test koşusunda yeniden deneniyor." | 1:00 |
 | 9 | **Son Fener: oyun motoru nasıl değiştirdi** | Sol: oyundan kare; sağ: "24 engel → 5 motor hatası düzeltildi → 15 yeni özellik" | "Oyunu yazarken bir kullanıcının takılacağı her yeri not ettim. Bunlardan beşi motor hatasıydı; geri kalanları motorun sonraki aşamasının yol haritası oldu: otomatik karo boyama, adlı animasyonlar, prefab geçersiz kılma..." | 0:50 |
-| 10 | **Rakamlar** | ~76 bin satır C++, 3 grafik API, 2 işletim sistemi, Godot ile karşılaştırma (çizimde başa baş ya da önde, fizikte ~19× hızlı adım), oyun çalıştırıcısı 6,3 MB | Kısa geçin, rakamlar konuşsun. Godot karşılaştırmasının pilde alındığını söyleyin. | 0:30 |
+| 10 | **Rakamlar** | ~76 bin satır C++, 3 grafik API, 2 işletim sistemi, Godot ile karşılaştırma: normal ölçekte (10 bin sprite) başa baş, 100 bin sprite'ta 5,7–8,4× hızlı (ölçüm: `docs/OLCUM_GODOT.md`), oyun çalıştırıcısı 6,3 MB | "10 bin sprite'ta iki motor da işletim sisteminin sınırında, fark yok; yük büyüyünce benim motorum 6 kat hızlı, çünkü Godot her sprite için ayrı düğüm işliyor." Adalet notunu siz söyleyin (MultiMesh kapsam dışı) — jüri sormadan söylemek güven verir. | 0:40 |
 | 11 | **Sonuç ve gelecek** | 3 madde: yapılanlar · sınırlamalar (Linux/Web paketleme yok, navmesh yok) · teşekkür | "Sorularınızı alayım." | 0:20 |
 
 **İpuçları:**
@@ -50,7 +50,7 @@ Biri ya da ikisi eklenir; hepsinin ayrıntısı belgede:
 ### 4.1 Hazırlık
 
 - **Temiz proje:** Proje Yöneticisi → *Yeni proje* → **Son Fener** şablonu, adı "Demo". (Şablonun kendisini değil, oluşturulan projeyi kullanın.)
-- **Ekran:** 1920×1080 kayıt; editör tam ekran; tema *Grafit* ya da *Gece Yarısı*. Masaüstündeki kişisel dosyaları ve bildirimleri kapatın (Odak modu).
+- **Ekran:** 1920×1080 kayıt; editör tam ekran; tema *Kemik* (açık salonda *Fildişi*). Masaüstündeki kişisel dosyaları ve bildirimleri kapatın (Odak modu).
 - **Kayıt aracı:** macOS'ta ⌘⇧5 → *Tüm ekranı kaydet* (sistem sesi için QuickTime yetmez; oyunun sesi isteniyorsa OBS + BlackHole). Anlatımı sonradan ayrı kaydetmek daha kolaydır.
 - **Prova:** her sahneyi bir kez deneyin; çekimde hata olursa o sahneyi yeniden çekip kurguda birleştirin. Tek seferde kusursuz çekim gerekmez.
 - Oyunu bir kez dışa aktarıp (sahne 9) `.app`'i hazır tutun; çekimde dışa aktarmanın sonunu göstermek yeter.
@@ -61,7 +61,7 @@ Biri ya da ikisi eklenir; hepsinin ayrıntısı belgede:
 |---|---|---|---|
 | 1 | 0:00–0:15 | **Açılış:** dışa aktarılmış Son Fener'den oynanış: Batık Mabet, fener ışığı, gölgeler, bir zıplama ve atılma | "Bu oyun, bitirme projem olan motorla yapıldı." |
 | 2 | 0:15–0:30 | **Editör turu:** editörü açın; Hiyerarşi, Sahne, Inspector, Proje panelleri. Tema galerisinden (⚙) bir temaya geçip geri dönün | "Motorun kendi editörü var." |
-| 3 | 0:30–1:00 | **Bölüm çizmek:** *Ctrl/⌘+N* → *Boş sahne* → ad "Deneme". Hiçbir şey seçili değilken Inspector sahne ayarlarını gösterir: **Yerçekimi Y = −1800** (oyuncu bu değere göre ayarlı). *+ Ekle → Tilemap*; Inspector'da karo seti `art/tiles_cave.png`, **sütun 8 × satır 6**, *Gölge düşürür* açık. Tile Paleti'nde (sol çubuktaki ızgara simgesi) **Terrain → Kaya**, *Dikdörtgen* aracıyla zemin çizin, *Fırça* ile birkaç basamak ekleyin: kenar ve köşe karoları kendiliğinden seçilir | "Otomatik karo: kenar ve köşe karolarını motor kendisi seçiyor." |
+| 3 | 0:30–1:00 | **Bölüm çizmek:** *Ctrl/⌘+N* → *Boş sahne* → ad "Deneme". Hiçbir şey seçili değilken Inspector sahne ayarlarını gösterir: **Yerçekimi Y = −1800** (oyuncu bu değere göre ayarlı). Hiyerarşi başlığında *+ → Tilemap*; Inspector'da karo seti `art/tiles_cave.png`, **sütun 8 × satır 6**, *Gölge düşürür* açık. Tile Paleti'nde (*Görünüm → Tile Paleti*; Inspector'ın yanında sekme) **Terrain → Kaya**, *Dikdörtgen* aracıyla zemin çizin, *Fırça* ile birkaç basamak ekleyin: kenar ve köşe karoları kendiliğinden seçilir | "Otomatik karo: kenar ve köşe karolarını motor kendisi seçiyor." |
 | 4 | 1:00–1:20 | **Oyuncu, kamera, ışık:** Proje panelinden `prefabs/player.prefab.json`'u zeminin üstüne sürükleyin (nesnenin adı *Player*). Kamerayı seçip Inspector'da **Takip et = Player**. Sahne ayarlarında **Ortam ışığı**nı koyu laciverte çekin: oyuncunun feneri ve zeminin gölgesi görünür | "Fizik, ışık ve gölgeler hazır geliyor; kamera kodsuz takip ediyor." |
 | 5 | 1:20–1:45 | **Oynat (F5):** oyuncuyu koşturun, zıplatın. Oynarken Inspector'da oyuncunun Script kartındaki `jumpSpeed`'i 700 → 1100 yapın: hemen daha yükseğe zıplar. **Durdur (F5)**: değer eski haline döner | "Oynarken değerler canlı değişiyor; durdurunca hiçbir şey kalmıyor." |
 | 6 | 1:45–2:20 | **C++ hot reload:** Inspector'da *Kodu aç* → `PlayerScript.cpp`. 162. satırdaki `playSound("sfx/jump.wav", 0.55f);` satırının altına yazın: `BurstStyle parilti; parilti.blend = BlendMode::Add; parilti.unshaded = true;` ve `spawnBurst(globalPosition(), 24, { 0.3f, 0.8f, 1.f, 1.f }, parilti);` → ⌘S. Durum çubuğunda **SCRIPT DERLENİYOR** → birkaç saniye → F5: her zıplamada mavi kıvılcım | "Script'ler C++; kaydedince editör kapanmadan yeni kod yükleniyor." |
@@ -81,10 +81,10 @@ Biri ya da ikisi eklenir; hepsinin ayrıntısı belgede:
 | Soru | Kısa cevap | Belge |
 |---|---|---|
 | Neden Lua/C# değil de C++ script? | Tek dil, motorun bütün türleri doğrudan kullanılıyor, hata ayıklayıcı ortak; derleme süresini artımlı derleme ve hot reload ile, ABI riskini modül parmak iziyle çözdüm. | §5 |
-| Godot'dan farkı ne? | Amaç Godot'yu geçmek değil, aynı 2D yetenekleri katmanlı ve test edilebilir bir mimariyle kurmaktı; ölçümde çizimde başa baş/önde, fizik adımında çok daha hızlı (Box2D v3 + çok çekirdek). | §1, §17 |
-| Hangi kütüphaneleri kullandın, ne kadarı senin? | SDL2 (pencere/girdi), Box2D (fizik çözücüsü), EnTT (ECS kabı), Dear ImGui (editör arayüzü), miniaudio (ses aygıtı), glslang/SPIRV-Cross (shader çevirisi), stb (görsel/font okuma). Çizim katmanı, üç grafik arka ucu, sahne modeli, serileştirme, editör, script sistemi, yol bulma, arayüz, animasyon, ışık/gölge, dışa aktarma ve testler benim. | §2 |
+| Godot'dan farkı ne, gerçekten daha mı hızlı? | Amaç Godot'yu geçmek değil, aynı 2D yetenekleri katmanlı ve test edilebilir bir mimariyle kurmaktı. Ölçüm (prizde, 5 tekrar, aynı görüntü kanıtıyla): normal ölçekte başa baş; 100 bin sprite'ta 6×; fizikte 1000 gövdede biri kutuda biri dairede önde. 3000 gövdede Godot yığını sızdırdığı için o testi kıyas saymıyorum. | §17.3, OLCUM_GODOT.md |
+| Hangi kütüphaneleri kullandın, ne kadarı senin? | SDL2 (pencere/girdi), Box2D (fizik çözücüsü), EnTT (ECS kabı), Dear ImGui (editör arayüzü), miniaudio (ses aygıtı), glslang/SPIRV-Cross (shader çevirisi), stb (görsel/font okuma). Çizim katmanı, üç grafik arka ucu, sahne modeli, serileştirme, editör, script sistemi, yol bulma, arayüz, animasyon, ışık/gölge, dışa aktarma ve testler proje kapsamında geliştirildi. | §2 |
 | Üç grafik API'sini nasıl aynı tutuyorsun? | Ortak RHI arayüzü; shader'lar tek kaynaktan üç hedefe derleniyor; `rhi_parity` aynı sahneyi üç arka uçta çizip pikselleri karşılaştırıyor. | §7.1, §7.12 |
-| Test kapsamın ne? | 14 hedef, 1226 kontrol; mimari kurallar da test; oyun otomatik oynatılıyor; sanitizer ve fuzz. | §15 |
+| Test kapsamın ne? | Hedef/kontrol sayıları son QA raporundan alınır; mimari kurallar da test; oyun otomatik oynatılıyor; sanitizer ve fuzz. | §15 |
 | En zor hata neydi? | Örnekler: Vulkan'da çizilmekte olan karenin dokusunun silinmesi (ertelenmiş silme), Windows'ta 1 MB yığının derin sahne dosyasında taşması, kinematik platformun üstündeki oyuncuyu taşımaması. | §7.1, §4.5, §6.2 |
 | Performansı nasıl ölçtün? | Deterministik senaryolarla ölçüm aracı ve aynı senaryoların Godot sürümü; son kareler piksel düzeyinde karşılaştırılıyor. | §15.3, §17 |
 | Ne eksik? | Linux/Web paketleme, navmesh, MSDF yazı, gerçek reverb, ağ. | §18 |
@@ -92,3 +92,9 @@ Biri ya da ikisi eklenir; hepsinin ayrıntısı belgede:
 ## 6. Canlı demo yapılacaksa
 
 Canlı demo etkileyicidir ama risklidir. Önerilen: videoyu esas alın, canlı olarak yalnız **sahne 5–6'yı** (oynarken değer değiştirme ve hot reload) yapın; ikisi de 30 saniyedir ve en çok etki bırakan kısımlardır. Bir şey ters giderse videoya dönün.
+
+## Güncel teslim kapsamı (5 Kasım 2026)
+
+Bitirme II gereksinimlerinin güncel durumu [DURUM.md](DURUM.md) içindedir. Renderer V2 / 4K ayrı sonraki hedeftir. Açık kaynak yayın kararı
+kesinleşmedi; sunumda yayın veya lisans taahhüdü verilmez. Test sayıları ve
+başarı iddiaları teslim edilecek sürümün QA raporuyla eşleştirilir.

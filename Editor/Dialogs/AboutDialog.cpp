@@ -1,4 +1,5 @@
 #include "Editor/App/EditorApp.h"
+#include "Editor/UI/EditorLang.h"
 #include "Editor/ImGuiBackend/ImGuiBackend.h"
 #include "Editor/Tools/CodeCompletion.h"
 #include "Editor/Content/AssetTypes.h"
@@ -74,23 +75,36 @@ using namespace Picking;
 // ════════════════════════════════════════════════════════════════════════════
 void EditorApp::drawAboutPopup() {
     if (m_openAboutPopup) {
-        ImGui::OpenPopup("Hakkında");
+        ImGui::OpenPopup(tr("Hakkında"));
         m_openAboutPopup = false;
     }
     ImVec2 cn = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(cn, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
 
-    if (!ImGui::BeginPopupModal("Hakkında", nullptr,
+    if (!ImGui::BeginPopupModal(tr("Hakkında"), nullptr,
                                 ImGuiWindowFlags_AlwaysAutoResize))
         return;
 
-    ImGui::Text("MyEngine 2D — sürüm %s", ProjectSettings::engineVersion());
+    // Başlık: karga işareti, yanında ad ve sürüm.
+    {
+        const float logo = EditorUI::kBrandMarkSize;
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        EditorUI::DrawBrandMark(ImGui::GetWindowDrawList(), p, logo);
+        ImGui::SetCursorScreenPos(ImVec2(p.x + logo + 12.f, p.y + 5.f));
+        ImGui::BeginGroup();
+        ImGui::PushFont(EditorUI::StrongFont(), 19.f);
+        ImGui::TextUnformatted("CrowEngine");
+        ImGui::PopFont();
+        ImGui::TextDisabled(tr("Sürüm %s  ·  2D ve 3D oyun motoru ve editörü"), ProjectSettings::engineVersion());
+        ImGui::EndGroup();
+        ImGui::SetCursorScreenPos(ImVec2(p.x, std::max(p.y + logo, ImGui::GetItemRectMax().y) + 8.f));
+    }
     if (GraphicsDevice* device = m_window.getDevice()) {
-        ImGui::TextDisabled("SDL2 · %s · %s · EnTT · Box2D v3 · Dear ImGui",
+        ImGui::TextDisabled(tr("SDL2 · %s · %s · EnTT · Box2D v3 · Dear ImGui"),
                             RHI::backendName(device->backend()),
                             device->deviceName());
     } else {
-        ImGui::TextDisabled("SDL2 · EnTT · Box2D v3 · Dear ImGui");
+        ImGui::TextDisabled(tr("SDL2 · EnTT · Box2D v3 · Dear ImGui"));
     }
     ImGui::Separator();
 
@@ -106,19 +120,19 @@ void EditorApp::drawAboutPopup() {
             std::string keys;
             for (const Shortcut& shortcut : action.shortcuts)
                 keys += (keys.empty() ? "" : " · ") + EditorActions::formatShortcut(shortcut);
-            if (!keys.empty()) row(keys.c_str(), action.title.c_str());
+            if (!keys.empty()) row(keys.c_str(), action.displayTitle());
         }
-        row("Ctrl (bas-tut)","Kenetlemeyi geçici tersine çevir");
-        row("Sağ tık (sahne)", "Buraya nesne ekle / nesne eylemleri");
-        row("Tekerlek",      "Yakınlaştır / uzaklaştır");
-        row("Sağ / orta tuşla sürükle", "Görünümü kaydır");
+        row(tr("Ctrl (bas-tut)"),tr("Kenetlemeyi geçici tersine çevir"));
+        row(tr("Sağ tık (sahne)"), tr("Buraya nesne ekle / nesne eylemleri"));
+        row(tr("Tekerlek"),      tr("Yakınlaştır / uzaklaştır"));
+        row(tr("Sağ / orta tuşla sürükle"), tr("Görünümü kaydır"));
         ImGui::EndTable();
     }
 
     ImGui::Spacing();
     // Tek düğme sağa yaslı (diğer pencerelerle aynı düzen).
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - 120.f);
-    if (ImGui::Button("Kapat", ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+    if (ImGui::Button(tr("Kapat"), ImVec2(120, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape))
         ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
 }

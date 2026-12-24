@@ -25,5 +25,9 @@
 // GPU parçacıkları (GPUParticles2D)
 #include "Scene/Components/GPUParticlesComponent.h"
 #include "Scene/Components/PathComponents.h"
-#include "Scene/Components/IKComponents.h"
 #include "Scene/Components/SaveComponents.h"
+
+// 3D: mesh çizici, 3D kamera, 3D ışık, 3D sprite
+#include "Scene/Components/Render3DComponents.h"
+#include "Scene/Components/Physics3DComponents.h"
+#include "Scene/Components/Animation3DComponents.h"

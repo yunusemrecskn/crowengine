@@ -10,7 +10,7 @@ namespace fs = std::filesystem;
 namespace {
 fs::path scratchFile() {
     static const fs::path path = fs::temp_directory_path() /
-        ("myengine_fuzz_" + std::to_string(reinterpret_cast<std::uintptr_t>(&scratchFile)) + ".pak");
+        ("crowengine_fuzz_" + std::to_string(reinterpret_cast<std::uintptr_t>(&scratchFile)) + ".pak");
     return path;
 }
 std::string readAll(const fs::path& path) {

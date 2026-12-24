@@ -14,6 +14,7 @@ import random
 
 import numpy as np
 
+import names
 import prefabs
 from scene_kit import (FONT, TILE, anchored, anim_player, body, box, button, clip, container,
                        entity, environment, event_track, full_rect, gpu_particles, image, label,
@@ -637,6 +638,7 @@ def hud(title_key, sub_key):
 
 
 def write_scene(root, file, data):
+    names.rename_doc(data)   # ASCII kimlikler → Türkçe görünen adlar
     with open(os.path.join(root, file), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")

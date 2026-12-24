@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Katman kuralı denetimi (Faz B, docs/BUYUK_PLAN.md).
+"""Katman kuralı denetimi (Faz B).
 
 Motorun kaynakları katmanlara ayrılır; bir dosya yalnız kendi katmanını ve
 ALTINDAKİLERİ include edebilir:

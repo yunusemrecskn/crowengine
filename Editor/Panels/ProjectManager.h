@@ -8,7 +8,7 @@
 //  ProjectManager — projeler: şablondan oluşturma, son projeler, açılış ekranı
 //
 //  Kullanıcının oyunları motorun içinde değil, kendi seçtiği klasörlerdedir
-//  (varsayılan: Belgeler/MyEngine Projeleri). Motor güncellendiğinde ya da
+//  (varsayılan: Belgeler/CrowEngine Projeleri). Motor güncellendiğinde ya da
 //  silindiğinde projeler etkilenmez. Şablonlar motor verisindedir
 //  (templates/<ad>/template.json) ve salt okunurdur: yeni proje şablonun
 //  kopyasıdır.
@@ -25,6 +25,8 @@ struct Template {
     std::string icon;          // "play", "box" ...
     std::filesystem::path dir;
     int order = 100;
+    bool sample = false;       // örnek oyun: açılış ekranında "Örnek oyunu dene" listesinde
+    std::string kind;          // örnek listesinde sağda görünen tür: "2D", "3D", "2.5D"
 };
 
 // engineDataDirectory()/templates altındaki şablonlar (order'a göre sıralı).
@@ -39,7 +41,7 @@ std::string validateName(const std::string& name);
 bool create(const Template& tpl, const std::filesystem::path& parentDir,
             const std::string& name, std::filesystem::path& outRoot, std::string& error);
 
-// Varsayılan proje klasörü: Belgeler/MyEngine Projeleri.
+// Varsayılan proje klasörü: Belgeler/CrowEngine Projeleri.
 std::filesystem::path defaultLocation();
 
 } // namespace ProjectTemplates
@@ -54,7 +56,7 @@ class RecentProjects {
 public:
     static constexpr size_t kMax = 16;
 
-    // file boşsa kalıcılık kapalıdır (MYENGINE_EDITOR_NO_PERSIST).
+    // file boşsa kalıcılık kapalıdır (CROWENGINE_EDITOR_NO_PERSIST).
     void setFile(std::filesystem::path file) { m_file = std::move(file); }
     void load();
     void save() const;
@@ -88,16 +90,28 @@ public:
     std::function<void()> onUpdateClicked;
 
 private:
+    // Açılış ekranı iki adımlıdır: Başla (son projeler, aç, örnek oyun) ve
+    // Yeni proje (şablon, ad, konum). İlk bakışta form kalabalığı olmaz.
+    enum class View { Home, NewProject };
     void drawHeader(float width, bool canClose);
+    void drawStart(float width, float height);
     void drawNewProject(float width, float height);
     void drawRecent(float width, float height);
     void openRoot(const std::string& root);
+    void openFolder();
+    // Örnek oyun şablonunun boş adla kopyasını oluşturup açar (tek tık).
+    void trySample(int templateIndex);
+    std::vector<int> sampleTemplates() const;   // örnek şablonların indeksleri (sıralı)
 
     RecentProjects m_recent;
     std::vector<ProjectTemplates::Template> m_templates;
+    View m_view = View::Home;
     int  m_template = 0;
     char m_name[128] = "Yeni Oyunum";
     char m_location[512] = "";
+    char m_filter[96] = "";
+    bool m_focusName = false;
+    bool m_samplesOpen = false;   // "Örnek oyunu dene" açılmış: örnekler altında listelenir
     std::string m_message;
     bool m_messageError = false;
 };

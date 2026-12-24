@@ -22,7 +22,8 @@ struct AnimationFinished { entt::entity player; std::string animation; };
 
 namespace Animation {
 
-enum class ValueType : std::uint8_t { Float, Vec2, Color, Bool, Int };
+// Vec3: 3D konum, açı, ölçek ve kayma (renk olmayan üç bileşenli değer).
+enum class ValueType : std::uint8_t { Float, Vec2, Color, Bool, Int, Vec3 };
 
 struct PropertyInfo {
     const char* id;      // dosyada saklanan ad ("position")
