@@ -20,13 +20,13 @@ sprite'lar) oynanışın içinde kullanır.
 **Bitirme Projesi II (Aralık 2026)** · Fatih Sultan Mehmet Vakıf Üniversitesi, Bilgisayar Mühendisliği<br>
 Yunus Emre Coşkun · Mehmet Fatih Okur · Danışman: Dr. Öğr. Üyesi Kadir Aram
 
-**İçindekiler:** [Tanıtım videosu](#tanıtım-videosu) · [Örnek oyunlar](#örnek-oyunlar) · [Öne çıkanlar](#öne-çıkanlar) · [Bitirme I'den II'ye](#bitirme-iden-iiye) · [Test ve ölçüm sonuçları](#test-ve-ölçüm-sonuçları) · [Rapor, sunum ve poster](#rapor-sunum-ve-poster) · [Kurulum](#i%CC%87ndir-ve-kur) · [Kaynaktan derleme](#kaynaktan-derleme) · [Belgeler](#belgeler)
+**İçindekiler:** [Tanıtım videosu](#tanıtım-videosu) · [Örnek oyunlar](#örnek-oyunlar) · [Öne çıkanlar](#öne-çıkanlar) · [Bitirme I'den II'ye](#bitirme-iden-iiye) · [Test ve ölçüm sonuçları](#test-ve-ölçüm-sonuçları) · [Rapor, sunum ve poster](#rapor-sunum-ve-poster) · [İndir ve kur](#i%CC%87ndir-ve-kur) · [Kaynaktan derleme](#kaynaktan-derleme) · [Belgeler](#belgeler)
 
 ## Tanıtım videosu
 
 https://github.com/user-attachments/assets/12c02cf2-9456-405f-94be-2ffca026592b
 
-Yüksek kaliteli sürüm (1080p60, 35 MB): **[videoyu indir](https://github.com/yunusemrecskn/myengine2d/raw/gelistirme/docs/video/CrowEngine_Tanitim_60sn.mp4)**
+Yüksek kaliteli sürüm (1080p60, 35 MB): **[videoyu indir](https://github.com/yunusemrecskn/crowengine/raw/gelistirme/docs/video/CrowEngine_Tanitim_60sn.mp4)**
 
 Videodaki oyun, editör ve fizik görüntüleri motorun kendisiyle çizildi.
 
@@ -135,9 +135,19 @@ turlarına dayanır (sunumdaki tur GTX 1650 ve Godot 4.7.2 iledir).
 
 ## İndir ve kur
 
-Bu depoda hazır kurulum paketi yoktur; Windows'ta en kısa yol depoyu indirip **CrowEngine.bat**'a çift
-tıklamaktır ([Kaynaktan derleme](#kaynaktan-derleme)). Paket üretildiğinde oluşan dosyalar:
+**Windows 10/11 (64 bit) için hazır dosyalar** ([sürüm notları](https://github.com/yunusemrecskn/crowengine/releases/tag/v5.2.0)):
 
+| İndir | Boyut | Nasıl açılır |
+|---|---|---|
+| **[CrowEngine 5.2.0 kurulumu](https://github.com/yunusemrecskn/crowengine/raw/indirmeler/CrowEngine-5.2.0-Windows-x64-Setup.exe)** | 42 MB | Editör; çalıştırıp kurun |
+| [Son Fener (2D)](https://github.com/yunusemrecskn/crowengine/raw/indirmeler/Son-Fener-Windows.zip) | 14 MB | Zip'i ayıklayın, `Son Fener.exe` |
+| [Fener Mahzeni (2.5D)](https://github.com/yunusemrecskn/crowengine/raw/indirmeler/Fener-Mahzeni-Windows.zip) | 9 MB | Zip'i ayıklayın, `Fener Mahzeni 4.exe` |
+| [Kristal Vadisi (3D)](https://github.com/yunusemrecskn/crowengine/raw/indirmeler/Kristal-Vadisi-Windows.zip) | 11 MB | Zip'i ayıklayın, `Kristal Vadisi 3.exe` |
+
+Oyunlar için motoru kurmak gerekmez. SHA-256 özetleri: [SHA256SUMS.txt](https://github.com/yunusemrecskn/crowengine/blob/indirmeler/SHA256SUMS.txt).
+macOS paketi burada yoktur; [kaynaktan derlenir](#kaynaktan-derleme).
+
+Paketleme betiklerinin ürettiği dosyalar:
 
 | Platform | Dosya | Kurulum |
 |---|---|---|
