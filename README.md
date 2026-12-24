@@ -228,6 +228,7 @@ tests/       Otomatik testler, fuzz hedefleri, render ölçüm aracı
 tools/       Paketleme, kalite denetimleri, ölçüm araçları, Windows betikleri
 docs/        Belgeler (yukarıdaki tablo), kanıt kayıtları ve arşiv
 ThirdParty/  Box2D, Dear ImGui, EnTT, nlohmann/json, stb, miniaudio
+arsiv/       Motordan önceki denemeler (derlemeye girmez)
 cmake/       Uygulama simgeleri, Info.plist, Windows manifesti, lisanslar
 ```
 

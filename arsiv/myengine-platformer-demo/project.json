@@ -1,0 +1,38 @@
+{
+  "engineVersion": "5.1.0",
+  "formatVersion": 1,
+  "game": {
+    "bundleId": "com.myengine.yeni-oyunum",
+    "fullscreen": false,
+    "height": 720,
+    "icon": "",
+    "language": "auto",
+    "renderer": "auto",
+    "title": "Yeni Oyunum",
+    "version": "1.0.0",
+    "width": 1280
+  },
+  "name": "Yeni Oyunum",
+  "physics": {
+    "layers": [
+      "Genel",
+      "Oyuncu",
+      "Düşman",
+      "Toplanabilir",
+      "Zemin",
+      "Mermi",
+      "Tetik",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "scriptUnits": "meters"
+  },
+  "startScene": "Menu.json"
+}

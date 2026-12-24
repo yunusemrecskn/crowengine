@@ -1,0 +1,5 @@
+# MyEngine: script'lerin derleme komutları .myengine/compile_commands.json'da
+# (editör her derlemede yazar). VS Code'da clangd eklentisiyle tamamlama ve
+# hata işaretleri editördeki derlemeyle aynı olur.
+CompileFlags:
+  CompilationDatabase: .myengine
